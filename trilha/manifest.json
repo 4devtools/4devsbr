@@ -1,0 +1,13 @@
+{
+  "name": "Trilha",
+  "short_name": "Trilha",
+  "description": "Jogo de Trilha para duas pessoas, cada uma no seu celular",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ead9",
+  "theme_color": "#6b3f1d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

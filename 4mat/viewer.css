@@ -1,0 +1,32 @@
+.tool{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px}
+.panel{background:#fff;border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;min-height:520px;overflow:hidden}
+.panel-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border);background:#f9fbfd}
+.panel-head strong{margin-right:auto;color:var(--dark)}
+.tb{border:1px solid #cfd8e3;background:#fff;color:var(--dark);border-radius:5px;padding:5px 10px;font-size:.85rem;cursor:pointer}
+.tb:hover{border-color:var(--pri);color:var(--pri-d)}
+.tb.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+.tb.pri:hover{background:var(--pri-d)}
+#entrada{flex:1;border:0;resize:none;padding:12px;font:13px/1.5 SFMono-Regular,Consolas,"Liberation Mono",monospace;outline:none;min-height:440px}
+.status{padding:8px 12px;font-size:.85rem;border-top:1px solid var(--border);color:var(--muted);min-height:36px}
+.status.erro{background:#fdecec;color:#b42318}
+.status.ok{background:#e9f8f3;color:#0f7a5f}
+#busca{flex:1;min-width:120px;border:1px solid #cfd8e3;border-radius:5px;padding:5px 8px;font-size:.85rem}
+#arvore{flex:1;overflow:auto;padding:10px 12px;font:13px/1.65 SFMono-Regular,Consolas,"Liberation Mono",monospace;max-height:640px}
+#arvore ul{list-style:none;margin:0;padding-left:18px;border-left:1px dotted #d5dbe3}
+#arvore>ul{padding-left:0;border-left:0}
+#arvore li{white-space:nowrap}
+.lin{cursor:pointer;border-radius:3px;padding:0 3px}
+.lin:hover{background:#eef6ff}
+.lin.sel{background:#dff3ee}
+.seta{display:inline-block;width:14px;color:#8a94a3;user-select:none}
+.k{color:#7c3aed}
+.s{color:#0f7a5f}
+.n{color:#1d4ed8}
+.b{color:#c2410c}
+.z{color:#6b7280;font-style:italic}
+.meta{color:#9aa3af;font-size:.85em}
+.achado{background:#fff3a3}
+.vazio{color:var(--muted);padding:30px 10px;text-align:center;font-family:inherit}
+.caminho{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--border);font-size:.85rem;background:#f9fbfd}
+.caminho code{flex:1;overflow:auto;white-space:nowrap;background:#eef2f7;padding:3px 6px;border-radius:4px}
+@media (max-width:860px){.tool{grid-template-columns:1fr}.panel{min-height:380px}#entrada{min-height:300px}}

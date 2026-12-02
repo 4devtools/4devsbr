@@ -336,7 +336,10 @@ function optTime() { return parseInt($('optTime').value, 10) || 0; }
 
 function show(id) { ['menu','lobby','game','stats'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 let toastT;
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
+function toast(t, ms = 2200) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+// mostra na tela qualquer erro inesperado (ajuda a diagnosticar no celular)
+window.addEventListener('error', e => toast('Erro: ' + (e.message || e), 6000));
+window.addEventListener('unhandledrejection', e => { const m = String(e.reason && (e.reason.message || e.reason)); if (!/firebase|firestore|permission/i.test(m)) toast('Erro: ' + m, 6000); });
 function genCode() { let c = ''; for (let i = 0; i < 5; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; }
 function roomLink(c) { return location.origin + location.pathname + '?sala=' + c; }
 
@@ -377,6 +380,7 @@ let layer;
 
 function myTurn() { return mode === 'local' || (S && S.turn === me); }
 
+let phaseNotice = null;
 function render() {
   if (!S) return;
   if (!S.players) S.players = newState().players;   // estado salvo por versão antiga
@@ -403,6 +407,16 @@ function render() {
     if (p === sel) el('circle', { cx, cy, r: 42, fill: 'none', stroke: '#1e7a46', 'stroke-width': 7 }, layer);
     if (rem.includes(p)) el('circle', { cx, cy, r: 42, fill: 'none', stroke: '#e0261b', 'stroke-width': 7, class: 'pulse' }, layer);
   });
+  // fase de movimento: destaca as peças da vez que podem andar
+  const movePhase = canAct && !S.remove && S.hand[S.turn] === 0;
+  if (movePhase && sel === null)
+    S.board.forEach((v, p) => { if (v === S.turn && targets(S, p).length) { const [cx, cy] = XY(p);
+      el('circle', { cx, cy, r: 42, fill: 'none', stroke: '#1e7a46', 'stroke-width': 4, 'stroke-dasharray': '10 7', class: 'pulse' }, layer); } });
+  // aviso único quando todas as peças foram colocadas
+  if (S.hand[0] === 0 && S.hand[1] === 0 && S.winner === null && phaseNotice !== S.gid) {
+    phaseNotice = S.gid;
+    toast('Todas as peças foram colocadas! Agora toque numa peça sua e depois num ponto vizinho vazio para movê-la.', 5000);
+  }
   // destinos válidos
   tg.forEach(p => { const [cx, cy] = XY(p); el('circle', { cx, cy, r: 16, fill: '#1e7a46', opacity: .75 }, layer); });
   // pontos para colocar (leve)
@@ -430,7 +444,7 @@ function render() {
     const pre = mode === 'local' ? `${who(S.turn)}: ` : '';
     if (S.remove) { m.classList.add('rm'); m.textContent = pre + 'Trilha! Toque numa peça do adversário para remover.'; }
     else if (S.hand[S.turn] > 0) { m.classList.add('go'); m.textContent = pre + `Coloque uma peça (${S.hand[S.turn]} restantes).`; }
-    else if (sel === null) { m.classList.add('go'); m.textContent = pre + (canFly(S, S.turn) ? 'Escolha uma peça para voar.' : 'Escolha uma peça para mover.'); }
+    else if (sel === null) { m.classList.add('go'); m.textContent = pre + (canFly(S, S.turn) ? 'Fase de voo: toque numa peça sua (pode ir para qualquer ponto vazio).' : 'Fase de movimento: toque numa peça sua destacada.'); }
     else { m.classList.add('go'); m.textContent = pre + 'Toque no destino.'; }
   }
 }
@@ -450,6 +464,7 @@ function tap(p) {
   }
   if (S.hand[pl] > 0) {
     if (S.board[p] === null) act({ k: 'place', to: p });
+    else toast('Esse ponto já está ocupado.');
     return;
   }
   if (S.board[p] === pl) {
@@ -458,7 +473,9 @@ function tap(p) {
     render();
   } else if (sel !== null && S.board[p] === null) {
     if (!act({ k: 'move', from: sel, to: p })) toast(canFly(S, pl) ? 'Movimento inválido.' : 'Só pode mover para um ponto vizinho vazio.');
-  } else { sel = null; render(); }
+  } else if (S.board[p] === null) {
+    toast(`Fase de movimento: primeiro toque numa peça ${pl === 0 ? 'branca' : 'preta'} sua e depois no destino.`, 3500);
+  } else { sel = null; render(); toast('Essa peça é do adversário. Toque numa peça sua.'); }
 }
 function act(a) {
   const ns = apply(S, a);

@@ -310,7 +310,7 @@ function legalActions(s) {
 const CPU_LEVELS = {
   facil:   { nome: 'Fácil',   depth: 1, rnd: 0.45, noise: 30, pts: 1 },
   medio:   { nome: 'Médio',   depth: 2, rnd: 0.08, noise: 6,  pts: 2 },
-  dificil: { nome: 'Difícil', depth: 8, rnd: 0,    noise: 1,  pts: 3, ms: 1000 }
+  dificil: { nome: 'Difícil', depth: 8, rnd: 0,    noise: 1,  pts: 3, ms: 1200 }
 };
 const MILLS_OF = POS.map((_, p) => MILLS.filter(m => m.includes(p)));
 const WIN = 100000;
@@ -391,7 +391,8 @@ function aiChoose(s, level) {
   if (Math.random() < L.rnd) return moves[Math.floor(Math.random() * moves.length)];
   const deadline = L.ms ? Date.now() + L.ms : 0;
   let best = moves[0];
-  for (let d = L.ms ? 1 : L.depth; d <= L.depth; d++) {           // aprofundamento iterativo no difícil
+  // aprofundamento iterativo no difícil, só em profundidades pares (as ímpares avaliam de forma otimista demais)
+  for (let d = L.ms ? 2 : L.depth; d <= L.depth; d += L.ms ? 2 : 1) {
     try {
       let a = -Infinity, cand = null;
       const scored = moves.map(mv => {

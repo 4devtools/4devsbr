@@ -41,6 +41,9 @@
         <div>
           <h1 class="text-lg font-bold leading-tight tracking-wide">CURSO DE ESPANHOL</h1>
           <p class="text-xs text-amber-300 font-medium">Painel Administrativo</p>
+          <button type="button" onclick="openVersaoModal()" title="Ver detalhes da versão" class="text-[10px] text-brand-100 hover:text-white underline decoration-dotted flex items-center gap-1">
+            <span id="app-versao-label"></span><span id="api-versao-alerta"></span>
+          </button>
         </div>
       </div>
       <div class="flex items-center space-x-3" id="nav-auth-section"></div>
@@ -76,10 +79,21 @@
         <div class="flex items-center space-x-1 sm:space-x-2 overflow-x-auto mt-4 pt-1 pb-2 scrollbar-none" id="admin-tabs"></div>
       </div>
 
+      <!-- TAB: DASHBOARD -->
+      <div id="tab-dashboard" class="admin-tab-content hidden space-y-4">
+        <div id="dash-root"></div>
+      </div>
+
       <!-- TAB: CANDIDATOS -->
       <div id="tab-candidatos" class="admin-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <h3 class="text-lg font-bold text-slate-900 mb-6">Candidatos Inscritos (Aguardando Aprovação)</h3>
+          <h3 class="text-lg font-bold text-slate-900 mb-4">Candidatos Inscritos (Aguardando Aprovação)</h3>
+          <div class="flex flex-wrap gap-2 mb-3 items-center">
+            <input type="search" id="f-cand-busca" oninput="renderCandidatos()" placeholder="Buscar nome, telefone, cidade, comum..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <select id="f-cand-turma" onchange="renderCandidatos()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
+            <select id="f-cand-uf" onchange="renderCandidatos()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
+            <span id="f-cand-cont" class="text-[11px] text-slate-500"></span>
+          </div>
           <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full text-left text-xs text-slate-700">
               <thead class="bg-slate-100 uppercase text-slate-600 font-bold border-b border-slate-200">
@@ -94,11 +108,19 @@
       <!-- TAB: ALUNOS -->
       <div id="tab-alunos" class="admin-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <h3 class="text-lg font-bold text-slate-900 mb-6">Lista Geral de Alunos Ativos</h3>
+          <h3 class="text-lg font-bold text-slate-900 mb-4">Lista de Alunos</h3>
+          <div class="flex flex-wrap gap-2 mb-3 items-center">
+            <input type="search" id="f-alu-busca" oninput="renderAlunos()" placeholder="Buscar nome, telefone, cidade, comum..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <select id="f-alu-turma" onchange="renderAlunos()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
+            <select id="f-alu-status" onchange="renderAlunos()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="">TODOS OS STATUS</option><option value="ATIVO">ATIVOS</option><option value="INATIVO">INATIVOS</option>
+            </select>
+            <span id="f-alu-cont" class="text-[11px] text-slate-500"></span>
+          </div>
           <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full text-left text-xs text-slate-700">
               <thead class="bg-slate-100 uppercase text-slate-600 font-bold border-b border-slate-200">
-                <tr><th class="p-3">Aluno</th><th class="p-3">Turma</th><th class="p-3">Status / Inclusão</th><th class="p-3 text-center">Ações</th></tr>
+                <tr><th class="p-3">Aluno</th><th class="p-3">Turma</th><th class="p-3">Frequência / Tarefas</th><th class="p-3">Status / Inclusão</th><th class="p-3 text-center">Ações</th></tr>
               </thead>
               <tbody id="tbl-alunos-body" class="divide-y divide-slate-200"></tbody>
             </table>
@@ -109,15 +131,20 @@
       <!-- TAB: DOAÇÕES -->
       <div id="tab-doacoes" class="admin-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <h3 class="text-lg font-bold text-slate-900 mb-6">Monitoramento Financeiro</h3>
-          <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="w-full text-left text-xs text-slate-700">
-              <thead class="bg-slate-100 uppercase text-slate-600 font-bold border-b border-slate-200">
-                <tr><th class="p-3">Aluno</th><th class="p-3">Datas (Prev/Efetiva)</th><th class="p-3">Status</th><th class="p-3">Registro</th><th class="p-3 text-center">Ação</th></tr>
-              </thead>
-              <tbody id="tbl-doacoes-body" class="divide-y divide-slate-200"></tbody>
-            </table>
+          <h3 class="text-lg font-bold text-slate-900 mb-4">Monitoramento Financeiro (Doações por Parcela)</h3>
+          <div id="doa-resumo" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"></div>
+          <div class="flex flex-wrap gap-2 mb-3 items-center">
+            <input type="search" id="f-doa-busca" oninput="renderDoacoes()" placeholder="Buscar aluno..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <select id="f-doa-turma" onchange="renderDoacoes()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
+            <select id="f-doa-situacao" onchange="renderDoacoes()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="">TODAS AS SITUAÇÕES</option>
+              <option value="ATRASO">COM PARCELA EM ATRASO</option>
+              <option value="EMDIA">EM DIA</option>
+              <option value="QUITADO">QUITADOS</option>
+            </select>
+            <span id="f-doa-cont" class="text-[11px] text-slate-500"></span>
           </div>
+          <div id="doa-lista" class="space-y-3"></div>
         </div>
       </div>
 
@@ -125,7 +152,12 @@
       <div id="tab-turmas" class="admin-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
           <div class="flex justify-between items-center mb-6">
-            <h3 class="text-lg font-bold text-slate-900">Gestão de Turmas</h3>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Gestão de Turmas</h3>
+              <label id="turmas-ver-outros-box" class="hidden mt-1 flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" id="turmas-ver-outros" onchange="renderTurmas()"> Ver turmas de outros professores (somente leitura)
+              </label>
+            </div>
             <button onclick="openTurmaModal()" class="px-4 py-2 bg-brand-600 text-white text-xs font-bold rounded-xl"><i class="fa-solid fa-plus"></i> NOVA TURMA</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="cards-turmas-container"></div>
@@ -136,13 +168,19 @@
       <div id="tab-cronograma" class="admin-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
           <div class="flex justify-between items-center mb-6">
-            <h3 class="text-lg font-bold text-slate-900">Cronograma de Aulas</h3>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Cronograma de Aulas</h3>
+              <p class="text-[11px] text-slate-500">🔒 EXCLUSIVA = só você vê · 🌐 PÚBLICA = outros professores podem ver e copiar</p>
+              <label class="mt-1 flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" id="agenda-ver-outros" onchange="renderCronograma()"> Mostrar aulas de outros professores
+              </label>
+            </div>
             <button onclick="openCronogramaModal()" class="px-4 py-2 bg-brand-600 text-white text-xs font-bold rounded-xl"><i class="fa-solid fa-plus"></i> NOVA AULA</button>
           </div>
           <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full text-left text-xs text-slate-700">
               <thead class="bg-slate-100 uppercase text-slate-600 font-bold border-b border-slate-200">
-                <tr><th class="p-3">Nº Aula / Data</th><th class="p-3">Tópico</th><th class="p-3">Tarefa</th><th class="p-3 text-center">Ações</th></tr>
+                <tr><th class="p-3 text-center w-16">Ordem</th><th class="p-3">Nº Aula / Data ref.</th><th class="p-3">Tópico</th><th class="p-3">Tarefa</th><th class="p-3">Professor / Visibilidade</th><th class="p-3 text-center">Ações</th></tr>
               </thead>
               <tbody id="tbl-cronograma-body" class="divide-y divide-slate-200"></tbody>
             </table>
@@ -173,7 +211,11 @@
                 <tbody id="tbl-frequencia-body" class="divide-y divide-slate-200"></tbody>
               </table>
             </div>
-            <div class="flex justify-end">
+            <div class="flex flex-wrap justify-end items-end gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Data em que a aula foi realizada *</label>
+                <input type="date" id="freq-data-aula" onchange="freqDirty=true" class="px-3 py-2 rounded-xl border border-slate-300 text-xs">
+              </div>
               <button onclick="saveFrequenciaRecords()" class="px-6 py-2.5 bg-emerald-600 text-white font-bold text-xs rounded-xl"><i class="fa-solid fa-floppy-disk"></i> SALVAR DADOS</button>
             </div>
           </div>
@@ -219,6 +261,9 @@
         </div>
         <button type="submit" class="w-full py-3 bg-brand-600 text-white font-bold rounded-xl text-sm uppercase">ENTRAR NO PAINEL</button>
       </form>
+      <button type="button" onclick="openVersaoModal()" class="mt-4 w-full text-center text-[10px] text-slate-400 hover:text-slate-600 underline decoration-dotted">
+        <span id="login-versao-label"></span>
+      </button>
     </div>
   </div>
 
@@ -226,34 +271,45 @@
   <div id="modal-edit-doacao" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl border w-full max-w-md p-6 relative">
       <button onclick="closeModal('modal-edit-doacao')" class="absolute top-4 right-4 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
-      <h3 class="text-lg font-bold mb-4">Atualizar Doação</h3>
-      <form onsubmit="saveDoacaoEdit(event)" class="space-y-4">
+      <h3 class="text-lg font-bold mb-1">Atualizar Parcela</h3>
+      <p id="edit-doacao-titulo" class="text-xs text-slate-500 mb-4"></p>
+      <form onsubmit="saveDoacaoEdit(event)" class="space-y-3">
         <input type="hidden" id="edit-doacao-id">
         <div>
-          <label class="block text-xs font-bold uppercase mb-1">Status da Doação *</label>
-          <select id="edit-doacao-status" class="w-full px-3 py-2 rounded-xl border text-xs">
-            <option value="PENDENTE">PENDENTE</option>
-            <option value="PREPARAÇÃO">PREPARAÇÃO</option>
-            <option value="CONFIRMADO / PAGO">CONFIRMADO / PAGO</option>
-            <option value="PARCELADO EM DIA">PARCELADO EM DIA</option>
-            <option value="EM ATRASO">EM ATRASO</option>
-          </select>
+          <label class="block text-xs font-bold uppercase mb-1">Status *</label>
+          <select id="edit-doacao-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-bold uppercase mb-1">Data Prevista *</label>
-            <input type="date" id="edit-doacao-dataprev" class="w-full px-3 py-2 rounded-xl border text-xs">
-          </div>
-          <div>
-            <label class="block text-xs font-bold uppercase mb-1">Data Efetiva</label>
-            <input type="date" id="edit-doacao-dataefet" class="w-full px-3 py-2 rounded-xl border text-xs">
-          </div>
+          <div><label class="block text-xs font-bold uppercase mb-1">Data Prevista *</label><input type="date" id="edit-doacao-dataprev" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+          <div><label class="block text-xs font-bold uppercase mb-1">Valor Previsto (R$)</label><input type="number" step="0.01" min="0" id="edit-doacao-valorprev" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+          <div><label class="block text-xs font-bold uppercase mb-1">Data Efetiva</label><input type="date" id="edit-doacao-dataefet" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+          <div><label class="block text-xs font-bold uppercase mb-1">Valor Efetivo (R$)</label><input type="number" step="0.01" min="0" id="edit-doacao-valorefet" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase mb-1">Professor Recebedor *</label>
-          <select id="edit-doacao-prof" class="w-full px-3 py-2 rounded-xl border text-xs"></select>
+          <label class="block text-xs font-bold uppercase mb-1">Professor Recebedor</label>
+          <select id="edit-doacao-prof" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
         </div>
+        <div><label class="block text-xs font-bold uppercase mb-1">Observação</label><input type="text" id="edit-doacao-obs" maxlength="300" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+        <p class="text-[10px] text-slate-500">Ao marcar PAGO, se a data e o valor efetivos estiverem vazios, são preenchidos com hoje e o valor previsto.</p>
         <button type="submit" class="w-full py-2.5 bg-brand-600 text-white font-bold rounded-xl text-xs uppercase">SALVAR</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PARCELA AVULSA -->
+  <div id="modal-parcela-avulsa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border w-full max-w-sm p-6 relative">
+      <button onclick="closeModal('modal-parcela-avulsa')" class="absolute top-4 right-4 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-lg font-bold mb-1">Adicionar Parcela Avulsa</h3>
+      <p id="avulsa-aluno-nome" class="text-xs text-slate-500 mb-4"></p>
+      <form onsubmit="saveParcelaAvulsa(event)" class="space-y-3">
+        <input type="hidden" id="avulsa-aluno-id"><input type="hidden" id="avulsa-id">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-xs font-bold uppercase mb-1">Data Prevista *</label><input type="date" id="avulsa-data" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+          <div><label class="block text-xs font-bold uppercase mb-1">Valor (R$) *</label><input type="number" step="0.01" min="0.01" id="avulsa-valor" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+        </div>
+        <div><label class="block text-xs font-bold uppercase mb-1">Observação</label><input type="text" id="avulsa-obs" maxlength="300" placeholder="EX: CONTRIBUIÇÃO EXTRA, MATERIAL..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></div>
+        <button type="submit" class="w-full py-2.5 bg-brand-600 text-white font-bold rounded-xl text-xs uppercase">ADICIONAR</button>
       </form>
     </div>
   </div>
@@ -344,6 +400,11 @@
           <select id="turma-prof" required class="w-full px-3 py-2 border rounded-xl text-xs bg-white"></select>
           <p class="text-[10px] text-slate-500 mt-1">A lista mostra os usuários marcados como PROFESSOR em Gestão de Usuários.</p>
         </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Limite de vagas</label>
+          <input type="number" id="turma-vagas" min="0" step="1" placeholder="Em branco = sem limite" class="w-full px-3 py-2 border rounded-xl text-xs">
+          <p class="text-[10px] text-slate-500 mt-1">Conta só alunos ATIVOS. Quando lotar, a turma some do formulário de inscrição.</p>
+        </div>
         <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="turma-ativa" checked> Turma ativa (aparece no formulário de inscrição)</label>
         <button type="submit" class="w-full py-2.5 bg-brand-600 text-white font-bold rounded-xl text-xs uppercase">SALVAR</button>
       </form>
@@ -358,11 +419,23 @@
       <form onsubmit="saveAulaForm(event)" class="space-y-4">
         <input type="hidden" id="aula-id">
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-bold uppercase mb-1">Nº da Aula *</label><input type="number" id="aula-numero" min="1" max="99" required class="w-full px-3 py-2 border rounded-xl text-xs"></div>
-          <div><label class="block text-xs font-bold uppercase mb-1">Data *</label><input type="date" id="aula-data" required class="w-full px-3 py-2 border rounded-xl text-xs"></div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Nº da Aula</label>
+            <input type="text" id="aula-numero" readonly class="w-full px-3 py-2 border rounded-xl text-xs bg-slate-100 text-slate-500">
+            <p class="text-[10px] text-slate-500 mt-1">Automático. Use ▲▼ na lista para reordenar.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Data (referência)</label>
+            <input type="date" id="aula-data" class="w-full px-3 py-2 border rounded-xl text-xs">
+            <p class="text-[10px] text-slate-500 mt-1">Opcional.</p>
+          </div>
         </div>
         <div><label class="block text-xs font-bold uppercase mb-1">Título / Tópico *</label><input type="text" id="aula-titulo" required class="w-full px-3 py-2 border rounded-xl text-xs"></div>
         <div><label class="block text-xs font-bold uppercase mb-1">Tarefa / Microdesafio</label><textarea id="aula-tarefa" rows="3" class="w-full px-3 py-2 border rounded-xl text-xs"></textarea></div>
+        <label class="flex items-start gap-2 text-xs p-3 bg-slate-50 border rounded-xl cursor-pointer">
+          <input type="checkbox" id="aula-publica" class="mt-0.5">
+          <span><b>🌐 Atividade pública</b><br><span class="text-slate-500">Outros professores poderão ver e copiar esta aula. Desmarcada = 🔒 exclusiva.</span></span>
+        </label>
         <button type="submit" class="w-full py-2.5 bg-brand-600 text-white font-bold rounded-xl text-xs uppercase">SALVAR</button>
       </form>
     </div>
@@ -386,18 +459,185 @@
     </div>
   </div>
 
+  <!-- MODAL: ALTERAR TURMA DO ALUNO -->
+  <div id="modal-aluno-turma" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border w-full max-w-md p-6 relative">
+      <button onclick="closeModal('modal-aluno-turma')" class="absolute top-4 right-4 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-lg font-bold mb-1">Editar Aluno · Alterar Turma</h3>
+      <p id="aluno-turma-nome" class="text-xs text-slate-500 mb-4"></p>
+      <form onsubmit="saveAlunoTurma(event)" class="space-y-4">
+        <input type="hidden" id="aluno-turma-id">
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Turma atual</label>
+          <input type="text" id="aluno-turma-atual" readonly class="w-full px-3 py-2 border rounded-xl text-xs bg-slate-100">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Nova turma *</label>
+          <select id="aluno-turma-nova" required class="w-full px-3 py-2 border rounded-xl text-xs bg-white"></select>
+        </div>
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900">
+          <i class="fa-solid fa-circle-info"></i> Toda a frequência e as tarefas do aluno serão migradas para a nova turma.
+          Doações ainda pendentes passam para o professor da nova turma.
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-brand-600 text-white font-bold rounded-xl text-xs uppercase">SALVAR</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SOBRE A VERSÃO -->
+  <div id="modal-versao" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border w-full max-w-lg p-6 relative">
+      <button onclick="closeModal('modal-versao')" class="absolute top-4 right-4 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-lg font-bold mb-4"><i class="fa-solid fa-circle-info text-brand-600"></i> Sobre a versão</h3>
+      <div id="versao-conteudo" class="space-y-4 text-xs"></div>
+      <div class="flex gap-2 mt-5">
+        <button onclick="verificarVersaoApi(true)" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 font-bold rounded-xl text-xs"><i class="fa-solid fa-rotate"></i> Verificar de novo</button>
+        <button onclick="copiarInfoVersao()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 font-bold rounded-xl text-xs"><i class="fa-regular fa-copy"></i> Copiar informações</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-5 right-5 z-50 px-5 py-3.5 rounded-xl shadow-2xl text-white font-bold text-xs flex items-center gap-2 transform translate-y-20 opacity-0 transition-all">
     <span id="toast-msg"></span>
   </div>
 
   <script>
     // === URL DA IMPLANTAÇÃO DO APPS SCRIPT ===
-    const API_URL = "https://script.google.com/macros/s/AKfycbyz-5BH6yq-HL32700QOdk-Yx4oIGCvZ2wm6fu0BWZYFr6ZiDNinyFOStz4Ag2mJG6B5g/exec";
+    // === VERSÃO DO PAINEL (alterar a cada entrega) ===
+    const APP_VERSION = '1.7.1';
+    const APP_RELEASE = '2026-11-13 11:30';
+    const API_VERSAO_MINIMA = '2026-11-13.1';   // versão mínima do script que este painel precisa
+    const ACOES_NECESSARIAS = ['alterarTurmaAluno', 'moverAgenda', 'copiarAgenda', 'alterarStatusAluno', 'voltarParaCandidato', 'addParcelaAvulsa', 'deleteParcela'];
+
+    const API_URL = "https://script.google.com/macros/s/AKfycbzbO6_FArKyasOB14qTYsdL1c4xLbLH8-3twIKOgsPOQCkkBO9mK8WvaanOeAkJODZrgA/exec";
 
     let currentUser = null;
     let sessionToken = null;
     let globalData = {};
     const PERMS = ['candidatos','alunos','doacoes','turmas','cronograma','frequencia','graficos','usuarios'];
+
+    /* === CUSTOM CONFIRM MODAL === */
+    // Substitui o `confirm()` nativo que quebra o ambiente Canvas/Immersive
+    function customConfirm(message) {
+      return new Promise((resolve) => {
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4';
+        modal.innerHTML = `
+          <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-6 relative transform transition-all">
+            <h3 class="text-lg font-bold text-slate-900 mb-4"><i class="fa-solid fa-circle-question text-brand-600 mr-1"></i> Confirmação</h3>
+            <p class="text-sm text-slate-700 mb-6 whitespace-pre-wrap">${esc(message)}</p>
+            <div class="flex justify-end gap-3">
+              <button class="btn-cancel px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors">Cancelar</button>
+              <button class="btn-confirm px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs transition-colors">Confirmar</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        modal.querySelector('.btn-cancel').onclick = () => { modal.remove(); resolve(false); };
+        modal.querySelector('.btn-confirm').onclick = () => { modal.remove(); resolve(true); };
+      });
+    }
+
+    /* === VERSÃO === */
+    let apiInfo = null, apiInfoErro = '', apiInfoEm = null;
+
+    // Situação do script em relação ao que o painel precisa
+    function situacaoApi() {
+      if (!apiInfo && !apiInfoErro) return { ok: null, txt: 'verificando...' };
+      if (!apiInfo) return { ok: false, txt: apiInfoErro };
+      if (!apiInfo.versao) return { ok: false, txt: 'Script desatualizado: versão anterior a 2026-11-12.3 (não informa a versão).' };
+      const faltando = ACOES_NECESSARIAS.filter(a => !(apiInfo.acoes || []).includes(a));
+      if (String(apiInfo.versao) < API_VERSAO_MINIMA || faltando.length)
+        return { ok: false, txt: `Script desatualizado: está na ${apiInfo.versao}, o painel precisa da ${API_VERSAO_MINIMA} ou mais nova.` + (faltando.length ? ` Ações ausentes: ${faltando.join(', ')}.` : '') };
+      return { ok: true, txt: 'Script compatível com este painel.' };
+    }
+
+    function dataArquivoPainel() {
+      // document.lastModified = data/hora do arquivo index.html (informada pelo servidor ou pelo disco)
+      const d = new Date(document.lastModified);
+      return isNaN(d) ? '-' : d.toLocaleString('pt-BR');
+    }
+
+    function atualizarRotulosVersao() {
+      const sit = situacaoApi();
+      const apiTxt = apiInfo && apiInfo.versao ? `script ${apiInfo.versao}` : (sit.ok === null ? 'script ...' : 'script ?');
+      const rot = `v${APP_VERSION} · release ${APP_RELEASE} · ${apiTxt}`;
+      $('app-versao-label').textContent = rot;
+      $('login-versao-label').textContent = rot + (sit.ok === false ? ' · ⚠ SCRIPT DESATUALIZADO' : '');
+      $('api-versao-alerta').innerHTML = sit.ok === false
+        ? '<span class="ml-1 px-1.5 py-0.5 bg-red-600 text-white rounded font-bold no-underline">⚠ SCRIPT DESATUALIZADO</span>' : '';
+      if (!$('modal-versao').classList.contains('hidden')) renderVersaoModal();
+    }
+
+    async function verificarVersaoApi(manual = false) {
+      apiInfo = null; apiInfoErro = '';
+      atualizarRotulosVersao();
+      try {
+        // GET na URL /exec: todas as versões do script respondem; as anteriores à 2026-11-12.3 não trazem "versao"
+        const res = await fetch(API_URL + '?t=' + Date.now(), { method: 'GET' });
+        const data = await res.json();
+        apiInfo = data && !data.error ? data : { versao: '', acoes: [] };
+        if (!Array.isArray(apiInfo.acoes)) apiInfo.acoes = [];
+      } catch (e) {
+        apiInfoErro = 'Não foi possível consultar o script (' + e.message + ').';
+      }
+      apiInfoEm = new Date();
+      atualizarRotulosVersao();
+      if (manual) showToast(situacaoApi().ok ? 'Script compatível.' : 'Atenção: ' + situacaoApi().txt, situacaoApi().ok ? 'success' : 'error');
+    }
+
+    function renderVersaoModal() {
+      const sit = situacaoApi();
+      const cor = sit.ok === null ? 'bg-slate-50 border-slate-200 text-slate-600' : sit.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800';
+      $('versao-conteudo').innerHTML = `
+        <div class="p-3 border rounded-xl ${cor} font-bold">${sit.ok === null ? '<i class="fa-solid fa-circle-notch fa-spin"></i>' : sit.ok ? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>'} ${esc(sit.txt)}</div>
+        <div class="p-3 border rounded-xl">
+          <p class="font-bold uppercase text-slate-500 mb-1">Painel (este arquivo)</p>
+          <p>Versão: <b>${esc(APP_VERSION)}</b> · Release: <b>${esc(APP_RELEASE)}</b></p>
+          <p>Data/hora do arquivo: <b>${esc(dataArquivoPainel())}</b></p>
+          <p>Precisa do script: <b>${esc(API_VERSAO_MINIMA)}</b> ou mais novo</p>
+        </div>
+        <div class="p-3 border rounded-xl">
+          <p class="font-bold uppercase text-slate-500 mb-1">Script (Apps Script implantado)</p>
+          <p>Versão: <b>${esc(apiInfo && apiInfo.versao || 'desconhecida')}</b></p>
+          <p>Data/hora da versão: <b>${esc(apiInfo && apiInfo.data || '-')}</b></p>
+          ${apiInfo && apiInfo.descricao ? `<p>Descrição: ${esc(apiInfo.descricao)}</p>` : ''}
+          <p>Verificado em: ${apiInfoEm ? apiInfoEm.toLocaleString('pt-BR') : '-'}</p>
+          <p class="break-all text-[10px] text-slate-500 mt-1">URL: ${esc(API_URL)}</p>
+        </div>
+        ${sit.ok === false ? `<div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 leading-relaxed">
+          <b>Como corrigir:</b> no Apps Script, deixe um único arquivo .gs com o código novo e salve (Ctrl+S).
+          Depois, em Implantar → Gerenciar implantações, edite a implantação <b>desta URL</b> e escolha <b>Versão: Nova versão</b>.
+        </div>` : ''}`;
+    }
+
+    function openVersaoModal() {
+      renderVersaoModal();
+      openModal('modal-versao');
+      if (!apiInfo && !apiInfoErro) verificarVersaoApi();
+    }
+
+    function copiarInfoVersao() {
+      const t = `Painel v${APP_VERSION} (release ${APP_RELEASE}, arquivo ${dataArquivoPainel()})\n` +
+        `Script ${apiInfo && apiInfo.versao || 'desconhecido'} (${apiInfo && apiInfo.data || '-'})\n` +
+        `Situação: ${situacaoApi().txt}\nURL: ${API_URL}`;
+      // Usando execCommand como fallback caso writeText falhe no Canvas
+      try {
+          const textArea = document.createElement("textarea");
+          textArea.value = t;
+          document.body.appendChild(textArea);
+          textArea.select();
+          document.execCommand("copy");
+          textArea.remove();
+          showToast('Informações copiadas.');
+      } catch (err) {
+          if(navigator.clipboard) {
+              navigator.clipboard.writeText(t).then(() => showToast('Informações copiadas.'), () => showToast('Não foi possível copiar.', 'error'));
+          } else {
+             showToast('Não foi possível copiar.', 'error');
+          }
+      }
+    }
 
     function showLoading(show) { document.body.classList.toggle('loading', show); }
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
@@ -481,6 +721,14 @@
     // ID gerado no navegador para registros novos: se o clique chegar duas vezes ao servidor, vira atualização e não duplica
     function novoId() { return (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); }
 
+    // Professor (exceto ADM123) só atua nas próprias turmas/aulas; demais usuários têm acesso total às guias permitidas
+    function restrito() { return !!(currentUser && currentUser.restrito); }
+    function ehMinhaTurma(id) { return (globalData.minhasTurmas || []).map(String).includes(String(id)); }
+    function turmasPermitidas() {
+      return (globalData.turmas || []).filter(t => String(t.Ativa) !== 'NÃO' && (!restrito() || ehMinhaTurma(t.ID)));
+    }
+    function nomeTurmaCompleto(t) { return `${esc(t.Nome)} (${esc(t.Dia)} ${esc(t.HoraInicio)}) · ${esc(t.ProfessorNome || '')}`; }
+
     function can(perm) { return currentUser && (currentUser.isSuper || !!currentUser.permissions[perm]); }
 
     /* === LOGIN === */
@@ -509,6 +757,8 @@
 
     // Reaproveita a sessão ao recarregar a página (mesma aba)
     window.addEventListener('load', async () => {
+      atualizarRotulosVersao();
+      verificarVersaoApi();
       const t = sessionStorage.getItem('esp_token');
       if (!t) return;
       sessionToken = t;
@@ -519,6 +769,7 @@
 
     function forceRelogin() {
       sessionToken = null; currentUser = null;
+      const dr = $('dash-root'); if (dr) { dr.innerHTML = ''; delete dr.dataset.montado; }
       sessionStorage.removeItem('esp_token');
       $('admin-section').classList.add('hidden');
       openModal('modal-login');
@@ -595,6 +846,7 @@
     /* === TABS === */
     function tabDefs() {
       return [
+        { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-line', ok: can('graficos') || currentUser.isProfessor },
         { id: 'candidatos', label: 'Lista de Candidatos', icon: 'fa-user-clock', ok: can('candidatos') },
         { id: 'alunos', label: 'Lista de Alunos', icon: 'fa-user-graduate', ok: can('alunos') },
         { id: 'doacoes', label: 'Monitoramento Doações', icon: 'fa-hand-holding-dollar', ok: can('doacoes') || currentUser.isProfessor },
@@ -642,7 +894,7 @@
     }
 
     function renderActiveTab(fromRefresh) {
-      const fn = ({ candidatos: renderCandidatos, alunos: renderAlunos, doacoes: renderDoacoes, turmas: renderTurmas,
+      const fn = ({ dashboard: renderDashboard, candidatos: renderCandidatos, alunos: renderAlunos, doacoes: renderDoacoes, turmas: renderTurmas,
                     cronograma: renderCronograma, frequencia: initFrequencia, usuarios: renderUsuarios })[activeTab];
       if (!fn) return;
       // Não apaga uma chamada de frequência que está sendo preenchida
@@ -653,16 +905,354 @@
       fn();
     }
 
+    /* =====================================================================
+     * DASHBOARD
+     * Dados já vêm filtrados pelo servidor: o professor vê só o escopo dele.
+     * ===================================================================== */
+    const VIZ = {
+      s1: '#2a78d6', s2: '#eb6834', s3: '#1baf7a',            // paleta categórica validada (ordem fixa)
+      seq: ['#eef2f6', '#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'], // sequencial azul
+      txt: '#0b0b0b', txt2: '#52514e', grid: '#e7e5e4', surface: '#fcfcfb'
+    };
+    const UF_IBGE = { 11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',
+      31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF' };
+    let echartsPromise = null, mapaPromise = null;
+    const charts = {};
+
+    function carregarScript(src) {
+      return new Promise((ok, erro) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => erro(new Error('Falha ao carregar ' + src)); document.head.appendChild(el); });
+    }
+    function carregarECharts() {
+      if (window.echarts) return Promise.resolve();
+      return echartsPromise = echartsPromise || carregarScript('https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js');
+    }
+    // Malha dos estados do IBGE (registrada uma vez como mapa "BR", com o nome = sigla da UF)
+    function carregarMapaBR() {
+      return mapaPromise = mapaPromise || fetch('https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=UF')
+        .then(r => r.json()).then(geo => {
+          geo.features.forEach(f => { f.properties = f.properties || {}; f.properties.name = UF_IBGE[Number(f.properties.codarea)] || f.properties.codarea; });
+          echarts.registerMap('BR', geo);
+        });
+    }
+
+    function grafico(id) {
+      const el = $(id);
+      if (!el) return null;
+      let c = echarts.getInstanceByDom(el);
+      if (!c) { c = echarts.init(el, null, { renderer: 'svg' }); charts[id] = c; }
+      return c;
+    }
+    window.addEventListener('resize', () => Object.values(charts).forEach(c => { try { c.resize(); } catch (e) {} }));
+
+    // Base comum dos gráficos de barras: eixos discretos, grade recessiva, tooltip
+    const eixoTxt = { color: VIZ.txt2, fontSize: 11 };
+    function opcoesBarra({ categorias, series, horizontal = false, formato = v => v, max }) {
+      const eixoCat = { type: 'category', data: categorias, axisLabel: Object.assign({}, eixoTxt, horizontal ? { width: 150, overflow: 'truncate' } : { interval: 0, rotate: categorias.length > 6 ? 30 : 0 }),
+        axisLine: { lineStyle: { color: VIZ.grid } }, axisTick: { show: false }, inverse: horizontal };
+      const eixoVal = { type: 'value', max, minInterval: 1, axisLabel: Object.assign({ formatter: formato }, eixoTxt), splitLine: { lineStyle: { color: VIZ.grid } } };
+      return {
+        textStyle: { fontFamily: 'Inter, sans-serif' },
+        grid: { containLabel: true, left: 8, right: horizontal ? 32 : 16, top: series.length > 1 ? 36 : 20, bottom: 8 },
+        legend: series.length > 1 ? { top: 0, left: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: VIZ.txt2 } } : undefined,
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: formato },
+        xAxis: horizontal ? eixoVal : eixoCat,
+        yAxis: horizontal ? eixoCat : eixoVal,
+        series: series.map(se => Object.assign({
+          type: 'bar', barMaxWidth: 22, barGap: '10%',
+          itemStyle: { color: se.cor, borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+          label: { show: series.length === 1, position: horizontal ? 'right' : 'top', color: VIZ.txt2, fontSize: 10, formatter: p => p.value ? formato(p.value) : '' }
+        }, se))
+      };
+    }
+
+    // Conta valores de uma dimensão; agrupa o excedente em "OUTROS"
+    function contarPor(lista, chave, topN = 15) {
+      const m = {};
+      lista.forEach(r => { const k = String(typeof chave === 'function' ? chave(r) : r[chave] || '').trim() || '(NÃO INFORMADO)'; m[k] = (m[k] || 0) + 1; });
+      let pares = Object.entries(m).sort((a, b) => b[1] - a[1]);
+      if (pares.length > topN) {
+        const resto = pares.slice(topN - 1).reduce((s, p) => s + p[1], 0);
+        pares = pares.slice(0, topN - 1).concat([['OUTROS', resto]]);
+      }
+      return pares;
+    }
+
+    const DIMENSOES = {
+      Estado: r => r.Estado, Cidade: r => r.Cidade && (r.Cidade + '-' + r.Estado), Comum: r => r.Comum, Cargo: r => r.Cargo,
+      'Regional com DAMIG': r => r.Damig, Turma: r => r.TurmaNome, Professor: r => { const t = (globalData.turmas || []).find(x => String(x.ID) === String(r.TurmaID)); return t && t.ProfessorNome; },
+      'Status do aluno': r => r.Status || 'CANDIDATO', 'Forma de pagamento': r => r.PagamentoOpcao
+    };
+
+    function dadosDashboard() {
+      const f = { turma: ($('dash-f-turma') || {}).value || '', prof: ($('dash-f-prof') || {}).value || '' };
+      const turmas = (globalData.turmas || []).filter(t => (!f.turma || String(t.ID) === f.turma) && (!f.prof || String(t.ProfessorID) === f.prof) && (!restrito() || ehMinhaTurma(t.ID)));
+      const ids = new Set(turmas.map(t => String(t.ID)));
+      const filtrando = !!(f.turma || f.prof || restrito());
+      const alunos = (globalData.alunos || []).filter(a => !filtrando || ids.has(String(a.TurmaID)));
+      const alunoIds = new Set(alunos.map(a => String(a.ID)));
+      const candidatos = (globalData.candidatos || []).filter(c => !filtrando || [c.TurmaID, c.TurmaID2, c.TurmaID3].some(x => ids.has(String(x))));
+      const frequencia = (globalData.frequencia || []).filter(r => !filtrando || ids.has(String(r.TurmaID)));
+      const doacoes = (globalData.doacoes || []).filter(d => alunoIds.has(String(d.AlunoID)) || (!filtrando && !alunoIds.size));
+      return { turmas, alunos, candidatos, frequencia, doacoes: filtrando ? doacoes : (globalData.doacoes || []) };
+    }
+
+    function kpi(icone, rotulo, valor, sub = '', destaque = '') {
+      return `<div class="bg-white rounded-2xl border border-slate-200 p-4">
+        <p class="text-[11px] uppercase font-bold text-slate-500 flex items-center gap-1.5"><i class="fa-solid ${icone}"></i> ${rotulo}</p>
+        <p class="text-2xl font-extrabold text-slate-900 mt-1">${valor}</p>
+        ${sub ? `<p class="text-[11px] ${destaque || 'text-slate-500'}">${sub}</p>` : ''}
+      </div>`;
+    }
+    const painel = (titulo, corpo, extra = '', classe = '') => `<div class="bg-white rounded-2xl border border-slate-200 p-4 ${classe}">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2"><h4 class="text-sm font-bold text-slate-900">${titulo}</h4>${extra}</div>${corpo}</div>`;
+    const selDash = (id, opcoes, onch) => `<select id="${id}" onchange="${onch}" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] bg-white">${opcoes.map(o => `<option value="${esc(o.v ?? o)}">${esc(o.t ?? o)}</option>`).join('')}</select>`;
+
+    async function renderDashboard() {
+      const root = $('dash-root');
+      // Monta a estrutura uma vez; depois só atualiza números e gráficos (preserva filtros escolhidos)
+      if (!root.dataset.montado) {
+        const profs = professores();
+        root.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 mb-4">
+            <h3 class="text-lg font-bold text-slate-900 mr-auto"><i class="fa-solid fa-chart-line text-brand-600"></i> Dashboard ${restrito() ? '<span class="text-xs font-medium text-slate-500">· somente as suas turmas</span>' : ''}</h3>
+            ${restrito() ? '' : `<select id="dash-f-prof" onchange="renderDashboard()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"><option value="">TODOS OS PROFESSORES</option>${profs.map(p => `<option value="${esc(p.ID)}">${esc(p.Nome)}</option>`).join('')}</select>`}
+            <select id="dash-f-turma" onchange="renderDashboard()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"></select>
+          </div>
+          <div id="dash-kpis" class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3 mb-4"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${painel('Distribuição geográfica por estado', '<div id="ch-mapa" style="height:420px"></div><p id="ch-mapa-msg" class="text-[11px] text-slate-500"></p>',
+              selDash('dash-mapa-base', [{ v: 'alunos', t: 'Alunos' }, { v: 'candidatos', t: 'Candidatos' }, { v: 'ambos', t: 'Alunos + candidatos' }], 'renderDashboard()'))}
+            ${painel('Gráfico dinâmico', '<div id="ch-dinamico" style="height:420px"></div>',
+              selDash('dash-din-base', [{ v: 'alunos', t: 'Alunos' }, { v: 'candidatos', t: 'Candidatos' }, { v: 'ambos', t: 'Alunos + candidatos' }], 'renderDashboard()')
+              + selDash('dash-din-dim', Object.keys(DIMENSOES), 'renderDashboard()'))}
+            ${painel('Presença e tarefas por turma (%)', '<div id="ch-turmas" style="height:320px"></div>')}
+            ${painel(restrito() ? 'Alunos por turma' : 'Alunos ativos por professor', '<div id="ch-prof" style="height:320px"></div>')}
+            ${painel('Doações por mês: previsto × recebido', '<div id="ch-doacoes" style="height:320px"></div>')}
+            ${painel('Inscrições por mês', '<div id="ch-inscricoes" style="height:320px"></div>')}
+            ${painel('Ranking de alunos', '<div id="dash-ranking"></div>', '<span class="text-[10px] text-slate-500">Nota = 60% presença + 40% tarefas entregues · mínimo 1 aula registrada</span>', 'lg:col-span-2')}
+          </div>`;
+        root.dataset.montado = '1';
+      }
+      // turmas do filtro (respeitando o professor selecionado)
+      const fProf = ($('dash-f-prof') || {}).value || '';
+      preencherSelect('dash-f-turma', 'TODAS AS TURMAS', opcoesTurmas((globalData.turmas || []).filter(t => (!fProf || String(t.ProfessorID) === fProf) && (!restrito() || ehMinhaTurma(t.ID)))));
+
+      const D = dadosDashboard();
+      const ativos = D.alunos.filter(a => a.Status !== 'INATIVO');
+      const aulasConcluidas = new Set(D.frequencia.map(r => r.TurmaID + '|' + r.AulaID)).size;
+      const pres = D.frequencia.filter(r => r.Presenca === 'PRESENTE').length;
+      const ent = D.frequencia.filter(r => r.Tarefa === 'ENTREGUE').length;
+      const parcelasValidas = D.doacoes.filter(d => !cancelada(d));
+      const previsto = parcelasValidas.reduce((s, d) => s + num(d.ValorPrevisto), 0);
+      const recebido = D.doacoes.reduce((s, d) => s + num(d.ValorEfetivo), 0);
+      const emAtraso = D.doacoes.filter(atrasada);
+      const turmasAtivas = D.turmas.filter(t => String(t.Ativa) !== 'NÃO');
+      const comLimite = turmasAtivas.filter(t => num(t.Vagas) > 0);
+      const vagasTot = comLimite.reduce((s, t) => s + num(t.Vagas), 0);
+      const ocupadasLimite = ativos.filter(a => comLimite.some(t => String(t.ID) === String(a.TurmaID))).length;
+      const nProfs = new Set(turmasAtivas.map(t => String(t.ProfessorID)).filter(Boolean)).size;
+
+      $('dash-kpis').innerHTML =
+          kpi('fa-user-clock', 'Candidatos', D.candidatos.length, restrito() ? 'que escolheram suas turmas' : 'aguardando aprovação')
+        + kpi('fa-user-graduate', 'Alunos ativos', ativos.length, `${D.alunos.length - ativos.length} inativo(s)`)
+        + kpi('fa-chalkboard-user', 'Turmas ativas', turmasAtivas.length, vagasTot ? `${ocupadasLimite}/${vagasTot} vagas ocupadas (turmas com limite)` : `${(D.turmas.length - turmasAtivas.length)} inativa(s)`)
+        + (restrito() ? '' : kpi('fa-person-chalkboard', 'Professores', nProfs, 'com turma ativa'))
+        + kpi('fa-calendar-check', 'Aulas concluídas', aulasConcluidas, 'turma × aula com chamada')
+        + kpi('fa-user-check', 'Presença média', D.frequencia.length ? pct(pres, D.frequencia.length) + '%' : '-', `${pres} de ${D.frequencia.length} registros`)
+        + kpi('fa-list-check', 'Tarefas entregues', D.frequencia.length ? pct(ent, D.frequencia.length) + '%' : '-', `${ent} de ${D.frequencia.length} registros`)
+        + kpi('fa-hand-holding-dollar', 'Recebido', brl(recebido), `de ${brl(previsto)} previsto (${pct(recebido, previsto)}%)`)
+        + kpi('fa-triangle-exclamation', 'Parcelas em atraso', emAtraso.length,
+              emAtraso.length ? brl(emAtraso.reduce((s, d) => s + Math.max(0, num(d.ValorPrevisto) - num(d.ValorEfetivo)), 0)) + ' a receber' : 'nenhuma', emAtraso.length ? 'text-red-700 font-bold' : '');
+
+      renderRanking(D);
+
+      try { await carregarECharts(); }
+      catch (e) { $('ch-mapa-msg').textContent = 'Não foi possível carregar a biblioteca de gráficos (sem internet?).'; return; }
+
+      const base = sel => sel === 'candidatos' ? D.candidatos : sel === 'ambos' ? D.alunos.concat(D.candidatos) : D.alunos;
+
+      // --- Gráfico dinâmico
+      // Cor segue a entidade: Alunos = azul, Candidatos = laranja; em "ambos" as barras são empilhadas
+      const dim = $('dash-din-dim').value, selBase = $('dash-din-base').value;
+      const fnDim = DIMENSOES[dim];
+      const contar = lista => { const m = {}; lista.forEach(r => { const k = String(fnDim(r) || '').trim() || '(NÃO INFORMADO)'; m[k] = (m[k] || 0) + 1; }); return m; };
+      const cA = selBase === 'candidatos' ? {} : contar(D.alunos);
+      const cC = selBase === 'alunos' ? {} : contar(D.candidatos);
+      // ordena pelo total e agrupa o excedente em "OUTROS" (mesma regra para as duas séries)
+      let chaves = [...new Set([...Object.keys(cA), ...Object.keys(cC)])].sort((x, y) => ((cA[y] || 0) + (cC[y] || 0)) - ((cA[x] || 0) + (cC[x] || 0)));
+      if (chaves.length > 15) {
+        const resto = chaves.slice(14);
+        cA.OUTROS = resto.reduce((s, k) => s + (cA[k] || 0), 0);
+        cC.OUTROS = resto.reduce((s, k) => s + (cC[k] || 0), 0);
+        chaves = chaves.slice(0, 14).concat(['OUTROS']);
+      }
+      const serieDin = [];
+      if (selBase !== 'candidatos') serieDin.push({ name: 'Alunos', data: chaves.map(k => cA[k] || 0), cor: VIZ.s1 });
+      if (selBase !== 'alunos') serieDin.push({ name: 'Candidatos', data: chaves.map(k => cC[k] || 0), cor: VIZ.s2 });
+      const optDin = opcoesBarra({ categorias: chaves, horizontal: true, series: serieDin });
+      if (serieDin.length > 1) {
+        // empilhado: separador de 2px na cor do fundo entre os segmentos, ponta arredondada só no último
+        optDin.series.forEach((se, i) => {
+          se.stack = 'total';
+          se.barMaxWidth = 22;
+          se.itemStyle = { color: se.itemStyle.color, borderColor: VIZ.surface, borderWidth: 1, borderRadius: 0 };
+          se.label = { show: false };
+          // ponta arredondada no último segmento com valor de cada barra
+          se.data = se.data.map((v, j) => {
+            const ultimo = optDin.series.slice(i + 1).every(o => !o.data[j] || (o.data[j].value ?? o.data[j]) === 0);
+            return v && ultimo ? { value: v, itemStyle: { borderRadius: [0, 4, 4, 0] } } : v;
+          });
+        });
+        // total no fim da barra
+        optDin.series.push({ name: 'Total', type: 'bar', stack: 'total', data: chaves.map(() => 0), itemStyle: { color: 'transparent' }, tooltip: { show: false },
+          label: { show: true, position: 'right', color: VIZ.txt2, fontSize: 10, formatter: p => (cA[chaves[p.dataIndex]] || 0) + (cC[chaves[p.dataIndex]] || 0) } });
+        optDin.legend.data = ['Alunos', 'Candidatos'];
+        optDin.tooltip.formatter = ps => {
+          const k = ps[0].name, a = cA[k] || 0, c = cC[k] || 0;
+          return `<b>${esc(k)}</b><br>${ps.filter(p => p.seriesName !== 'Total').map(p => `${p.marker} ${p.seriesName}: <b>${p.value}</b>`).join('<br>')}<br>Total: <b>${a + c}</b>`;
+        };
+      }
+      grafico('ch-dinamico').setOption(optDin, true);
+
+      // --- Presença e tarefas por turma
+      const porTurma = D.turmas.map(t => {
+        const rs = D.frequencia.filter(r => String(r.TurmaID) === String(t.ID));
+        return { nome: t.Nome, n: rs.length, p: pct(rs.filter(r => r.Presenca === 'PRESENTE').length, rs.length), e: pct(rs.filter(r => r.Tarefa === 'ENTREGUE').length, rs.length) };
+      }).filter(x => x.n);
+      grafico('ch-turmas').setOption(opcoesBarra({ categorias: porTurma.map(x => x.nome), max: 100, formato: v => v + '%',
+        series: [{ name: 'Presença', data: porTurma.map(x => x.p), cor: VIZ.s1 }, { name: 'Tarefas entregues', data: porTurma.map(x => x.e), cor: VIZ.s2 }] }), true);
+
+      // --- Alunos por professor (ou por turma, para o professor)
+      const pp = restrito() ? contarPor(ativos, r => r.TurmaNome, 12) : contarPor(ativos, DIMENSOES.Professor, 12);
+      grafico('ch-prof').setOption(opcoesBarra({ categorias: pp.map(p => p[0]), horizontal: true,
+        series: [{ name: 'Alunos ativos', data: pp.map(p => p[1]), cor: VIZ.s1 }] }), true);
+
+      // --- Doações por mês
+      const meses = {};
+      D.doacoes.forEach(d => {
+        const mp = String(d.DataPrevista || '').substring(0, 7), me = String(d.DataEfetiva || '').substring(0, 7);
+        if (mp && !cancelada(d)) (meses[mp] = meses[mp] || { p: 0, r: 0 }).p += num(d.ValorPrevisto);
+        if (me && num(d.ValorEfetivo)) (meses[me] = meses[me] || { p: 0, r: 0 }).r += num(d.ValorEfetivo);
+      });
+      const mk = Object.keys(meses).sort();
+      const rotMes = k => { const [a, m] = k.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][Number(m) - 1] + '/' + a.slice(2); };
+      grafico('ch-doacoes').setOption(opcoesBarra({ categorias: mk.map(rotMes), formato: v => 'R$ ' + Math.round(v).toLocaleString('pt-BR'),
+        series: [{ name: 'Previsto', data: mk.map(k => +meses[k].p.toFixed(2)), cor: VIZ.s1 }, { name: 'Recebido', data: mk.map(k => +meses[k].r.toFixed(2)), cor: VIZ.s2 }] }), true);
+
+      // --- Inscrições por mês (data do cadastro de alunos e candidatos)
+      const insc = {};
+      D.alunos.concat(D.candidatos).forEach(r => { const k = String(r.DataCadastro || r.DataInclusao || '').substring(0, 7); if (k) insc[k] = (insc[k] || 0) + 1; });
+      const ik = Object.keys(insc).sort();
+      grafico('ch-inscricoes').setOption({
+        textStyle: { fontFamily: 'Inter, sans-serif' },
+        grid: { containLabel: true, left: 8, right: 16, top: 28, bottom: 8 },
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: ik.map(rotMes), axisLabel: eixoTxt, axisLine: { lineStyle: { color: VIZ.grid } }, axisTick: { show: false } },
+        yAxis: { type: 'value', minInterval: 1, axisLabel: eixoTxt, splitLine: { lineStyle: { color: VIZ.grid } } },
+        series: [{ name: 'Inscrições', type: 'line', data: ik.map(k => insc[k]), lineStyle: { width: 2, color: VIZ.s1 }, itemStyle: { color: VIZ.s1, borderColor: VIZ.surface, borderWidth: 2 },
+                   symbolSize: 8, label: { show: ik.length <= 12, position: 'top', color: VIZ.txt2, fontSize: 10 } }]
+      }, true);
+
+      // --- Mapa do Brasil
+      try {
+        await carregarMapaBR();
+        const porUF = {};
+        base($('dash-mapa-base').value).forEach(r => { if (r.Estado) porUF[r.Estado] = (porUF[r.Estado] || 0) + 1; });
+        const ufs = Object.values(UF_IBGE);
+        const maxV = Math.max(1, ...Object.values(porUF));
+        grafico('ch-mapa').setOption({
+          textStyle: { fontFamily: 'Inter, sans-serif' },
+          tooltip: { trigger: 'item', formatter: p => `<b>${p.name}</b>: ${p.value || 0}` },
+          visualMap: { min: 0, max: maxV, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90,
+                       text: [String(maxV), '0'], textStyle: { color: VIZ.txt2, fontSize: 10 }, inRange: { color: VIZ.seq } },
+          series: [{ type: 'map', map: 'BR', roam: false, layoutCenter: ['55%', '50%'], layoutSize: '100%',
+            itemStyle: { borderColor: '#ffffff', borderWidth: 1, areaColor: VIZ.seq[0] },
+            emphasis: { itemStyle: { areaColor: '#eda100' }, label: { color: VIZ.txt } },
+            label: { show: true, fontSize: 9, color: VIZ.txt, formatter: p => p.value ? `${p.name}\n${p.value}` : '' },
+            // texto branco nos estados escuros (acima de ~55% do máximo), preto nos claros
+            data: ufs.map(u => ({ name: u, value: porUF[u] || 0, label: { color: (porUF[u] || 0) > maxV * 0.55 ? '#ffffff' : VIZ.txt } })) }]
+        }, true);
+        const semUF = base($('dash-mapa-base').value).filter(r => !r.Estado).length;
+        $('ch-mapa-msg').textContent = semUF ? `${semUF} registro(s) sem estado informado.` : '';
+      } catch (e) {
+        $('ch-mapa-msg').textContent = 'Não foi possível carregar o mapa do IBGE agora. Os demais gráficos continuam funcionando.';
+      }
+    }
+
+    function renderRanking(D) {
+      const fq = {};
+      D.frequencia.forEach(r => { const e = fq[r.AlunoID] = fq[r.AlunoID] || { a: 0, p: 0, t: 0 }; e.a++; if (r.Presenca === 'PRESENTE') e.p++; if (r.Tarefa === 'ENTREGUE') e.t++; });
+      const lista = D.alunos.filter(a => a.Status !== 'INATIVO' && fq[a.ID]).map(a => {
+        const e = fq[a.ID], pP = pct(e.p, e.a), pT = pct(e.t, e.a);
+        return { a, e, pP, pT, nota: Math.round(pP * 0.6 + pT * 0.4) };
+      }).sort((x, y) => y.nota - x.nota || y.e.a - x.e.a || String(x.a.Nome).localeCompare(String(y.a.Nome)));
+      if (!lista.length) { $('dash-ranking').innerHTML = '<p class="text-xs text-slate-400 p-2">Ainda não há frequência registrada.</p>'; return; }
+      const linha = (r, i) => `<tr class="hover:bg-slate-50">
+          <td class="p-2 font-bold text-slate-500">${i + 1}º</td>
+          <td class="p-2"><b>${esc(r.a.Nome)}</b><br><span class="text-[10px] text-slate-500">${esc(r.a.TurmaNome || '')}</span></td>
+          <td class="p-2"><div class="flex items-center gap-2">${barraPct(r.pP, 'bg-blue-600')}<span>${r.pP}%</span></div></td>
+          <td class="p-2"><div class="flex items-center gap-2">${barraPct(r.pT, 'bg-orange-500')}<span>${r.pT}%</span></div></td>
+          <td class="p-2 text-center">${r.e.a}</td>
+          <td class="p-2 text-center font-extrabold">${r.nota}</td></tr>`;
+      const tabela = (titulo, itens, offset) => `<div><p class="text-[11px] font-bold uppercase text-slate-500 mb-1">${titulo}</p>
+        <div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full text-left text-[11px] text-slate-700">
+        <thead class="bg-slate-100 uppercase text-slate-600 font-bold"><tr><th class="p-2">#</th><th class="p-2">Aluno</th><th class="p-2">Presença</th><th class="p-2">Tarefas</th><th class="p-2 text-center">Aulas</th><th class="p-2 text-center">Nota</th></tr></thead>
+        <tbody class="divide-y divide-slate-200">${itens.map((r, i) => linha(r, offset(i))).join('')}</tbody></table></div></div>`;
+      const top = lista.slice(0, 10);
+      // Atenção: presença abaixo de 75% (fora do top 10)
+      const risco = lista.filter(r => r.pP < 75 && !top.includes(r)).slice(-10).reverse();
+      $('dash-ranking').innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          ${tabela('Top 10', top, i => i)}
+          ${risco.length ? tabela('<span class="text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> Precisam de atenção (presença abaixo de 75%)</span>', risco, i => lista.indexOf(risco[i])) : '<p class="text-xs text-slate-500 self-center">Nenhum aluno com presença abaixo de 75% fora do top 10.</p>'}
+        </div>`;
+    }
+
+    /* === FILTROS (comuns às listas) === */
+    const semAcento = v => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+    function casaBusca(obj, campos, termo) {
+      const t = semAcento(termo).trim();
+      if (!t) return true;
+      const alvo = semAcento(campos.map(c => obj[c]).join(' '));
+      const soDig = t.replace(/\D/g, '');
+      return alvo.includes(t) || (soDig.length >= 4 && String(obj.Telefone || '').replace(/\D/g, '').includes(soDig));
+    }
+    // Preenche um <select> mantendo a escolha atual
+    function preencherSelect(id, rotuloTodos, opcoes) {
+      const el = $(id), atual = el.value;
+      el.innerHTML = `<option value="">${rotuloTodos}</option>` + opcoes.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('');
+      if (opcoes.some(o => String(o.v) === atual)) el.value = atual;
+    }
+    function opcoesTurmas(lista) {
+      return (lista || globalData.turmas || []).slice().sort((a, b) => String(a.Nome).localeCompare(String(b.Nome)))
+        .map(t => ({ v: t.ID, t: t.Nome + (restrito() ? '' : ' · ' + (t.ProfessorNome || '')) }));
+    }
+    const contador = (id, n, total) => { $(id).textContent = n === total ? `${total} registro(s)` : `Mostrando ${n} de ${total}`; };
+
+    /* === DINHEIRO === */
+    const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+    const brl = v => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const hojeISO = () => new Date().toLocaleDateString('sv-SE');
+
     /* === CANDIDATOS === */
     function renderCandidatos() {
-      $('tbl-candidatos-body').innerHTML = (globalData.candidatos || []).map(c => `
+      const todos = globalData.candidatos || [];
+      preencherSelect('f-cand-turma', 'TODAS AS TURMAS (QUALQUER OPÇÃO)', opcoesTurmas());
+      preencherSelect('f-cand-uf', 'TODOS OS ESTADOS', [...new Set(todos.map(c => c.Estado).filter(Boolean))].sort().map(u => ({ v: u, t: u })));
+      const busca = $('f-cand-busca').value, turma = $('f-cand-turma').value, uf = $('f-cand-uf').value;
+      const lista = todos.filter(c => casaBusca(c, ['Nome', 'Telefone', 'Cidade', 'Comum', 'Cargo'], busca)
+        && (!turma || [c.TurmaID, c.TurmaID2, c.TurmaID3].map(String).includes(turma))
+        && (!uf || c.Estado === uf));
+      contador('f-cand-cont', lista.length, todos.length);
+      $('tbl-candidatos-body').innerHTML = lista.map(c => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3"><span class="font-bold">${esc(c.Nome)}</span><br><span class="text-[10px] text-slate-500">${esc(c.Telefone)} · ${esc(c.Cargo)}</span></td>
+          <td class="p-3"><span class="font-bold">${esc(c.Nome)}</span><br><span class="text-[10px] text-slate-500">${esc(c.Telefone)} · ${esc(c.Cargo)}</span>
+            ${c.TelefoneRepetido === 'SIM' ? '<br><span class="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-bold">TELEFONE REPETIDO</span>' : ''}
+            ${c.UsuarioAtualizacao ? `<br><span class="text-[10px] text-slate-500"><i class="fa-solid fa-rotate-left"></i> Devolvido em ${fmtData(c.DataAtualizacao)} por ${esc(c.UsuarioAtualizacao)}</span>` : ''}</td>
           <td class="p-3">${esc(c.Cidade)}-${esc(c.Estado)}<br><span class="text-[10px] text-slate-500">${esc(c.Comum)}</span></td>
           <td class="p-3 text-xs">${[c.TurmaNome, c.TurmaNome2, c.TurmaNome3].map((n, i) => n ? `<div><span class="font-bold text-brand-600">${i + 1}ª</span> ${esc(n)}</div>` : '').join('') || '-'}
             <span class="text-[10px] text-slate-500">${esc(c.PagamentoOpcao)} · 1º pgto: ${fmtData(c.DataPrevista)}</span></td>
           <td class="p-3 text-center"><button onclick="promoverCandidato('${esc(c.ID)}')" class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded font-bold text-xs">Promover a Aluno</button></td>
-        </tr>`).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhum candidato pendente.</td></tr>`;
+        </tr>`).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">${todos.length ? 'Nenhum candidato com esses filtros.' : 'Nenhum candidato pendente.'}</td></tr>`;
     }
 
     function promoverCandidato(id) {
@@ -670,15 +1260,15 @@
       const c = (globalData.candidatos || []).find(x => String(x.ID) === String(id));
       if (!c) return showToast('Candidato não encontrado. Clique em Atualizar.', 'error');
       const escolhidas = [c.TurmaID, c.TurmaID2, c.TurmaID3].filter(Boolean).map(String);
-      const turmas = globalData.turmas || [];
-      const nome = t => `${esc(t.Nome)} (${esc(t.Dia)} ${esc(t.HoraInicio)})`;
+      const turmas = turmasPermitidas(); // professor: só as turmas dele
+      if (!turmas.length) return showToast(restrito() ? 'Você não tem turma ativa para receber alunos.' : 'Não há turma ativa.', 'error');
       const pref = escolhidas.map((tid, i) => {
         const t = turmas.find(x => String(x.ID) === tid);
-        return t ? `<option value="${esc(t.ID)}">${i + 1}ª OPÇÃO: ${nome(t)}</option>` : '';
+        return t ? `<option value="${esc(t.ID)}">${i + 1}ª OPÇÃO: ${nomeTurmaCompleto(t)}</option>` : '';
       }).join('');
-      const outras = turmas.filter(t => !escolhidas.includes(String(t.ID)) && String(t.Ativa) !== 'NÃO')
-        .map(t => `<option value="${esc(t.ID)}">${nome(t)}</option>`).join('');
-      $('promover-turma').innerHTML = pref + (outras ? `<optgroup label="Outras turmas">${outras}</optgroup>` : '');
+      const outras = turmas.filter(t => !escolhidas.includes(String(t.ID)))
+        .map(t => `<option value="${esc(t.ID)}">${nomeTurmaCompleto(t)}</option>`).join('');
+      $('promover-turma').innerHTML = pref + (outras ? `<optgroup label="${restrito() ? 'Suas outras turmas' : 'Outras turmas'}">${outras}</optgroup>` : '');
       $('promover-id').value = c.ID;
       $('promover-nome').innerText = c.Nome;
       openModal('modal-promover');
@@ -696,107 +1286,360 @@
     }
 
     /* === ALUNOS === */
-    function renderAlunos() {
-      $('tbl-alunos-body').innerHTML = (globalData.alunos || []).map(a => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3"><span class="font-bold">${esc(a.Nome)}</span><br><span class="text-[10px] text-slate-500">${esc(a.Telefone)} · ${esc(a.Cidade)}-${esc(a.Estado)}</span></td>
-          <td class="p-3">${esc(a.TurmaNome || '-')}</td>
-          <td class="p-3 text-xs"><span class="px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-bold">${esc(a.Status)}</span><br><span class="text-[10px] text-slate-400">${fmtData(a.DataInclusao)} por ${esc(a.UsuarioInclusao)}</span></td>
-          <td class="p-3 text-center">-</td>
-        </tr>`).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhum aluno.</td></tr>`;
+    // Totais de frequência por aluno: aulas registradas, presenças e tarefas entregues
+    function estatFrequencia() {
+      const m = {};
+      (globalData.frequencia || []).forEach(f => {
+        const e = m[f.AlunoID] = m[f.AlunoID] || { aulas: 0, pres: 0, ent: 0, parc: 0 };
+        e.aulas++;
+        if (f.Presenca === 'PRESENTE') e.pres++;
+        if (f.Tarefa === 'ENTREGUE') e.ent++;
+        if (f.Tarefa === 'PARCIAL') e.parc++;
+      });
+      return m;
+    }
+    const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+    function barraPct(p, cor) {
+      return `<div class="w-24 h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${cor}" style="width:${p}%"></div></div>`;
     }
 
-    /* === DOAÇÕES === */
-    function renderDoacoes() {
-      const ro = !!globalData.doacoesSomenteLeitura;
-      $('tbl-doacoes-body').innerHTML = (globalData.doacoes || []).map(d => {
-        const aluno = (globalData.alunos || []).find(a => String(a.ID) === String(d.AlunoID));
+    function renderAlunos() {
+      const todos = globalData.alunos || [];
+      preencherSelect('f-alu-turma', 'TODAS AS TURMAS', opcoesTurmas(restrito() ? (globalData.turmas || []).filter(t => ehMinhaTurma(t.ID)) : null));
+      const busca = $('f-alu-busca').value, turma = $('f-alu-turma').value, st = $('f-alu-status').value;
+      const lista = todos.filter(a => casaBusca(a, ['Nome', 'Telefone', 'Cidade', 'Comum', 'Cargo'], busca)
+        && (!turma || String(a.TurmaID) === turma)
+        && (!st || (st === 'INATIVO' ? a.Status === 'INATIVO' : a.Status !== 'INATIVO')));
+      contador('f-alu-cont', lista.length, todos.length);
+      const fq = estatFrequencia();
+      $('tbl-alunos-body').innerHTML = lista.map(a => {
+        const e = fq[a.ID] || { aulas: 0, pres: 0, ent: 0, parc: 0 };
+        const pP = pct(e.pres, e.aulas), pT = pct(e.ent, e.aulas);
+        const freqHtml = e.aulas ? `
+            <div class="flex items-center gap-2"><span class="w-24 text-[11px]"><b>${e.pres}</b>/${e.aulas} presenças</span>${barraPct(pP, pP >= 75 ? 'bg-emerald-500' : pP >= 50 ? 'bg-amber-500' : 'bg-red-500')}<b class="text-[11px]">${pP}%</b></div>
+            <div class="flex items-center gap-2 mt-1"><span class="w-24 text-[11px]"><b>${e.ent}</b>/${e.aulas} tarefas</span>${barraPct(pT, 'bg-blue-500')}<b class="text-[11px]">${pT}%</b></div>
+            ${e.parc ? `<span class="text-[10px] text-slate-500">+ ${e.parc} parcial(is)</span>` : ''}`
+          : '<span class="text-[11px] text-slate-400">Sem registros</span>';
+        const ativo = String(a.Status) !== 'INATIVO';
+        const badge = ativo
+          ? '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold">ATIVO</span>'
+          : '<span class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded font-bold">INATIVO</span>';
+        const atualizado = a.DataAtualizacao
+          ? `<br><span class="text-[10px] text-slate-500"><i class="fa-solid fa-pen-to-square"></i> ${fmtData(a.DataAtualizacao)} por ${esc(a.UsuarioAtualizacao)}</span>` : '';
+        const id = esc(a.ID);
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="p-3"><span class="font-bold">${esc(aluno ? aluno.Nome : 'Desconhecido')}</span><br><span class="text-[10px] text-slate-500">${esc(d.PagamentoOpcao)} · Prof: ${esc(d.ProfessorRecebedor || '-')}</span></td>
-            <td class="p-3 text-xs">Prev: ${fmtData(d.DataPrevista)}<br>Efet: <span class="font-bold text-brand-600">${fmtData(d.DataEfetiva)}</span></td>
-            <td class="p-3 font-bold">${esc(d.Status)}</td>
-            <td class="p-3 text-[10px] text-slate-500">${esc(d.UsuarioRegistro || '-')}</td>
-            <td class="p-3 text-center">${ro ? '<span class="text-[10px] text-slate-400">Somente leitura</span>' : `<button onclick="openDoacao('${esc(d.ID)}')" class="px-2 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>`}</td>
-          </tr>`;
-      }).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">Sem dados.</td></tr>`;
+        <tr class="hover:bg-slate-50 ${ativo ? '' : 'bg-slate-50/70 text-slate-500'}">
+          <td class="p-3"><span class="font-bold">${esc(a.Nome)}</span><br><span class="text-[10px] text-slate-500">${esc(a.Telefone)} · ${esc(a.Cidade)}-${esc(a.Estado)}</span></td>
+          <td class="p-3">${esc(a.TurmaNome || '-')}</td>
+          <td class="p-3">${freqHtml}</td>
+          <td class="p-3 text-xs">${badge}
+            <br><span class="text-[10px] text-slate-400"><i class="fa-solid fa-user-plus"></i> ${fmtData(a.DataInclusao)} por ${esc(a.UsuarioInclusao)}</span>${atualizado}</td>
+          <td class="p-3 text-center">
+            <div class="flex flex-wrap justify-center gap-1">
+              <button onclick="openAlunoTurma('${id}')" class="px-2 py-1 bg-blue-100 text-blue-800 rounded font-bold text-[11px]"><i class="fa-solid fa-pen"></i> Editar</button>
+              ${ativo
+                ? `<button onclick="alterarStatusAluno('${id}','INATIVO')" class="px-2 py-1 bg-amber-100 text-amber-800 rounded font-bold text-[11px]"><i class="fa-solid fa-user-slash"></i> Inativar</button>`
+                : `<button onclick="alterarStatusAluno('${id}','ATIVO')" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded font-bold text-[11px]"><i class="fa-solid fa-user-check"></i> Ativar</button>`}
+              <button onclick="voltarParaCandidato('${id}')" class="px-2 py-1 bg-slate-200 text-slate-700 rounded font-bold text-[11px]"><i class="fa-solid fa-rotate-left"></i> Voltar para Candidato</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">${todos.length ? 'Nenhum aluno com esses filtros.' : 'Nenhum aluno.'}</td></tr>`;
+    }
+
+    function openAlunoTurma(id) {
+      if (isBusy()) return;
+      const a = (globalData.alunos || []).find(x => String(x.ID) === String(id));
+      if (!a) return showToast('Aluno não encontrado. Clique em Atualizar.', 'error');
+      const opcoes = turmasPermitidas().filter(t => String(t.ID) !== String(a.TurmaID));
+      if (!opcoes.length) return showToast(restrito() ? 'Você não tem outra turma ativa para onde mover o aluno.' : 'Não há outra turma ativa.', 'error');
+      $('aluno-turma-id').value = a.ID;
+      $('aluno-turma-nome').innerText = a.Nome;
+      $('aluno-turma-atual').value = a.TurmaNome || '-';
+      $('aluno-turma-nova').innerHTML = '<option value="">SELECIONE</option>' + opcoes.map(t => `<option value="${esc(t.ID)}">${nomeTurmaCompleto(t)}</option>`).join('');
+      openModal('modal-aluno-turma');
+    }
+
+    async function saveAlunoTurma(e) {
+      e.preventDefault();
+      const alunoId = $('aluno-turma-id').value, turmaId = $('aluno-turma-nova').value;
+      if (!turmaId) return showToast('Selecione a nova turma.', 'error');
+      let msg = '';
+      const ok = await run(async () => {
+        const r = await apiCall('alterarTurmaAluno', { alunoId, turmaId });
+        msg = `Turma alterada. ${r.migrados} registro(s) de frequência migrados.`;
+        await reload(renderAlunos);
+      });
+      if (ok) { closeModal('modal-aluno-turma'); showToast(msg); }
+    }
+
+    async function alterarStatusAluno(id, status) {
+      if (isBusy()) return;
+      const a = (globalData.alunos || []).find(x => String(x.ID) === String(id));
+      if (!a) return showToast('Aluno não encontrado. Clique em Atualizar.', 'error');
+      const acao = status === 'ATIVO' ? 'ATIVAR' : 'INATIVAR';
+      const msg = `${acao} o aluno ${a.Nome}?` + (status === 'INATIVO' ? '\n\nAlunos inativos não aparecem na chamada de frequência.' : '');
+      if (!(await customConfirm(msg))) return;
+      await run(async () => {
+        await apiCall('alterarStatusAluno', { alunoId: id, status });
+        await reload(renderAlunos);
+      }, status === 'ATIVO' ? 'Aluno ativado.' : 'Aluno inativado.');
+    }
+
+    async function voltarParaCandidato(id) {
+      if (isBusy()) return;
+      const a = (globalData.alunos || []).find(x => String(x.ID) === String(id));
+      if (!a) return showToast('Aluno não encontrado. Clique em Atualizar.', 'error');
+      const msg = `Voltar ${a.Nome} para a lista de CANDIDATOS?\n\n` +
+        `• O aluno sai da Lista de Alunos e da turma.\n` +
+        `• A doação PENDENTE dele será removida (se já houver pagamento registrado, a operação é bloqueada).\n` +
+        `• O histórico de frequência é mantido.`;
+      if (!(await customConfirm(msg))) return;
+      await run(async () => {
+        await apiCall('voltarParaCandidato', { alunoId: id });
+        await reload(renderAlunos);
+      }, 'Aluno devolvido para a lista de candidatos.');
+    }
+
+    /* === DOAÇÕES (parcelas) === */
+    const STATUS_PARCELA = ['PENDENTE', 'PAGO', 'PAGO PARCIAL', 'CANCELADO / ISENTO'];
+    const estaPaga = d => /PAGO|CONFIRMADO/.test(String(d.Status)) && !/PARCIAL/.test(String(d.Status));
+    const cancelada = d => /CANCELADO|ISENTO/.test(String(d.Status));
+    // Atrasada = não paga, não cancelada e com data prevista já vencida
+    const atrasada = d => !estaPaga(d) && !cancelada(d) && d.DataPrevista && String(d.DataPrevista).substring(0, 10) < hojeISO();
+
+    function badgeParcela(d) {
+      if (estaPaga(d)) return '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold">PAGO</span>';
+      if (cancelada(d)) return `<span class="px-2 py-0.5 bg-slate-200 text-slate-600 rounded font-bold">${esc(d.Status)}</span>`;
+      if (atrasada(d)) return `<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold">EM ATRASO</span>${/PARCIAL/.test(d.Status) ? ' <span class="text-[10px]">(parcial)</span>' : ''}`;
+      return `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-bold">${esc(d.Status || 'PENDENTE')}</span>`;
+    }
+
+    // Agrupa as parcelas por aluno e calcula o resumo de cada um
+    function doacoesPorAluno() {
+      const alunos = globalData.alunos || [];
+      const grupos = {};
+      (globalData.doacoes || []).forEach(d => { (grupos[d.AlunoID] = grupos[d.AlunoID] || []).push(d); });
+      return Object.keys(grupos).map(id => {
+        const parcelas = grupos[id].sort((a, b) => (num(a.Parcela) || 1) - (num(b.Parcela) || 1) || String(a.DataPrevista).localeCompare(String(b.DataPrevista)));
+        const aluno = alunos.find(a => String(a.ID) === String(id)) || { ID: id, Nome: 'Aluno não encontrado' };
+        const validas = parcelas.filter(d => !cancelada(d));
+        const previsto = validas.reduce((s, d) => s + num(d.ValorPrevisto), 0);
+        const recebido = parcelas.reduce((s, d) => s + num(d.ValorEfetivo), 0);
+        const pagas = validas.filter(estaPaga).length;
+        const atrasadas = parcelas.filter(atrasada);
+        const situacao = validas.length && pagas === validas.length ? 'QUITADO' : atrasadas.length ? 'ATRASO' : 'EMDIA';
+        return { aluno, parcelas, previsto, recebido, pagas, total: validas.length, atrasadas, situacao,
+                 valorAtraso: atrasadas.reduce((s, d) => s + Math.max(0, num(d.ValorPrevisto) - num(d.ValorEfetivo)), 0) };
+      });
+    }
+
+    function renderDoacoes() {
+      preencherSelect('f-doa-turma', 'TODAS AS TURMAS', opcoesTurmas(restrito() ? (globalData.turmas || []).filter(t => ehMinhaTurma(t.ID)) : null));
+      const grupos = doacoesPorAluno();
+      const busca = $('f-doa-busca').value, turma = $('f-doa-turma').value, sit = $('f-doa-situacao').value;
+      const lista = grupos.filter(g => casaBusca(g.aluno, ['Nome', 'Telefone'], busca)
+        && (!turma || String(g.aluno.TurmaID) === turma) && (!sit || g.situacao === sit))
+        .sort((a, b) => (b.atrasadas.length - a.atrasadas.length) || String(a.aluno.Nome).localeCompare(String(b.aluno.Nome)));
+      contador('f-doa-cont', lista.length, grupos.length);
+
+      // Resumo do que está filtrado
+      const tot = lista.reduce((t, g) => ({ prev: t.prev + g.previsto, rec: t.rec + g.recebido, atr: t.atr + g.valorAtraso, qa: t.qa + (g.atrasadas.length ? 1 : 0) }), { prev: 0, rec: 0, atr: 0, qa: 0 });
+      const card = (rot, val, cor) => `<div class="p-3 rounded-xl border ${cor}"><p class="text-[10px] uppercase font-bold opacity-70">${rot}</p><p class="text-lg font-extrabold">${val}</p></div>`;
+      $('doa-resumo').innerHTML = card('Previsto', brl(tot.prev), 'bg-slate-50 border-slate-200')
+        + card('Recebido', brl(tot.rec), 'bg-emerald-50 border-emerald-200 text-emerald-900')
+        + card('Em atraso', brl(tot.atr), 'bg-red-50 border-red-200 text-red-800')
+        + card('Alunos com atraso', tot.qa, 'bg-amber-50 border-amber-200 text-amber-900');
+
+      $('doa-lista').innerHTML = lista.map(g => {
+        const a = g.aluno, aid = esc(a.ID);
+        const sitBadge = g.situacao === 'QUITADO' ? '<span class="px-2 py-0.5 bg-emerald-600 text-white rounded font-bold text-[10px]">QUITADO</span>'
+          : g.situacao === 'ATRASO' ? `<span class="px-2 py-0.5 bg-red-600 text-white rounded font-bold text-[10px]">${g.atrasadas.length} EM ATRASO</span>`
+          : '<span class="px-2 py-0.5 bg-blue-600 text-white rounded font-bold text-[10px]">EM DIA</span>';
+        const linhas = g.parcelas.map(d => {
+          const did = esc(d.ID);
+          const podeExcluir = d.Tipo === 'AVULSA' && !estaPaga(d) && !d.DataEfetiva && !num(d.ValorEfetivo);
+          return `
+            <tr class="${atrasada(d) ? 'bg-red-50/60' : ''}">
+              <td class="p-2 font-bold">${esc(d.Parcela || 1)}${d.TotalParcelas ? '/' + esc(d.TotalParcelas) : ''}${d.Tipo === 'AVULSA' ? ' <span class="text-[9px] px-1 bg-purple-100 text-purple-800 rounded">AVULSA</span>' : ''}</td>
+              <td class="p-2">${fmtData(d.DataPrevista)}<br><span class="text-slate-500">${d.ValorPrevisto ? brl(d.ValorPrevisto) : '-'}</span></td>
+              <td class="p-2">${d.DataEfetiva ? fmtData(d.DataEfetiva) : '-'}<br><span class="font-bold text-emerald-700">${d.ValorEfetivo ? brl(d.ValorEfetivo) : '-'}</span></td>
+              <td class="p-2">${badgeParcela(d)}${d.Obs ? `<br><span class="text-[10px] text-slate-500">${esc(d.Obs)}</span>` : ''}</td>
+              <td class="p-2 text-[10px] text-slate-500">${esc(d.UsuarioRegistro || '-')}${d.DataAtualizacao ? '<br>' + fmtData(d.DataAtualizacao) : ''}</td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <button onclick="openDoacao('${did}')" class="px-2 py-1 bg-slate-200 rounded font-bold">Editar</button>
+                ${podeExcluir ? `<button onclick="deleteParcela('${did}')" class="px-2 py-1 bg-red-50 text-red-600 rounded font-bold" title="Excluir parcela avulsa"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </td>
+            </tr>`;
+        }).join('');
+        return `
+          <details class="border rounded-2xl ${g.situacao === 'ATRASO' ? 'border-red-300' : 'border-slate-200'}" ${lista.length <= 5 ? 'open' : ''}>
+            <summary class="p-3 cursor-pointer flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span class="font-bold text-sm">${esc(a.Nome)}</span>
+              <span class="text-slate-500">${esc(a.TurmaNome || '-')}</span>
+              ${sitBadge}
+              <span class="ml-auto"><b>${g.pagas}/${g.total}</b> pagas · Previsto <b>${brl(g.previsto)}</b> · Recebido <b class="text-emerald-700">${brl(g.recebido)}</b></span>
+            </summary>
+            <div class="px-3 pb-3">
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left text-[11px] text-slate-700">
+                  <thead class="bg-slate-100 uppercase text-slate-600 font-bold"><tr><th class="p-2">Parcela</th><th class="p-2">Prevista / Valor</th><th class="p-2">Efetiva / Valor</th><th class="p-2">Status</th><th class="p-2">Registro</th><th class="p-2"></th></tr></thead>
+                  <tbody class="divide-y divide-slate-200">${linhas}</tbody>
+                </table>
+              </div>
+              ${a.Nome !== 'Aluno não encontrado' ? `<button onclick="openParcelaAvulsa('${aid}')" class="mt-2 px-3 py-1.5 bg-purple-50 text-purple-700 rounded-lg font-bold text-[11px]"><i class="fa-solid fa-plus"></i> Parcela avulsa</button>` : ''}
+            </div>
+          </details>`;
+      }).join('') || `<p class="p-4 text-center text-slate-400 text-xs">${grupos.length ? 'Nenhum aluno com esses filtros.' : 'Sem doações registradas.'}</p>`;
     }
 
     function openDoacao(id) {
-      const d = globalData.doacoes.find(x => String(x.ID) === String(id));
+      if (isBusy()) return;
+      const d = (globalData.doacoes || []).find(x => String(x.ID) === String(id));
+      if (!d) return showToast('Parcela não encontrada. Clique em Atualizar.', 'error');
+      const a = (globalData.alunos || []).find(x => String(x.ID) === String(d.AlunoID));
+      $('edit-doacao-titulo').innerText = `${a ? a.Nome : ''} · Parcela ${d.Parcela || 1}${d.TotalParcelas ? '/' + d.TotalParcelas : ''}${d.Tipo === 'AVULSA' ? ' (avulsa)' : ''}`;
       $('edit-doacao-id').value = d.ID;
-      $('edit-doacao-status').value = d.Status;
+      const opts = STATUS_PARCELA.includes(d.Status) || !d.Status ? STATUS_PARCELA : [d.Status, ...STATUS_PARCELA];
+      $('edit-doacao-status').innerHTML = opts.map(o => `<option ${o === (d.Status || 'PENDENTE') ? 'selected' : ''}>${esc(o)}</option>`).join('');
       $('edit-doacao-dataprev').value = String(d.DataPrevista || '').substring(0, 10);
       $('edit-doacao-dataefet').value = String(d.DataEfetiva || '').substring(0, 10);
-      const sel = $('edit-doacao-prof');
-      sel.innerHTML = '<option value="">NÃO SELECIONADO</option>' + professores().map(p =>
+      $('edit-doacao-valorprev').value = d.ValorPrevisto ? num(d.ValorPrevisto).toFixed(2) : '';
+      $('edit-doacao-valorefet').value = d.ValorEfetivo ? num(d.ValorEfetivo).toFixed(2) : '';
+      $('edit-doacao-obs').value = d.Obs || '';
+      $('edit-doacao-prof').innerHTML = '<option value="">NÃO SELECIONADO</option>' + professores().map(p =>
         `<option value="${esc(p.Nome)}" ${p.Nome === d.ProfessorRecebedor ? 'selected' : ''}>${esc(p.Nome)}</option>`).join('');
       openModal('modal-edit-doacao');
     }
 
     async function saveDoacaoEdit(e) {
       e.preventDefault();
+      const status = $('edit-doacao-status').value;
+      // Ao marcar PAGO sem preencher, assume hoje e o valor previsto
+      if (/^PAGO$/.test(status)) {
+        if (!$('edit-doacao-dataefet').value) $('edit-doacao-dataefet').value = hojeISO();
+        if (!$('edit-doacao-valorefet').value) $('edit-doacao-valorefet').value = $('edit-doacao-valorprev').value;
+      }
       const payload = {
-        ID: $('edit-doacao-id').value,
-        Status: $('edit-doacao-status').value,
-        DataPrevista: $('edit-doacao-dataprev').value,
-        DataEfetiva: $('edit-doacao-dataefet').value,
-        ProfessorRecebedor: $('edit-doacao-prof').value
+        ID: $('edit-doacao-id').value, Status: status,
+        DataPrevista: $('edit-doacao-dataprev').value, DataEfetiva: $('edit-doacao-dataefet').value,
+        ValorPrevisto: $('edit-doacao-valorprev').value, ValorEfetivo: $('edit-doacao-valorefet').value,
+        ProfessorRecebedor: $('edit-doacao-prof').value, Obs: $('edit-doacao-obs').value.toUpperCase().trim()
       };
       const ok = await run(async () => {
         await apiCall('saveDoacao', { doacaoData: payload });
         await reload(renderDoacoes);
-      }, "Doação atualizada.");
+      }, 'Parcela atualizada.');
       if (ok) closeModal('modal-edit-doacao');
+    }
+
+    function openParcelaAvulsa(alunoId) {
+      if (isBusy()) return;
+      const a = (globalData.alunos || []).find(x => String(x.ID) === String(alunoId));
+      if (!a) return;
+      $('avulsa-aluno-id').value = a.ID;
+      $('avulsa-id').value = novoId();
+      $('avulsa-aluno-nome').innerText = a.Nome;
+      $('avulsa-data').value = hojeISO();
+      $('avulsa-valor').value = '';
+      $('avulsa-obs').value = '';
+      openModal('modal-parcela-avulsa');
+    }
+
+    async function saveParcelaAvulsa(e) {
+      e.preventDefault();
+      const parcela = { ID: $('avulsa-id').value, DataPrevista: $('avulsa-data').value, ValorPrevisto: $('avulsa-valor').value, Obs: $('avulsa-obs').value.toUpperCase().trim() };
+      const ok = await run(async () => {
+        await apiCall('addParcelaAvulsa', { alunoId: $('avulsa-aluno-id').value, parcela });
+        await reload(renderDoacoes);
+      }, 'Parcela avulsa adicionada.');
+      if (ok) closeModal('modal-parcela-avulsa');
+    }
+
+    async function deleteParcela(id) {
+      if (isBusy() || !(await customConfirm('Excluir esta parcela avulsa?'))) return;
+      await run(async () => {
+        await apiCall('deleteParcela', { id });
+        await reload(renderDoacoes);
+      }, 'Parcela excluída.');
     }
 
     /* === TURMAS === */
     function professores() { return (globalData.usuarios || []).filter(u => u.IsProfessor === 'SIM'); }
 
     function renderTurmas() {
-      $('cards-turmas-container').innerHTML = (globalData.turmas || []).map(t => {
-        const qtd = (globalData.alunos || []).filter(a => String(a.TurmaID) === String(t.ID)).length;
+      $('turmas-ver-outros-box').classList.toggle('hidden', !restrito());
+      const verOutros = !restrito() || $('turmas-ver-outros').checked;
+      const lista = (globalData.turmas || []).filter(t => verOutros || ehMinhaTurma(t.ID));
+      $('cards-turmas-container').innerHTML = lista.map(t => {
         const inativa = String(t.Ativa) === 'NÃO';
+        const minha = ehMinhaTurma(t.ID);
+        const inscritos = (Number(t.QtdAlunos) || 0) + (Number(t.QtdCandidatos) || 0);
+        // Professor: edita/exclui só as próprias e somente se ainda não houver inscritos
+        let acoes = '';
+        if (!restrito()) {
+          acoes = `<button onclick="openTurmaModal('${esc(t.ID)}')" class="px-3 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>
+                   <button onclick="deleteTurma('${esc(t.ID)}')" class="px-3 py-1 bg-red-50 text-red-600 rounded font-bold text-xs">Excluir</button>`;
+        } else if (minha && !inscritos) {
+          acoes = `<button onclick="openTurmaModal('${esc(t.ID)}')" class="px-3 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>
+                   <button onclick="deleteTurma('${esc(t.ID)}')" class="px-3 py-1 bg-red-50 text-red-600 rounded font-bold text-xs">Excluir</button>`;
+        } else if (minha) {
+          acoes = '<span class="text-[10px] text-slate-500">🔒 Com inscritos: alterações só pelo administrador</span>';
+        } else {
+          acoes = '<span class="text-[10px] text-slate-500">👁 Somente leitura (turma de outro professor)</span>';
+        }
         return `
-          <div class="border rounded-2xl p-4 ${inativa ? 'bg-slate-50 opacity-70' : 'bg-white'}">
+          <div class="border rounded-2xl p-4 ${inativa ? 'bg-slate-50 opacity-70' : 'bg-white'} ${minha ? 'border-brand-500' : ''}">
             <div class="flex justify-between items-start gap-2">
               <h4 class="font-bold text-sm text-slate-900">${esc(t.Nome)}</h4>
-              ${inativa ? '<span class="text-[10px] px-2 py-0.5 bg-slate-200 rounded font-bold">INATIVA</span>' : ''}
+              <div class="flex gap-1">
+                ${minha && restrito() ? '<span class="text-[10px] px-2 py-0.5 bg-brand-100 text-brand-700 rounded font-bold">MINHA</span>' : ''}
+                ${inativa ? '<span class="text-[10px] px-2 py-0.5 bg-slate-200 rounded font-bold">INATIVA</span>' : ''}
+              </div>
             </div>
             <p class="text-xs text-slate-600 mt-2"><i class="fa-regular fa-clock"></i> ${esc(t.Dia)} · ${esc(t.HoraInicio)} (1h)</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-chalkboard-user"></i> ${esc(t.ProfessorNome || 'Sem professor')}</p>
-            <p class="text-xs text-slate-600"><i class="fa-solid fa-users"></i> ${qtd} aluno(s)</p>
-            <div class="flex gap-2 mt-3">
-              <button onclick="openTurmaModal('${esc(t.ID)}')" class="px-3 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>
-              <button onclick="deleteTurma('${esc(t.ID)}')" class="px-3 py-1 bg-red-50 text-red-600 rounded font-bold text-xs">Excluir</button>
-            </div>
+            <p class="text-xs text-slate-600"><i class="fa-solid fa-users"></i> ${Number(t.QtdAlunos) || 0} aluno(s) · ${Number(t.QtdCandidatos) || 0} candidato(s)</p>
+            ${num(t.Vagas) > 0 ? (() => { const oc = Number(t.QtdAtivos) || 0, v = num(t.Vagas), p = Math.min(100, Math.round(oc * 100 / v));
+              return `<div class="mt-1 flex items-center gap-2 text-xs"><span>${oc}/${v} vagas</span>${barraPct(p, oc >= v ? 'bg-red-500' : p >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}${oc >= v ? '<span class="text-[10px] px-1.5 bg-red-100 text-red-700 rounded font-bold">LOTADA</span>' : ''}</div>`; })()
+              : '<p class="text-[11px] text-slate-400">Sem limite de vagas</p>'}
+            <div class="flex flex-wrap gap-2 mt-3 items-center">${acoes}</div>
           </div>`;
-      }).join('') || '<p class="text-xs text-slate-400">Nenhuma turma cadastrada. As turmas aparecem como opção de horário no formulário de inscrição.</p>';
+      }).join('') || `<p class="text-xs text-slate-400">${restrito() ? 'Você ainda não tem turmas. Clique em NOVA TURMA.' : 'Nenhuma turma cadastrada. As turmas aparecem como opção de horário no formulário de inscrição.'}</p>`;
     }
 
     function openTurmaModal(id = null) {
+      if (isBusy()) return;
       const t = id ? globalData.turmas.find(x => String(x.ID) === String(id)) : {};
       $('turma-id').value = t.ID || novoId();
       $('turma-nome').value = t.Nome || '';
       $('turma-dia').value = t.Dia || '';
       $('turma-hora').value = String(t.HoraInicio || '').substring(0, 5);
       $('turma-ativa').checked = String(t.Ativa || 'SIM') !== 'NÃO';
-      $('turma-prof').innerHTML = '<option value="">SELECIONE O PROFESSOR</option>' + professores().map(p =>
-        `<option value="${esc(p.ID)}" ${String(p.ID) === String(t.ProfessorID) ? 'selected' : ''}>${esc(p.Nome)}</option>`).join('');
+      $('turma-vagas').value = num(t.Vagas) > 0 ? num(t.Vagas) : '';
+      const sel = $('turma-prof');
+      if (restrito()) {
+        // professor só cria turma para si mesmo
+        sel.innerHTML = `<option value="${esc(currentUser.id)}">${esc(currentUser.nome)}</option>`;
+        sel.disabled = true;
+      } else {
+        sel.disabled = false;
+        sel.innerHTML = '<option value="">SELECIONE O PROFESSOR</option>' + professores().map(p =>
+          `<option value="${esc(p.ID)}" ${String(p.ID) === String(t.ProfessorID) ? 'selected' : ''}>${esc(p.Nome)}</option>`).join('');
+      }
       openModal('modal-turma');
     }
 
     async function saveTurmaForm(e) {
       e.preventDefault();
-      const profSel = $('turma-prof');
       const turma = {
         ID: $('turma-id').value,
         Nome: $('turma-nome').value.toUpperCase().trim(),
         Dia: $('turma-dia').value,
         HoraInicio: $('turma-hora').value,
-        ProfessorID: profSel.value,
-        ProfessorNome: profSel.value ? profSel.options[profSel.selectedIndex].text : '',
-        Ativa: $('turma-ativa').checked ? 'SIM' : 'NÃO'
+        ProfessorID: $('turma-prof').value,
+        Ativa: $('turma-ativa').checked ? 'SIM' : 'NÃO',
+        Vagas: $('turma-vagas').value
       };
       const ok = await run(async () => {
         await apiCall('saveTurma', { turma });
@@ -807,9 +1650,11 @@
 
     async function deleteTurma(id) {
       if (isBusy()) return;
-      const qtd = (globalData.alunos || []).filter(a => String(a.TurmaID) === String(id)).length;
-      if (qtd && !confirm(`Esta turma tem ${qtd} aluno(s) vinculados. Prefira marcá-la como INATIVA. Excluir mesmo assim?`)) return;
-      if (!qtd && !confirm('Excluir esta turma?')) return;
+      const t = (globalData.turmas || []).find(x => String(x.ID) === String(id));
+      if (!t) return;
+      if (Number(t.QtdAlunos)) return showToast(`A turma tem ${t.QtdAlunos} aluno(s). Mude os alunos de turma ou marque-a como INATIVA.`, 'error');
+      const aviso = Number(t.QtdCandidatos) ? `\n\n${t.QtdCandidatos} candidato(s) escolheram esta turma como opção.` : '';
+      if (!(await customConfirm(`Excluir a turma ${t.Nome}?${aviso}`))) return;
       await run(async () => {
         await apiCall('deleteTurma', { id });
         await reload(renderTurmas);
@@ -817,31 +1662,64 @@
     }
 
     /* === AGENDA / CRONOGRAMA === */
+    function ehMinhaAula(a) { return String(a.ProfessorID) === String(currentUser.id); }
+    function podeEditarAula(a) { return !restrito() || ehMinhaAula(a); }
+    const iconeVisib = a => String(a.Publica) === 'SIM'
+      ? '<span title="Pública" class="font-bold text-emerald-700">🌐 PÚBLICA</span>'
+      : '<span title="Exclusiva" class="font-bold text-slate-600">🔒 EXCLUSIVA</span>';
+
+    // Ordem: minhas aulas primeiro, depois as dos outros por professor; dentro de cada dono, pela numeração
     function agendaOrdenada() {
-      return [...(globalData.agenda || [])].sort((a, b) => Number(a.NumeroAula) - Number(b.NumeroAula));
+      return [...(globalData.agenda || [])].sort((a, b) => {
+        const ma = ehMinhaAula(a) ? 0 : 1, mb = ehMinhaAula(b) ? 0 : 1;
+        if (ma !== mb) return ma - mb;
+        const pa = String(a.ProfessorNome || ''), pb = String(b.ProfessorNome || '');
+        if (pa !== pb) return pa.localeCompare(pb);
+        return (Number(a.NumeroAula) || 0) - (Number(b.NumeroAula) || 0);
+      });
     }
 
     function renderCronograma() {
-      $('tbl-cronograma-body').innerHTML = agendaOrdenada().map(a => `
+      const verOutros = $('agenda-ver-outros').checked;
+      const lista = agendaOrdenada().filter(a => verOutros || ehMinhaAula(a));
+      let donoAnterior = null;
+      $('tbl-cronograma-body').innerHTML = lista.map(a => {
+        const edita = podeEditarAula(a);
+        const id = esc(a.ID);
+        const mesmos = lista.filter(x => String(x.ProfessorID) === String(a.ProfessorID));
+        const pos = mesmos.findIndex(x => String(x.ID) === String(a.ID));
+        const cab = (verOutros && donoAnterior !== String(a.ProfessorID))
+          ? `<tr class="bg-slate-50"><td colspan="6" class="p-2 text-[11px] font-bold text-slate-600 uppercase">${ehMinhaAula(a) ? 'Minhas aulas' : 'Prof. ' + esc(a.ProfessorNome || '?')}</td></tr>` : '';
+        donoAnterior = String(a.ProfessorID);
+        return cab + `
         <tr class="hover:bg-slate-50">
-          <td class="p-3"><span class="font-bold">Aula ${esc(a.NumeroAula)}</span><br><span class="text-[10px] text-slate-500">${fmtData(a.Data)}</span></td>
+          <td class="p-2 text-center whitespace-nowrap">
+            ${edita ? `<button onclick="moverAula('${id}','subir')" ${pos === 0 ? 'disabled' : ''} title="Subir" class="w-7 h-7 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30"><i class="fa-solid fa-chevron-up"></i></button>
+                       <button onclick="moverAula('${id}','descer')" ${pos === mesmos.length - 1 ? 'disabled' : ''} title="Descer" class="w-7 h-7 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30"><i class="fa-solid fa-chevron-down"></i></button>` : '-'}
+          </td>
+          <td class="p-3"><span class="font-bold">Aula ${esc(a.NumeroAula)}</span><br><span class="text-[10px] text-slate-500">${a.Data ? fmtData(a.Data) : 'sem data'}</span></td>
           <td class="p-3">${esc(a.Titulo)}</td>
           <td class="p-3">${esc(a.Tarefa || '-')}</td>
+          <td class="p-3 text-[11px]">${esc(a.ProfessorNome || '-')}<br>${iconeVisib(a)}</td>
           <td class="p-3 text-center whitespace-nowrap">
-            <button onclick="openCronogramaModal('${esc(a.ID)}')" class="px-2 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>
-            <button onclick="deleteAula('${esc(a.ID)}')" class="px-2 py-1 bg-red-50 text-red-600 rounded font-bold text-xs">Excluir</button>
+            <button onclick="copiarAula('${id}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded font-bold text-xs"><i class="fa-regular fa-copy"></i> Copiar</button>
+            ${edita ? `<button onclick="openCronogramaModal('${id}')" class="px-2 py-1 bg-slate-200 rounded font-bold text-xs">Editar</button>
+                       <button onclick="deleteAula('${id}')" class="px-2 py-1 bg-red-50 text-red-600 rounded font-bold text-xs">Excluir</button>` : ''}
           </td>
-        </tr>`).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhuma aula cadastrada.</td></tr>`;
+        </tr>`;
+      }).join('') || `<tr><td colspan="6" class="p-4 text-center text-slate-400">Nenhuma aula cadastrada.</td></tr>`;
     }
 
     function openCronogramaModal(id = null) {
+      if (isBusy()) return;
       const a = id ? globalData.agenda.find(x => String(x.ID) === String(id)) : {};
-      const prox = agendaOrdenada().reduce((m, x) => Math.max(m, Number(x.NumeroAula) || 0), 0) + 1;
+      const minhas = (globalData.agenda || []).filter(ehMinhaAula);
       $('aula-id').value = a.ID || novoId();
-      $('aula-numero').value = a.NumeroAula || prox;
+      $('aula-numero').value = a.NumeroAula || (minhas.reduce((m, x) => Math.max(m, Number(x.NumeroAula) || 0), 0) + 1);
       $('aula-data').value = String(a.Data || '').substring(0, 10);
       $('aula-titulo').value = a.Titulo || '';
       $('aula-tarefa').value = a.Tarefa || '';
+      $('aula-publica').checked = String(a.Publica) === 'SIM';
       openModal('modal-aula');
     }
 
@@ -849,10 +1727,10 @@
       e.preventDefault();
       const aula = {
         ID: $('aula-id').value,
-        NumeroAula: $('aula-numero').value,
         Data: $('aula-data').value,
         Titulo: $('aula-titulo').value.toUpperCase().trim(),
-        Tarefa: $('aula-tarefa').value.toUpperCase().trim()
+        Tarefa: $('aula-tarefa').value.toUpperCase().trim(),
+        Publica: $('aula-publica').checked ? 'SIM' : 'NÃO'
       };
       const ok = await run(async () => {
         await apiCall('saveAgenda', { aula });
@@ -861,9 +1739,26 @@
       if (ok) closeModal('modal-aula');
     }
 
+    async function copiarAula(id) {
+      if (isBusy()) return;
+      const a = (globalData.agenda || []).find(x => String(x.ID) === String(id));
+      if (!a || !(await customConfirm(`Criar uma cópia da aula "${a.Titulo}" na sua lista (como 🔒 exclusiva)?`))) return;
+      await run(async () => {
+        await apiCall('copiarAgenda', { id, novoId: novoId() });
+        await reload(renderCronograma);
+      }, 'Aula copiada para o fim da sua lista.');
+    }
+
+    async function moverAula(id, direcao) {
+      await run(async () => {
+        await apiCall('moverAgenda', { id, direcao });
+        await reload(renderCronograma);
+      });
+    }
+
     async function deleteAula(id) {
       if (isBusy()) return;
-      if (!confirm('Excluir esta aula do cronograma?')) return;
+      if (!(await customConfirm('Excluir esta aula do cronograma?'))) return;
       await run(async () => {
         await apiCall('deleteAgenda', { id });
         await reload(renderCronograma);
@@ -873,29 +1768,37 @@
     /* === FREQUÊNCIA & TAREFAS === */
     function turmasVisiveis() {
       const ts = globalData.turmas || [];
-      // Professor sem permissão de turmas vê só as turmas dele
-      if (currentUser.isProfessor && !currentUser.isSuper && !can('turmas')) return ts.filter(t => String(t.ProfessorID) === String(currentUser.id));
-      return ts;
+      return restrito() ? ts.filter(t => ehMinhaTurma(t.ID)) : ts;
     }
 
     function initFrequencia() {
       const st = $('freq-select-turma'), sa = $('freq-select-aula');
       const tv = st.value, av = sa.value;
-      st.innerHTML = '<option value="">SELECIONE</option>' + turmasVisiveis().map(t => `<option value="${esc(t.ID)}">${esc(t.Nome)}</option>`).join('');
-      sa.innerHTML = '<option value="">SELECIONE</option>' + agendaOrdenada().map(a => `<option value="${esc(a.ID)}">AULA ${esc(a.NumeroAula)} - ${esc(a.Titulo)}</option>`).join('');
+      st.innerHTML = '<option value="">SELECIONE</option>' + turmasVisiveis().map(t => `<option value="${esc(t.ID)}">${esc(t.Nome)}${restrito() ? '' : ' · ' + esc(t.ProfessorNome || '')}</option>`).join('');
+      // Aulas: as minhas + as públicas (o servidor já filtra para professor)
+      const aulas = agendaOrdenada();
+      const minhas = aulas.filter(ehMinhaAula), outras = aulas.filter(a => !ehMinhaAula(a));
+      const opt = a => `<option value="${esc(a.ID)}">AULA ${esc(a.NumeroAula)} - ${esc(a.Titulo)}${ehMinhaAula(a) ? '' : ' (' + esc(a.ProfessorNome || '') + ')'}</option>`;
+      sa.innerHTML = '<option value="">SELECIONE</option>'
+        + (minhas.length ? `<optgroup label="Minhas aulas">${minhas.map(opt).join('')}</optgroup>` : '')
+        + (outras.length ? `<optgroup label="${restrito() ? 'Aulas públicas de outros professores' : 'Aulas de outros professores'}">${outras.map(opt).join('')}</optgroup>` : '');
       st.value = tv; sa.value = av;
       renderFrequenciaGrid();
     }
 
     let freqDirty = false;
     // Pergunta antes de trocar turma/aula com chamada não salva
-    function trocarSelecaoFreq(sel) {
-      if (freqDirty && !confirm('Há alterações não salvas nesta chamada. Descartar?')) {
-        sel.value = sel.dataset.prev || '';
-        return;
+    async function trocarSelecaoFreq(sel) {
+      if (freqDirty) {
+        const confirmed = await customConfirm('Há alterações não salvas nesta chamada. Descartar?');
+        if (!confirmed) {
+          sel.value = sel.dataset.prev || '';
+          return;
+        }
       }
       renderFrequenciaGrid();
     }
+
     function renderFrequenciaGrid() {
       freqDirty = false;
       ['freq-select-turma','freq-select-aula'].forEach(i => $(i).dataset.prev = $(i).value);
@@ -904,6 +1807,10 @@
       if (!turmaId || !aulaId) { box.classList.add('hidden'); return; }
       const alunos = (globalData.alunos || []).filter(a => String(a.TurmaID) === String(turmaId) && a.Status !== 'INATIVO');
       const regs = (globalData.frequencia || []).filter(f => String(f.TurmaID) === String(turmaId) && String(f.AulaID) === String(aulaId));
+      // Data: a já gravada para esta turma/aula; senão a data de referência da aula; senão hoje
+      const aula = (globalData.agenda || []).find(a => String(a.ID) === String(aulaId)) || {};
+      const dataGravada = (regs.find(r => r.DataAula) || {}).DataAula;
+      $('freq-data-aula').value = String(dataGravada || aula.Data || new Date().toLocaleDateString('sv-SE')).substring(0, 10);
       $('tbl-frequencia-body').innerHTML = alunos.map(a => {
         const r = regs.find(f => String(f.AlunoID) === String(a.ID)) || {};
         const tarefa = r.Tarefa || 'PENDENTE';
@@ -918,14 +1825,15 @@
             </td>
             <td class="p-3"><input type="text" class="freq-obs w-full px-2 py-1 border rounded text-xs" oninput="freqDirty=true" value="${esc(r.Obs || '')}"></td>
           </tr>`;
-      }).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhum aluno nesta turma.</td></tr>`;
+      }).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhum aluno ativo nesta turma.</td></tr>`;
       box.classList.remove('hidden');
     }
 
     async function saveFrequenciaRecords() {
-      const TurmaID = $('freq-select-turma').value, AulaID = $('freq-select-aula').value;
+      const turmaId = $('freq-select-turma').value, aulaId = $('freq-select-aula').value;
+      const dataAula = $('freq-data-aula').value;
+      if (!dataAula) return showToast('Informe a data em que a aula foi realizada.', 'error');
       const records = [...document.querySelectorAll('#tbl-frequencia-body tr[data-aluno]')].map(tr => ({
-        TurmaID, AulaID,
         AlunoID: tr.dataset.aluno,
         Presenca: tr.querySelector('.freq-presenca').checked ? 'PRESENTE' : 'FALTA',
         Tarefa: tr.querySelector('.freq-tarefa').value,
@@ -933,9 +1841,9 @@
       }));
       if (!records.length) return showToast('Nenhum aluno para salvar.', 'error');
       await run(async () => {
-        await apiCall('saveFrequencia', { records });
+        await apiCall('saveFrequencia', { turmaId, aulaId, dataAula, records });
         await reload(renderFrequenciaGrid);
-      }, 'Frequência salva.');
+      }, `Frequência de ${fmtData(dataAula)} salva.`);
     }
 
     /* === USUÁRIOS === */
@@ -1003,7 +1911,7 @@
     async function deleteUsuario() {
       if (isBusy()) return;
       const id = $('user-id').value;
-      if (!id || !confirm('Excluir este usuário? Para apenas bloquear o acesso, desmarque "Usuário ATIVO".')) return;
+      if (!id || !(await customConfirm('Excluir este usuário? Para apenas bloquear o acesso, desmarque "Usuário ATIVO".'))) return;
       const ok = await run(async () => {
         await apiCall('deleteUsuario', { id });
         await reload(renderUsuarios);
@@ -1037,5 +1945,4 @@
     }
   </script>
 </body>
-  
 </html>

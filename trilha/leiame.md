@@ -13,3 +13,18 @@ hospedagem estática (GitHub Pages).
 Se a página for recarregada, a partida é retomada automaticamente (estado salvo no `sessionStorage`).
 
 Obs.: em algumas redes móveis muito restritivas (NAT simétrico) a conexão P2P pode falhar sem um servidor TURN.
+
+## Firestore (jogadores, histórico e placar)
+
+Projeto Firebase `many-data-mrf-202612`, banco `(default)`, login anônimo. As jogadas continuam indo direto entre
+os celulares (PeerJS); o Firestore só guarda:
+
+```
+jogos/trilha/jogadores/{uid}   apelido, avatar, vitorias, derrotas, partidas, ultimoAcesso
+jogos/trilha/partidas/{id}     jogadores, vencedor, placar, lances, hist, regras, inicio, fim, duracaoSeg
+jogos/trilha/salas/{CODIGO}    jogadores, regras, placar da sala, partidas, expiraEm
+```
+
+`hist` usa notação compacta: `p5` colocou no ponto 5, `m3-4` moveu de 3 para 4, `r9` removeu a peça do ponto 9.
+As regras de segurança estão em `firestore.rules` (colar em Firestore → Regras). Para apagar salas antigas
+automaticamente, crie uma política de TTL no grupo de coleções `salas`, campo `expiraEm`.

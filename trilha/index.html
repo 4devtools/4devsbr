@@ -81,6 +81,13 @@ select{font:inherit;padding:8px 10px;border-radius:10px;border:2px solid #d8c3a3
 .tbar{height:6px;border-radius:3px;background:#e8d8bf;overflow:hidden}
 .tbar div{height:100%;width:100%;background:var(--accent);transition:width .2s linear,background .3s}
 .tbar div.low{background:var(--danger)}
+ol.list,ul.list{margin:0;padding:0;list-style:none}
+.list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee2cf;font-size:.95rem}
+.list li:last-child{border-bottom:0}
+.list .pos{width:22px;text-align:right;font-weight:700;color:var(--muted)}
+.list .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .meta{font-size:.8rem;color:var(--muted);text-align:right;white-space:pre}
+.list li.me{background:#dff3e6;border-radius:8px;padding-left:6px;padding-right:6px}
 details{color:var(--muted);font-size:.92rem}
 details summary{cursor:pointer;font-weight:600;color:var(--text)}
 details li{margin:4px 0}
@@ -100,6 +107,7 @@ details li{margin:4px 0}
     <input type="text" class="nick" id="inNick" maxlength="14" placeholder="Seu apelido" autocomplete="nickname">
     <span class="field">Avatar</span>
     <div class="avatars" id="avPick1"></div>
+    <p class="field hidden" id="myStats" style="margin:10px 0 0"></p>
   </div>
   <div class="card">
     <h2>Jogar online (2 celulares)</h2>
@@ -134,6 +142,9 @@ details li{margin:4px 0}
     <p class="field" style="margin:8px 0 0">Online, valem as regras de quem criou a sala. Se o tempo acabar, o jogo faz uma jogada aleatória.</p>
   </div>
   <div class="card">
+    <button id="btnStats" class="sec">🏆 Ranking e últimas partidas</button>
+  </div>
+  <div class="card">
     <details>
       <summary>Como jogar</summary>
       <ul>
@@ -146,6 +157,20 @@ details li{margin:4px 0}
       </ul>
     </details>
   </div>
+</div>
+
+<!-- RANKING / HISTÓRICO -->
+<div id="stats" class="screen hidden">
+  <div style="text-align:center"><h1>Trilha</h1></div>
+  <div class="card">
+    <h2>🏆 Ranking (partidas online)</h2>
+    <ol class="list" id="rankList"></ol>
+  </div>
+  <div class="card">
+    <h2>📜 Últimas partidas</h2>
+    <ul class="list" id="histList"></ul>
+  </div>
+  <button class="sec" id="btnStatsBack">Voltar</button>
 </div>
 
 <!-- LOBBY -->
@@ -201,6 +226,7 @@ function newState(opts = {}) {
   return { board: Array(24).fill(null), hand: [9,9], count: [0,0], turn: starter, starter,
            remove: false, winner: null, fly: opts.fly ?? true, last: null,
            score: opts.score ?? [0,0], seq: 0, gid: Math.random().toString(36).slice(2, 8),
+           inicio: Date.now(), hist: [],
            tlimit: opts.tlimit ?? 0,
            players: opts.players ?? [{ name: 'Brancas', avatar: '⚪' }, { name: 'Pretas', avatar: '⚫' }] };
 }
@@ -253,6 +279,8 @@ function apply(state, a) {
     else endTurn(s);
   }
   s.seq++;
+  // histórico compacto: p5 = colocou em 5, m3-4 = moveu de 3 para 4, r9 = removeu a peça em 9
+  (s.hist = s.hist || []).push(a.k === 'place' ? 'p' + a.to : a.k === 'move' ? 'm' + a.from + '-' + a.to : 'r' + a.at);
   return s;
 }
 
@@ -300,11 +328,12 @@ function buildPicker(n, current) {
 }
 function cleanProfile(p) {
   if (!p || typeof p !== 'object') return null;
-  return { name: String(p.name || 'Adversário').slice(0, 14), avatar: AVATARS.includes(p.avatar) ? p.avatar : '🙂' };
+  return { name: String(p.name || 'Adversário').slice(0, 14), avatar: AVATARS.includes(p.avatar) ? p.avatar : '🙂',
+           uid: typeof p.uid === 'string' && p.uid.length < 129 ? p.uid : null };
 }
 function optTime() { return parseInt($('optTime').value, 10) || 0; }
 
-function show(id) { ['menu','lobby','game'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+function show(id) { ['menu','lobby','game','stats'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
 function genCode() { let c = ''; for (let i = 0; i < 5; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; }
@@ -436,7 +465,7 @@ function act(a) {
   S = ns; sel = null;
   if (navigator.vibrate) navigator.vibrate(15);
   send({ t: 'state', s: S });
-  save(); render();
+  save(); render(); onGameEnd();
   return true;
 }
 function send(d) { if (mode !== 'local' && conn && conn.open) conn.send(d); }
@@ -480,11 +509,13 @@ function onData(d) {
     S = d.s; sel = null;
     if (d.you !== undefined) me = d.you;
     if (d.reset) toast('Nova partida! ' + (S.starter === me ? 'Você começa.' : S.players[S.starter].name + ' começa.'));
-    show('game'); save(); render();
+    show('game'); save(); render(); onGameEnd();
     if (!wasMine && myTurn() && S.winner === null && navigator.vibrate) navigator.vibrate([40, 60, 40]);
   } else if (d.t === 'hello' && mode === 'host') {
     // convidado (re)conectado manda o perfil e pede o estado
     const p = cleanProfile(d.p); if (p) S.players[1] = p;
+    S.players[0].uid = myUid();
+    saveRoom();
     resetClock(); save(); render();
     conn.send({ t: 'state', s: S, you: 1 });
   } else if (d.t === 'full') {
@@ -498,8 +529,8 @@ function wireConn(c) {
   conn = c;
   c.on('open', () => {
     setConn('Conectado ✔');
-    if (mode === 'host') { c.send({ t: 'state', s: S, you: 1 }); show('game'); render(); toast('Adversário conectado!'); }
-    else c.send({ t: 'hello', p: profile(1) });
+    if (mode === 'host') { S.players[0].uid = myUid(); c.send({ t: 'state', s: S, you: 1 }); show('game'); render(); toast('Adversário conectado!'); }
+    else c.send({ t: 'hello', p: { ...profile(1), uid: myUid() } });
   });
   c.on('data', onData);
   c.on('close', () => {
@@ -572,11 +603,11 @@ function scheduleGuestRetry() {
 }
 
 /* ================= MENU ================= */
-$('btnCreate').onclick = () => startHost();
+$('btnCreate').onclick = () => { touchProfile(); startHost(); };
 $('btnJoin').onclick = () => {
   const c = $('inCode').value.trim().toUpperCase();
   if (c.length !== 5) { toast('Digite o código de 5 letras.'); return; }
-  startGuest(c);
+  touchProfile(); startGuest(c);
 };
 $('inCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
 $('btnLocal').onclick = () => {
@@ -594,6 +625,126 @@ $('btnCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(url); toast('Link copiado!'); }
   catch (e) { prompt('Copie o link:', url); }
 };
+
+/* ================= FIRESTORE: jogadores, histórico e placar =================
+   jogos/trilha/jogadores/{uid}   apelido, avatar, vitorias, derrotas, partidas, ultimoAcesso
+   jogos/trilha/partidas/{id}     jogadores, vencedor, placar, lances, hist, regras, inicio, fim
+   jogos/trilha/salas/{CODIGO}    jogadores, regras, placar da sala, expiraEm (para TTL)
+   As jogadas continuam indo direto entre os celulares (PeerJS). Se o Firestore falhar, o jogo segue normal. */
+const FB_CONFIG = {
+  apiKey: 'AIzaSyDr3lb7_t7RGBCK5mc5l6geudgbzr259GY',
+  authDomain: 'many-data-mrf-202612.firebaseapp.com',
+  projectId: 'many-data-mrf-202612',
+  storageBucket: 'many-data-mrf-202612.firebasestorage.app',
+  messagingSenderId: '743705522722',
+  appId: '1:743705522722:web:61294abcd9f30b2741507b'
+};
+const FB_DATABASE = '(default)';
+const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const GAME = 'trilha';
+let fb = null, fbPromise = null;
+function fbInit() {
+  if (!fbPromise) fbPromise = (async () => {
+    const [A, Au, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB_URL + 'firebase-' + n + '.js')));
+    const app = A.initializeApp(FB_CONFIG);
+    const auth = Au.getAuth(app);
+    await auth.authStateReady();
+    if (!auth.currentUser) await Au.signInAnonymously(auth);   // identidade anônima, fica salva no navegador
+    fb = { db: F.getFirestore(app, FB_DATABASE), uid: auth.currentUser.uid, F };
+    return fb;
+  })().catch(e => { console.warn('Firebase indisponível:', e); fbPromise = null; return null; });
+  return fbPromise;
+}
+const myUid = () => fb ? fb.uid : null;
+const fref = (...path) => fb.F.doc(fb.db, 'jogos', GAME, ...path);
+async function fbSafe(fn) {
+  try { const f = await fbInit(); if (f) return await fn(f, f.F); }
+  catch (e) { console.warn('Firestore:', e.code || e.message); }
+}
+const inDays = d => new Date(Date.now() + d * 864e5);
+const pubPlayers = (pl = S.players) => pl.map(p => ({ uid: p.uid || null, apelido: p.name, avatar: p.avatar }));
+
+// anfitrião registra/atualiza a sala quando o convidado entra
+function saveRoom() {
+  if (mode !== 'host') return;
+  fbSafe((f, F) => F.setDoc(fref('salas', code), {
+    uids: S.players.map(p => p.uid).filter(Boolean), jogadores: pubPlayers(),
+    regras: { tempo: S.tlimit, voar: S.fly }, placar: S.score,
+    atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30)
+  }, { merge: true }));
+}
+function touchProfile() {
+  const p = profile(1);
+  fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
+}
+// fim de partida online: cada um atualiza as próprias estatísticas; o anfitrião grava a partida e o placar da sala
+function onGameEnd() {
+  if (!S || S.winner === null || mode === 'local' || !code) return;
+  const key = code + '-' + S.gid;
+  const done = JSON.parse(localStorage.getItem('trilha-fim') || '[]');
+  if (done.includes(key)) return;
+  localStorage.setItem('trilha-fim', JSON.stringify(done.concat(key).slice(-50)));
+  const won = S.winner === me, snap = clone(S), room = code, host = mode === 'host';
+  fbSafe(async (f, F) => {
+    await F.setDoc(fref('jogadores', f.uid), {
+      apelido: snap.players[me].name, avatar: snap.players[me].avatar,
+      vitorias: F.increment(won ? 1 : 0), derrotas: F.increment(won ? 0 : 1), partidas: F.increment(1),
+      ultimoAcesso: F.serverTimestamp()
+    }, { merge: true });
+    loadMyStats();
+    if (!host) return;
+    snap.players[0].uid = f.uid;
+    const jog = pubPlayers(snap.players);
+    await F.setDoc(fref('partidas', key), {
+      sala: room, jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
+      vencedor: snap.winner, vencedorUid: jog[snap.winner].uid, placar: snap.score,
+      lances: snap.seq, hist: snap.hist || [], regras: { tempo: snap.tlimit, voar: snap.fly },
+      inicio: new Date(snap.inicio || Date.now()), fim: F.serverTimestamp(),
+      duracaoSeg: Math.round((Date.now() - (snap.inicio || Date.now())) / 1000)
+    });
+    await F.setDoc(fref('salas', room), { placar: snap.score, partidas: F.increment(1),
+      atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
+  });
+}
+async function loadMyStats() {
+  const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
+  if (!d || !d.partidas) return;
+  $('myStats').textContent = `Suas partidas online: ${d.partidas} · ${d.vitorias || 0} vitórias · ${d.derrotas || 0} derrotas`;
+  $('myStats').classList.remove('hidden');
+}
+function li(parent, cls, parts) {
+  const l = document.createElement('li'); if (cls) l.className = cls;
+  parts.forEach(([c, t]) => { const sp = document.createElement('span'); sp.className = c; sp.textContent = t; l.appendChild(sp); });
+  parent.appendChild(l);
+}
+async function openStats() {
+  show('stats');
+  const rk = $('rankList'), hs = $('histList');
+  rk.innerHTML = hs.innerHTML = '<li>Carregando…</li>';
+  const r = await fbSafe(async (f, F) => {
+    const c = name => F.collection(f.db, 'jogos', GAME, name);
+    const [top, last] = await Promise.all([
+      F.getDocs(F.query(c('jogadores'), F.orderBy('vitorias', 'desc'), F.limit(10))),
+      F.getDocs(F.query(c('partidas'), F.orderBy('fim', 'desc'), F.limit(15)))]);
+    return { top, last, uid: f.uid };
+  });
+  rk.innerHTML = hs.innerHTML = '';
+  if (!r) { li(rk, '', [['grow', 'Não foi possível carregar. Verifique a internet.']]); return; }
+  let i = 0;
+  r.top.forEach(d => { const x = d.data(); i++;
+    li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['', x.avatar || '🙂'], ['grow', x.apelido || '?'],
+      ['meta', `${x.vitorias || 0} V · ${x.derrotas || 0} D`]]); });
+  if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida online!']]);
+  r.last.forEach(d => { const x = d.data(), j = x.jogadores || [];
+    const w = j[x.vencedor] || {}, l = j[1 - x.vencedor] || {};
+    const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', '🏆'],
+      ['grow', `${w.avatar || ''} ${w.apelido || '?'} venceu ${l.avatar || ''} ${l.apelido || '?'}`],
+      ['meta', `${x.lances || 0} lances · ${Math.round((x.duracaoSeg || 0) / 60)} min\n${dt}`]]); });
+  if (!r.last.size) li(hs, '', [['grow', 'Nenhuma partida registrada ainda.']]);
+}
+$('btnStats').onclick = openStats;
+$('btnStatsBack').onclick = () => show('menu');
 
 /* ================= CRONÔMETRO E SONS ================= */
 let actx = null;
@@ -658,6 +809,7 @@ document.addEventListener('visibilitychange', clockTick);
 
 /* ================= INÍCIO ================= */
 (function boot() {
+  fbInit().then(f => f && loadMyStats());
   const p1 = loadProfile('trilha-perfil', '', '😀'), p2 = loadProfile('trilha-perfil2', '', '🦊');
   $('inNick').value = p1.name; $('inNick2').value = p2.name;
   buildPicker(1, p1.avatar); buildPicker(2, p2.avatar);
@@ -674,7 +826,7 @@ document.addEventListener('visibilitychange', clockTick);
     if (S) { show('game'); render(); setConn('Reconectando…', true); }
     return;
   }
-  if (param) { $('inCode').value = param.toUpperCase(); startGuest(param); }
+  if (param) { $('inCode').value = param.toUpperCase(); touchProfile(); startGuest(param); }
 })();
 </script>
 </body>

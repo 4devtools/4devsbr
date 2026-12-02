@@ -310,7 +310,7 @@ function legalActions(s) {
 const CPU_LEVELS = {
   facil:   { nome: 'Fácil',   depth: 1, rnd: 0.45, noise: 30, pts: 1 },
   medio:   { nome: 'Médio',   depth: 2, rnd: 0.08, noise: 6,  pts: 2 },
-  dificil: { nome: 'Difícil', depth: 8, rnd: 0,    noise: 1,  pts: 3, ms: 1200 }
+  dificil: { nome: 'Difícil', depth: 4, rnd: 0,    noise: 1,  pts: 3 }   // 4 lances: mais forte que 6+ com corte por tempo
 };
 const MILLS_OF = POS.map((_, p) => MILLS.filter(m => m.includes(p)));
 const WIN = 100000;

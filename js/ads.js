@@ -10,9 +10,11 @@
  */
 (function () {
     var SLOTS = {
-        topo: '',     // ex.: '1234567890'
-        meio: '',
-        rodape: ''
+        topo: '',     // página inicial, abaixo das ferramentas      ex.: '1234567890'
+        rodape: '',   // página inicial, fim da página
+        meio: '',     // faixa horizontal abaixo dos editores (formatador e 4mat)
+        coluna: '',   // formatador: abaixo do botão Download (retângulo)
+        lateral: ''   // formatador: lateral direita, telas largas (160x600)
     };
 
     function iniciar() {
@@ -27,6 +29,8 @@
             }
             ins.setAttribute('data-ad-slot', slot);
             caixa.style.display = '';
+            // espaço escondido pelo tamanho da tela: não carrega anúncio
+            if (caixa.offsetParent === null) continue;
             try {
                 (window.adsbygoogle = window.adsbygoogle || []).push({});
             } catch (e) {

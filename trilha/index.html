@@ -118,6 +118,14 @@ details li{margin:4px 0}
     <button id="btnJoin" class="sec">Entrar na sala</button>
   </div>
   <div class="card">
+    <h2>Jogar contra o computador</h2>
+    <div class="row">
+      <button class="sec small" style="flex:1" data-cpu="facil">🙂 Fácil</button>
+      <button class="sec small" style="flex:1" data-cpu="medio">🤔 Médio</button>
+      <button class="sec small" style="flex:1" data-cpu="dificil">😈 Difícil</button>
+    </div>
+  </div>
+  <div class="card">
     <button id="btnLocal" class="sec">Jogar no mesmo celular</button>
     <details style="margin-top:10px">
       <summary>Perfil do jogador 2 (mesmo celular)</summary>
@@ -164,7 +172,8 @@ details li{margin:4px 0}
 <div id="stats" class="screen hidden">
   <div style="text-align:center"><h1>Trilha</h1></div>
   <div class="card">
-    <h2>🏆 Ranking (partidas online)</h2>
+    <h2>🏆 Ranking</h2>
+    <p class="field" style="margin:-4px 0 6px">Pontos por vitória: online 3 · CPU difícil 3 · médio 2 · fácil 1. Partidas no mesmo celular não contam.</p>
     <ol class="list" id="rankList"></ol>
   </div>
   <div class="card">
@@ -227,7 +236,7 @@ function newState(opts = {}) {
   return { board: Array(24).fill(null), hand: [9,9], count: [0,0], turn: starter, starter,
            remove: false, winner: null, fly: opts.fly ?? true, last: null,
            score: opts.score ?? [0,0], seq: 0, gid: Math.random().toString(36).slice(2, 8),
-           inicio: Date.now(), hist: [],
+           inicio: Date.now(), hist: [], cpu: opts.cpu ?? null,
            tlimit: opts.tlimit ?? 0,
            players: opts.players ?? [{ name: 'Brancas', avatar: '⚪' }, { name: 'Pretas', avatar: '⚫' }] };
 }
@@ -293,6 +302,109 @@ function legalActions(s) {
   else if (s.hand[pl] > 0) s.board.forEach((v, q) => v === null && acts.push({ k: 'place', to: q }));
   else s.board.forEach((v, q) => v === pl && targets(s, q).forEach(to => acts.push({ k: 'move', from: q, to })));
   return acts;
+}
+
+/* ================= CPU =================
+   Estado compacto: b = tabuleiro (-1 vazio, 0, 1), h = peças na mão, c = peças no tabuleiro, t = vez.
+   Um "turno" inclui a remoção quando a jogada fecha trilha (mv.rm). */
+const CPU_LEVELS = {
+  facil:   { nome: 'Fácil',   depth: 1, rnd: 0.45, noise: 30, pts: 1 },
+  medio:   { nome: 'Médio',   depth: 2, rnd: 0.08, noise: 6,  pts: 2 },
+  dificil: { nome: 'Difícil', depth: 8, rnd: 0,    noise: 1,  pts: 3, ms: 1000 }
+};
+const MILLS_OF = POS.map((_, p) => MILLS.filter(m => m.includes(p)));
+const WIN = 100000;
+function aiFrom(s) { return { b: s.board.map(v => v === null ? -1 : v), h: s.hand.slice(), c: s.count.slice(), t: s.turn, fly: s.fly, win: -1 }; }
+function aiMill(b, p) { const v = b[p]; return v >= 0 && MILLS_OF[p].some(m => b[m[0]] === v && b[m[1]] === v && b[m[2]] === v); }
+function aiTargets(st, from) {
+  const pl = st.b[from], out = [];
+  if (st.fly && st.h[pl] === 0 && st.c[pl] === 3) { for (let q = 0; q < 24; q++) if (st.b[q] < 0) out.push(q); return out; }
+  for (const q of ADJ[from]) if (st.b[q] < 0) out.push(q);
+  return out;
+}
+function aiHasMoves(st, pl) {
+  if (st.h[pl] > 0) return true;
+  for (let p = 0; p < 24; p++) if (st.b[p] === pl && aiTargets(st, p).length) return true;
+  return false;
+}
+function aiRemovable(b, pl) {
+  const all = [], free = [];
+  for (let p = 0; p < 24; p++) if (b[p] === 1 - pl) { all.push(p); if (!aiMill(b, p)) free.push(p); }
+  return free.length ? free : all;
+}
+function aiTurns(st) {
+  const pl = st.t, out = [], base = [];
+  if (st.h[pl] > 0) { for (let p = 0; p < 24; p++) if (st.b[p] < 0) base.push({ k: 'place', to: p }); }
+  else for (let p = 0; p < 24; p++) if (st.b[p] === pl) for (const q of aiTargets(st, p)) base.push({ k: 'move', from: p, to: q });
+  for (const mv of base) {
+    const b = st.b.slice(); if (mv.k === 'move') b[mv.from] = -1; b[mv.to] = pl;
+    if (aiMill(b, mv.to) && st.c[1 - pl] > 0) for (const r of aiRemovable(b, pl)) out.unshift({ ...mv, rm: r }); // trilhas primeiro
+    else out.push(mv);
+  }
+  return out;
+}
+function aiPlay(st, mv) {
+  const pl = st.t, op = 1 - pl;
+  const n = { b: st.b.slice(), h: st.h.slice(), c: st.c.slice(), t: op, fly: st.fly, win: -1 };
+  if (mv.k === 'place') { n.h[pl]--; n.c[pl]++; } else n.b[mv.from] = -1;
+  n.b[mv.to] = pl;
+  if (mv.rm !== undefined) { n.b[mv.rm] = -1; n.c[op]--; }
+  if (n.h[op] + n.c[op] < 3 || !aiHasMoves(n, op)) n.win = pl;
+  return n;
+}
+// avaliação do ponto de vista de P
+function aiEval(st, P) {
+  const O = 1 - P, b = st.b;
+  let sc = 150 * ((st.c[P] + st.h[P]) - (st.c[O] + st.h[O]));
+  for (const m of MILLS) {
+    let p = 0, o = 0, e = 0;
+    for (const q of m) { if (b[q] === P) p++; else if (b[q] === O) o++; else e++; }
+    if (p === 3) sc += 14; else if (o === 3) sc -= 14;
+    else if (p === 2 && e === 1) sc += st.t === P ? 22 : 9;      // trilha a um lance
+    else if (o === 2 && e === 1) sc -= st.t === O ? 22 : 9;
+    else if (p === 1 && e === 2) sc += 1; else if (o === 1 && e === 2) sc -= 1;
+  }
+  if (st.h[P] === 0 && st.h[O] === 0) {
+    let mp = 0, mo = 0;
+    for (let q = 0; q < 24; q++) { if (b[q] === P) mp += aiTargets(st, q).length; else if (b[q] === O) mo += aiTargets(st, q).length; }
+    sc += 3 * (mp - mo);
+  }
+  return sc;
+}
+function aiNegamax(st, d, a, beta, deadline) {
+  if (st.win >= 0) return -(WIN + d);              // quem jogou por último venceu: o lado da vez perdeu
+  if (d === 0) return aiEval(st, st.t);
+  if (deadline && Date.now() > deadline) throw 'tempo';
+  let best = -Infinity;
+  for (const mv of aiTurns(st)) {
+    const v = -aiNegamax(aiPlay(st, mv), d - 1, -beta, -a, deadline);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best === -Infinity ? -(WIN + d) : best;
+}
+function aiChoose(s, level) {
+  const L = CPU_LEVELS[level] || CPU_LEVELS.medio, st = aiFrom(s);
+  let moves = aiTurns(st);
+  if (!moves.length) return null;
+  if (Math.random() < L.rnd) return moves[Math.floor(Math.random() * moves.length)];
+  const deadline = L.ms ? Date.now() + L.ms : 0;
+  let best = moves[0];
+  for (let d = L.ms ? 1 : L.depth; d <= L.depth; d++) {           // aprofundamento iterativo no difícil
+    try {
+      let a = -Infinity, cand = null;
+      const scored = moves.map(mv => {
+        const v = -aiNegamax(aiPlay(st, mv), d - 1, -Infinity, -a, deadline) + Math.random() * L.noise;
+        if (v > a) { a = v; cand = mv; }
+        return [v, mv];
+      });
+      best = cand || best;
+      moves = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);  // melhor primeiro na próxima profundidade
+      if (a > WIN / 2) break;                                       // vitória garantida encontrada
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return best;
 }
 
 /* ================= ESTADO DO APP ================= */
@@ -378,9 +490,28 @@ let layer;
   });
 })();
 
+const isOnline = () => mode === 'host' || mode === 'guest';
 function myTurn() { return mode === 'local' || (S && S.turn === me); }
 
-let phaseNotice = null;
+let phaseNotice = null, cpuTimer = null, cpuPlannedRm = null;
+function scheduleCpu() {
+  if (mode !== 'cpu' || !S || S.winner !== null || S.turn !== 1 || cpuTimer) return;
+  cpuTimer = setTimeout(() => { cpuTimer = null; cpuPlay(); }, S.remove ? 650 : 550);
+}
+function cpuPlay() {
+  if (mode !== 'cpu' || !S || S.winner !== null || S.turn !== 1) return;
+  if (S.remove) {                       // segunda etapa do turno: remover a peça planejada
+    const opts = removable(S, 1);
+    let at = opts.includes(cpuPlannedRm) ? cpuPlannedRm : null;
+    if (at === null) { const mv = aiChoose(S, S.cpu); at = mv && mv.rm !== undefined && opts.includes(mv.rm) ? mv.rm : opts[0]; }
+    cpuPlannedRm = null; act({ k: 'remove', at });
+    return;
+  }
+  const mv = aiChoose(S, S.cpu);
+  if (!mv) return;
+  cpuPlannedRm = mv.rm !== undefined ? mv.rm : null;
+  act(mv.k === 'place' ? { k: 'place', to: mv.to } : { k: 'move', from: mv.from, to: mv.to });
+}
 function render() {
   if (!S) return;
   if (!S.players) S.players = newState().players;   // estado salvo por versão antiga
@@ -417,6 +548,7 @@ function render() {
     phaseNotice = S.gid;
     toast('Todas as peças foram colocadas! Agora toque numa peça sua e depois num ponto vizinho vazio para movê-la.', 5000);
   }
+  scheduleCpu();
   // destinos válidos
   tg.forEach(p => { const [cx, cy] = XY(p); el('circle', { cx, cy, r: 16, fill: '#1e7a46', opacity: .75 }, layer); });
   // pontos para colocar (leve)
@@ -454,7 +586,7 @@ function tap(p) {
   if (!S) return;
   if (S.winner !== null) { toast('Partida encerrada. Toque em “Nova partida”.'); return; }
   if (!myTurn()) { toast('Aguarde a vez do adversário.'); return; }
-  if (mode !== 'local' && !(conn && conn.open)) { toast('Sem conexão com o adversário.'); return; }
+  if (isOnline() && !(conn && conn.open)) { toast('Sem conexão com o adversário.'); return; }
   const pl = S.turn;
   if (S.remove) {
     if (S.board[p] === 1 - pl) {
@@ -486,11 +618,11 @@ function act(a) {
   save(); render(); onGameEnd();
   return true;
 }
-function send(d) { if (mode !== 'local' && conn && conn.open) conn.send(d); }
+function send(d) { if (isOnline() && conn && conn.open) conn.send(d); }
 
 $('btnNew').onclick = () => {
   if (S && S.winner === null && S.seq > 0 && !confirm('Começar uma nova partida? A atual será perdida.')) return;
-  S = newState({ fly: S.fly, score: S.score, starter: 1 - S.starter, tlimit: S.tlimit, players: S.players });
+  S = newState({ fly: S.fly, score: S.score, starter: 1 - S.starter, tlimit: S.tlimit, players: S.players, cpu: S.cpu });
   sel = null;
   send({ t: 'state', s: S, reset: true });
   save(); render();
@@ -505,6 +637,7 @@ function leave() {
   clearTimeout(guestRetryTimer);
   try { conn && conn.close(); } catch (e) {}
   try { peer && peer.destroy(); } catch (e) {}
+  clearTimeout(cpuTimer); cpuTimer = null;
   peer = conn = null; mode = null; S = null; sel = null; code = null;
   clearSave();
   history.replaceState(null, '', location.pathname);
@@ -632,6 +765,13 @@ $('btnLocal').onclick = () => {
   mode = 'local'; S = newState({ fly: $('optFly').checked, tlimit: optTime(), players: [profile(1), profile(2)] }); sel = null;
   setConn(''); save(); show('game'); render();
 };
+document.querySelectorAll('[data-cpu]').forEach(btn => btn.onclick = () => {
+  const lv = btn.dataset.cpu;
+  mode = 'cpu'; me = 0; code = null; sel = null;
+  S = newState({ fly: $('optFly').checked, tlimit: optTime(), cpu: lv,
+                 players: [profile(1), { name: 'CPU ' + CPU_LEVELS[lv].nome, avatar: '🤖' }] });
+  touchProfile(); setConn(''); save(); show('game'); render();
+});
 $('btnCancel').onclick = leave;
 $('btnShare').onclick = async () => {
   const url = roomLink(code);
@@ -695,39 +835,54 @@ function touchProfile() {
   const p = profile(1);
   fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
 }
-// fim de partida online: cada um atualiza as próprias estatísticas; o anfitrião grava a partida e o placar da sala
+// Fim de partida:
+//  online -> cada um soma pontos/estatísticas; o anfitrião grava a partida e o placar da sala
+//  cpu    -> soma pontos conforme o nível e grava a partida
+//  local  -> só grava no histórico (não conta no ranking)
 function onGameEnd() {
-  if (!S || S.winner === null || mode === 'local' || !code) return;
-  const key = code + '-' + S.gid;
+  if (!S || S.winner === null || !mode) return;
+  const online = isOnline();
+  if (online && !code) return;
+  const key = (online ? code : mode) + '-' + S.gid;
   const done = JSON.parse(localStorage.getItem('trilha-fim') || '[]');
   if (done.includes(key)) return;
   localStorage.setItem('trilha-fim', JSON.stringify(done.concat(key).slice(-50)));
-  const won = S.winner === me, snap = clone(S), room = code, host = mode === 'host';
+  const m = mode, won = S.winner === me, snap = clone(S), room = code, host = m === 'host';
   fbSafe(async (f, F) => {
-    await F.setDoc(fref('jogadores', f.uid), {
-      apelido: snap.players[me].name, avatar: snap.players[me].avatar,
-      vitorias: F.increment(won ? 1 : 0), derrotas: F.increment(won ? 0 : 1), partidas: F.increment(1),
-      ultimoAcesso: F.serverTimestamp()
-    }, { merge: true });
-    loadMyStats();
-    if (!host) return;
-    snap.players[0].uid = f.uid;
+    if (m !== 'local') {
+      const meP = snap.players[me];
+      const pts = won ? (m === 'cpu' ? CPU_LEVELS[snap.cpu].pts : 3) : 0;
+      const upd = { apelido: meP.name, avatar: meP.avatar, pontos: F.increment(pts), ultimoAcesso: F.serverTimestamp() };
+      if (m === 'cpu') {
+        upd.cpuVitorias = F.increment(won ? 1 : 0); upd.cpuDerrotas = F.increment(won ? 0 : 1);
+        upd.cpu = { [snap.cpu]: { v: F.increment(won ? 1 : 0), d: F.increment(won ? 0 : 1) } };
+      } else {
+        upd.vitorias = F.increment(won ? 1 : 0); upd.derrotas = F.increment(won ? 0 : 1); upd.partidas = F.increment(1);
+      }
+      await F.setDoc(fref('jogadores', f.uid), upd, { merge: true });
+      loadMyStats();
+    }
+    if (online && !host) return;
+    snap.players[0].uid = f.uid;                       // anfitrião, jogador humano (cpu) ou dono do celular (local)
+    if (!online) snap.players[1].uid = null;
     const jog = pubPlayers(snap.players);
-    await F.setDoc(fref('partidas', key), {
-      sala: room, jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
-      vencedor: snap.winner, vencedorUid: jog[snap.winner].uid, placar: snap.score,
+    const id = online ? key : m + '-' + f.uid.slice(0, 8) + '-' + snap.gid;
+    await F.setDoc(fref('partidas', id), {
+      modo: online ? 'online' : m, nivel: snap.cpu || null, sala: room || null,
+      jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
+      vencedor: snap.winner, vencedorUid: jog[snap.winner].uid || null, placar: snap.score,
       lances: snap.seq, hist: snap.hist || [], regras: { tempo: snap.tlimit, voar: snap.fly },
       inicio: new Date(snap.inicio || Date.now()), fim: F.serverTimestamp(),
       duracaoSeg: Math.round((Date.now() - (snap.inicio || Date.now())) / 1000)
     });
-    await F.setDoc(fref('salas', room), { placar: snap.score, partidas: F.increment(1),
+    if (host) await F.setDoc(fref('salas', room), { placar: snap.score, partidas: F.increment(1),
       atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
   });
 }
 async function loadMyStats() {
   const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
-  if (!d || !d.partidas) return;
-  $('myStats').textContent = `Suas partidas online: ${d.partidas} · ${d.vitorias || 0} vitórias · ${d.derrotas || 0} derrotas`;
+  if (!d || d.pontos === undefined) return;
+  $('myStats').textContent = `🏆 ${d.pontos || 0} pontos · Online: ${d.vitorias || 0}V ${d.derrotas || 0}D · CPU: ${d.cpuVitorias || 0}V ${d.cpuDerrotas || 0}D`;
   $('myStats').classList.remove('hidden');
 }
 function li(parent, cls, parts) {
@@ -742,7 +897,7 @@ async function openStats() {
   const r = await fbSafe(async (f, F) => {
     const c = name => F.collection(f.db, 'jogos', GAME, name);
     const [top, last] = await Promise.all([
-      F.getDocs(F.query(c('jogadores'), F.orderBy('vitorias', 'desc'), F.limit(10))),
+      F.getDocs(F.query(c('jogadores'), F.orderBy('pontos', 'desc'), F.limit(10))),
       F.getDocs(F.query(c('partidas'), F.orderBy('fim', 'desc'), F.limit(15)))]);
     return { top, last, uid: f.uid };
   });
@@ -751,12 +906,13 @@ async function openStats() {
   let i = 0;
   r.top.forEach(d => { const x = d.data(); i++;
     li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['', x.avatar || '🙂'], ['grow', x.apelido || '?'],
-      ['meta', `${x.vitorias || 0} V · ${x.derrotas || 0} D`]]); });
+      ['meta', `${x.pontos || 0} pts\nonline ${x.vitorias || 0}V ${x.derrotas || 0}D · CPU ${x.cpuVitorias || 0}V ${x.cpuDerrotas || 0}D`]]); });
   if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida online!']]);
   r.last.forEach(d => { const x = d.data(), j = x.jogadores || [];
     const w = j[x.vencedor] || {}, l = j[1 - x.vencedor] || {};
     const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', '🏆'],
+    const tag = x.modo === 'cpu' ? `🤖 ${(CPU_LEVELS[x.nivel] || {}).nome || ''}` : x.modo === 'local' ? '📱' : '🌐';
+    li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', tag],
       ['grow', `${w.avatar || ''} ${w.apelido || '?'} venceu ${l.avatar || ''} ${l.apelido || '?'}`],
       ['meta', `${x.lances || 0} lances · ${(x.duracaoSeg || 0) < 60 ? '<1' : Math.round(x.duracaoSeg / 60)} min\n${dt}`]]); });
   if (!r.last.size) li(hs, '', [['grow', 'Nenhuma partida registrada ainda.']]);
@@ -797,7 +953,7 @@ function clockTick() {
   if (!S || $('game').classList.contains('hidden')) return;
   const key = S.gid + ':' + S.seq;
   if (key !== turnKey) { turnKey = key; resetClock(); }
-  const online = mode !== 'local';
+  const online = isOnline();
   const live = S.winner === null && S.tlimit > 0 && (!online || (conn && conn.open));
   $('tbar').classList.toggle('hidden', !(S.tlimit > 0));
   if (!live) {
@@ -838,6 +994,7 @@ document.addEventListener('visibilitychange', clockTick);
   const saved = JSON.parse(sessionStorage.getItem('trilha') || 'null');
   const param = new URLSearchParams(location.search).get('sala');
   if (saved && saved.mode === 'local' && saved.S) { mode = 'local'; S = saved.S; show('game'); render(); return; }
+  if (saved && saved.mode === 'cpu' && saved.S) { mode = 'cpu'; me = 0; S = saved.S; show('game'); render(); return; }
   if (saved && saved.mode === 'host' && saved.S) { startHost(saved.code, saved.S); return; }
   if (saved && saved.mode === 'guest' && saved.code && (!param || param.toUpperCase() === saved.code)) {
     S = saved.S; me = saved.me ?? 1; startGuest(saved.code);

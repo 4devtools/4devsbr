@@ -975,6 +975,9 @@ function clockTick() {
     if (S.tlimit > 30 && left <= 30 && !alerted[30]) { alerted[30] = 1; beep(1, 660); if (navigator.vibrate) navigator.vibrate(80); }
     if (left <= 10 && !alerted[10]) { alerted[10] = 1; beep(3, 880); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
     if (left <= 0 && !alerted[0]) { alerted[0] = 1; autoPlay(); }
+  } else if (mode === 'cpu' && left <= 0 && !alerted[0]) {
+    // a CPU segue o mesmo limite de tempo do jogador (na prática ela joga em milissegundos)
+    alerted[0] = 1; clearTimeout(cpuTimer); cpuTimer = null; autoPlay();
   } else if (online && left <= -6 && !alerted[0]) {
     // o celular do adversário parece parado (tela apagada): o jogo faz a jogada por ele
     alerted[0] = 1; autoPlay();

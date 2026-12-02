@@ -40,6 +40,18 @@
             rel="stylesheet">
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
 
+        <style>
+            .ad-box small{display:block;color:#9aa3af;font-size:10px;letter-spacing:1px;margin-bottom:4px}
+            header .ad-box small{color:rgba(255,255,255,.75)}
+            .jf-ad-faixa{margin:20px auto;text-align:center}
+            .jf-ad-coluna{margin-top:24px;text-align:center}
+            .jf-layout{display:flex;gap:12px;align-items:flex-start}
+            .jf-main{flex:1;min-width:0}
+            .jf-ad-lateral{flex:none;width:160px;text-align:center}
+            /* lateral só em telas largas; coluna do meio só quando os editores ficam lado a lado */
+            @media (max-width:1439px){.jf-ad-lateral{display:none!important}}
+            @media (max-width:1199px){.jf-ad-coluna{display:none!important}}
+        </style>
     </head>
     <body id="page-top" class="index">
         <input type="hidden" id="viewname" value="index">
@@ -142,6 +154,8 @@
                         style="float: right;"></div>
                 </div>
 
+                <div class="jf-layout">
+                <div class="jf-main">
                 <div class="row">
                     <div id="inputdiv" class="col-lg-5">
                         <div
@@ -225,6 +239,10 @@
                             onclick="download();"
                             title="JSON Download">Download</button>
                         <br />
+                        <div class="ad-box jf-ad-coluna">
+                            <small>PUBLICIDADE</small>
+                            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="coluna" data-ad-format="rectangle" data-full-width-responsive="false"></ins>
+                        </div>
                     </div>
                     <div id="outputdiv"
                         class="col-lg-5">
@@ -232,9 +250,15 @@
                             class="jsoneditor-manual"></div>
                     </div>
                 </div>
+                </div>
+                <aside class="ad-box jf-ad-lateral" aria-label="Publicidade">
+                    <small>PUBLICIDADE</small>
+                    <ins class="adsbygoogle" style="display:inline-block;width:160px;height:600px" data-ad-client="ca-pub-5035319374320902" data-slot-name="lateral"></ins>
+                </aside>
+                </div>
             </div>
-            <div class="ad-box" style="margin:20px auto;text-align:center">
-                <small style="display:block;color:#9aa3af;font-size:10px;letter-spacing:1px">PUBLICIDADE</small>
+            <div class="ad-box jf-ad-faixa">
+                <small>PUBLICIDADE</small>
                 <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
             </div>            
         </header>

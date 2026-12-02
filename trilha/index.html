@@ -87,6 +87,7 @@ ol.list,ul.list{margin:0;padding:0;list-style:none}
 .list .pos{width:22px;text-align:right;font-weight:700;color:var(--muted)}
 .list .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list .meta{font-size:.8rem;color:var(--muted);text-align:right;white-space:pre}
+#histList .grow{white-space:normal}
 .list li.me{background:#dff3e6;border-radius:8px;padding-left:6px;padding-right:6px}
 details{color:var(--muted);font-size:.92rem}
 details summary{cursor:pointer;font-weight:600;color:var(--text)}
@@ -740,7 +741,7 @@ async function openStats() {
     const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', '🏆'],
       ['grow', `${w.avatar || ''} ${w.apelido || '?'} venceu ${l.avatar || ''} ${l.apelido || '?'}`],
-      ['meta', `${x.lances || 0} lances · ${Math.round((x.duracaoSeg || 0) / 60)} min\n${dt}`]]); });
+      ['meta', `${x.lances || 0} lances · ${(x.duracaoSeg || 0) < 60 ? '<1' : Math.round(x.duracaoSeg / 60)} min\n${dt}`]]); });
   if (!r.last.size) li(hs, '', [['grow', 'Nenhuma partida registrada ainda.']]);
 }
 $('btnStats').onclick = openStats;

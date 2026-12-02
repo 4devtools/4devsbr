@@ -1,524 +1,131 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
-<!-- saved from url=(0014)about:internet -->
-<html id="ext-gen6" class=" ext-strict x-viewport">
+<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
-	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-	<meta name="google-adsense-account" content="ca-pub-5035319374320902">
-	
-<title>Online JSON Viewer and Formatter</title>
-<meta name="description" content="JSON Viewer and Formatter - Convert JSON Strings to a Friendly Readable Format">
-<meta name="keywords" content="json, json viewer, json formatter">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" type="text/css" href="./format_files/ext-gray-all.css" media="all">
-<link href="dist/3.7/css/jsonmain.css" rel="stylesheet">
-
-</script>
-<script type="text/javascript" src="./format_files/jsonviewer-all.js"></script>
-<style type="text/css" id="styleSheetIconCls">/* Ext.ux.iconCls */</style>
-
-<script>
-	function show_form()
-	{
-		document.getElementById("footer").style.display = "none";
-		document.getElementById("footer_form").style.visibility = "visible";
-	}
-
-    function valid_input()
-    {      
-      var re3 = /^\s*([a-zA-Z0-9\._\-\+]{1,100})@([a-zA-Z0-9\.\-_]){1,100}\.([a-zA-Z]{2,7})\s*$/gi;
-      
-      email = document.getElementById("bemail");
-
-		
-		emailvalue = email.value.toLowerCase();
-		var pos1 = emailvalue.indexOf("test");
-		var pos2 = emailvalue.indexOf("myemail@gmail.com");
-		if(pos1>=0 || pos2>=0)
-		{
-			alert('Please enter a valid email address');
-			return false;
-		}
-
-
-      if (email.value.length>=0 && !email.value.match(re3)) 
-      {
-        alert("Please enter a valid email address");
-        email.focus();
-        return false;
-      }
-      
-      return true;
-    }
-</script>
-
-<style type="text/css">
-	.fform{
-		display: inline-block;
-		width:700px;
-		text-align: left;
-		margin-top:5px;
-	}
-	.fform a, .fform a:visited, .fform a:hover
-	{
-		color: #0070e0;
-	}
-	.fform a:hover
-	{
-		color: #142c8e;
-	}
-
-.myinput, .mybutton, .getbutton, .paybutton{
-	float:left;
-	padding:13px 8px;
-	font-size:18px;
-	border-radius: 5px;
-	text-align: left;
-	margin:3px 5px 0 0;
-
-    -webkit-appearance:none;
-    -moz-appearance:none;
-    -ms-appearance:none;
-    -o-appearance:none;
-    appearance:none;
-}
-.mybutton, .getbutton, .paybutton{
-	width:195px;
-	cursor: pointer;
-	color:white;
-	background-color:#f1641e;
-	border:1px solid white;
-	text-align: center;
-}
-.mybutton:hover, .getbutton:hover, .paybutton:hover{
-	border:1px solid white;
-	
-	background: rgb(254,172,94);
-	background: -moz-linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-	background: -webkit-linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-	background: linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-	filter: progid:DXImageTransform.Microsoft.gradient(startColorstr="#feac5e",endColorstr="#4bc0c8",GradientType=1);
-}
-.myinput{
-	width:400px;
-	border:1px solid #f1641e;
-}
-.smalltext{
-	float:left;
-	width:450px;
-	font-size:14px;
-	margin-top:5px;
-	line-height: 16px;
-}
-
-	.footer, .footer_form
-	{
-		position: fixed; 
-		bottom: 0px;
-		width: 100%; 
-		text-align: center;
-		font-family: Arial;	
-
-		/*
-		background: rgb(254,172,94);
-		background: -moz-linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-		background: -webkit-linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-		background: linear-gradient(90deg, rgba(254,172,94,1) 0%, rgba(199,121,208,1) 50%, rgba(75,192,200,1) 100%);
-		filter: progid:DXImageTransform.Microsoft.gradient(startColorstr="#feac5e",endColorstr="#4bc0c8",GradientType=1);
-		*/
-		background:linear-gradient(180deg,transparent,hsla(0,0%,95%,.288) 47.39%),linear-gradient(89.84deg,rgba(230,36,174,.15) .14%,rgba(94,58,255,.15) 16.96%,rgba(10,136,255,.15) 34.66%,rgba(75,191,80,.15) 50.12%,rgba(137,206,0,.15) 66.22%,rgba(239,183,0,.15) 82%,rgba(246,73,0,.15) 99.9%),linear-gradient(0deg,hsla(0,0%,100%,.15),hsla(0,0%,100%,.15));
-	}
-	.footer{
-		padding: 2px 0;	}
-	.footer_form
-	{
-
-		visibility: hidden;
-
-		padding: 2px 0;
-		height:140px;
-	}
-	.support
-	{
-		
-		height:20px;
-		color: #222;
-		/*
-		background: linear-gradient(to right, orange , yellow, green, cyan, blue, violet);
-	  	-webkit-background-clip: text;
-	  	-webkit-text-fill-color: transparent;
-	  	font-size: 16px;
-	  	line-height: 16px;
-	  	*/
-	}
-	.support a, .support a:visited, .support a:hover
-	{
-		color: #00cc66;
-		font-weight: bold;
-	}
-	.support a:hover
-	{
-		color: #ffa400;
-	}
-	
-	a.logout, a.logout:visited, a.logout:hover
-	{
-		color: black;
-		text-decoration:none;
-	}
-	a.logout:hover
-	{
-		color: #ff0000;
-	}
-
-.error
-{
-	/*background-color:#fce0e0;*/
-	color:#f14443;
-	font-weight: bold;
-}
-.success
-{
-	/*background-color:#d8f2e6;*/
-	color:#0ab56b;
-	font-weight: bold;
-}
-
-.heart{
-    width: 16px;
-    height: 16px;
-    vertical-align: -2px;
-    fill: #f00;
-}
-
-	.br0 {color:#090} .st0 {color:#36C} .sy0 {color:#393} .x-viewport,.x-viewport body{height:calc(100% - 340px);} body{background-color:#ededed;}
-</style>
-
-<script>
-	function page_begin()
-	{
-		(adsbygoogle = window.adsbygoogle || []).push({});//this is for the first adsense
-	}
-	</script>
-
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902"    crossorigin="anonymous"></script>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Visualizador de JSON em Árvore Online – 4DevsBR</title>
+    <meta name="description" content="Visualize JSON em árvore, direto no navegador: expanda e recolha objetos, pesquise chaves e valores, descubra o caminho de cada campo e encontre erros de sintaxe.">
+    <meta name="keywords" content="visualizador json, json viewer, json em árvore, json tree, caminho json, jsonpath, validar json">
+    <link rel="canonical" href="https://4devsbr.com.br/4mat/">
+    <meta property="og:title" content="Visualizador de JSON em Árvore – 4DevsBR">
+    <meta property="og:description" content="Navegue por JSON grandes numa árvore expansível, com busca e caminho de cada campo.">
+    <meta property="og:url" content="https://4devsbr.com.br/4mat/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="viewer.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
 </head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/jsonformatter/">Formatador JSON</a>
+                <a href="/4mat/">Visualizador JSON</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
 
-<body onload="page_begin();" class="  ext-safari ext-linux" id="ext-gen11">
-	<div align="center" data-freestar-ad="__336x280 __970x90" id="jsonformatter_leaderboard_atf">
-	<script type="text/javascript">
-		atOptions = {
-			'key' : 'c6229604693fa572dc19da37088a09de',
-			'format' : 'iframe',
-			'height' : 90,
-			'width' : 728,
-			'params' : {}
-		};
-	</script>
-	<script type="text/javascript" src="//www.topcreativeformat.com/c6229604693fa572dc19da37088a09de/invoke.js"></script>	
-	</div>
+    <main class="wrap" style="padding-top:22px">
+        <h1 style="color:var(--dark);margin:0 0 4px;font-size:1.6rem">Visualizador de JSON em árvore</h1>
+        <p style="margin:0 0 14px;color:var(--muted)">Cole um JSON, clique em <strong>Visualizar</strong> e navegue pela estrutura. Clique em qualquer campo para ver o caminho dele.</p>
 
-	
-	<div id="ext-comp-1004" class="x-tab-panel" style="width: 520px;">
-		<div class="x-tab-panel-header x-unselectable" id="ext-gen23" style="width: 518px;">
-			<div class="x-tab-strip-wrap" id="ext-gen27">
-				<ul class="x-tab-strip x-tab-strip-top" id="ext-gen29">
-					<li class="" id="ext-comp-1004__viewerPanel">
-						<a class="x-tab-strip-close" onclick="return false;"></a>
-						<a class="x-tab-right" href="./formatjson/#" onclick="return false;">
-							<em class="x-tab-left">
-								<span class="x-tab-strip-inner">
-									<span class="x-tab-strip-text ">Viewer</span>
-								</span>
-							</em>
-						</a>
-					</li>
-					<li class=" x-tab-strip-active" id="ext-comp-1004__textPanel">
-						<a class="x-tab-strip-close" onclick="return false;"></a>
-						<a class="x-tab-right" href="./formatjson/#" onclick="return false;">
-							<em class="x-tab-left">
-								<span class="x-tab-strip-inner">
-									<span class="x-tab-strip-text ">Text</span>
-								</span>
-							</em>
-						</a>
-					</li>
-					<li class="x-tab-edge" id="ext-gen30"></li>
-					<div class="x-clear" id="ext-gen31"></div>
-				</ul>
-			</div>
-			<div class="x-tab-strip-spacer" id="ext-gen28"></div>
-		</div>
-		<div class="x-tab-panel-bwrap" id="ext-gen24">
-			<div class="x-tab-panel-body x-tab-panel-body-top" id="ext-gen25" style="width: 518px; height: 561px;">
-				<div id="textPanel" class="x-panel x-panel-noborder" style="width: 518px;">
-					<div class="x-panel-bwrap" id="ext-gen38">
-						<div class="x-panel-tbar x-panel-tbar-noheader x-panel-tbar-noborder" id="ext-gen39">
-							<div id="ext-comp-1013" class="x-toolbar x-small-editor">
-								<table cellspacing="0">
-									<tbody>
-										<tr>
-											<td id="ext-gen42">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1014" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen44">Paste</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td id="ext-gen50">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1015" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen52">Copy</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td>
-												<span class="ytb-sep" id="ext-gen58"></span>
-											</td>
-											<td id="ext-gen59">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1016" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen61">Format</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td id="ext-gen67">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn " id="ext-comp-1017" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen69">Remove white space</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td>
-												<span class="ytb-sep" id="ext-gen75"></span>
-											</td>
-											<td id="ext-gen76">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1018" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen78">Clear</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td>
-												<span class="ytb-sep" id="ext-gen84"></span>
-											</td>
-											<td id="ext-gen85">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1019" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen87">Load JSON data</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-											<td style="width: 100%;">
-												<div class="ytb-spacer" id="ext-gen93"></div>
-											</td>
-											<td id="ext-gen94">
-												<table border="0" cellpadding="0" cellspacing="0" class="x-btn-wrap x-btn" id="ext-comp-1020" style="width: auto;">
-													<tbody>
-														<tr>
-															<td class="x-btn-left">
-																<i>&nbsp;</i>
-															</td>
-															<td class="x-btn-center">
-																<em unselectable="on">
-																	<button class="x-btn-text" type="button" id="ext-gen96">About</button>
-																</em>
-															</td>
-															<td class="x-btn-right">
-																<i>&nbsp;</i>
-															</td>
-														</tr>
-													</tbody>
-												</table>
-											</td>
-										</tr>
-									</tbody>
-								</table>
-							</div>
-						</div>
-						<div class="x-panel-body x-panel-body-noheader x-panel-body-noborder" id="ext-gen40" style="width: 518px; height: 514px;">
-							<textarea style="width: 510px; height: 508px; font-family: monospace;" autocomplete="off" id="edit" name="edit" class=" x-form-textarea x-form-field "></textarea>
-						</div>
-						<div class="x-panel-bbar x-panel-bbar-noborder" id="ext-gen41">
-							<div id="ext-comp-1021" class="x-toolbar x-small-editor">
-								<table cellspacing="0">
-									<tbody>
-										<tr>
-											<td>
-												<span class="ytb-sep" id="ext-gen102"></span>
-											</td>
-										</tr>
-									</tbody>
-								</table>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-<h1 style="margin-top:150px;">Online JSON Viewer</h1>
+        <div class="tool">
+            <section class="panel" aria-label="Entrada de JSON">
+                <div class="panel-head">
+                    <strong>JSON</strong>
+                    <button class="tb pri" id="btnVisualizar" title="Ctrl+Enter">Visualizar</button>
+                    <button class="tb" id="btnFormatar">Formatar</button>
+                    <select class="tb" id="indent" aria-label="Indentação">
+                        <option value="2">2 espaços</option>
+                        <option value="4">4 espaços</option>
+                        <option value="&#9;">Tab</option>
+                    </select>
+                    <button class="tb" id="btnMinificar">Minificar</button>
+                    <button class="tb" id="btnArquivo">Abrir arquivo</button>
+                    <button class="tb" id="btnExemplo">Exemplo</button>
+                    <button class="tb" id="btnLimpar">Limpar</button>
+                    <input type="file" id="arquivo" accept=".json,application/json,text/plain" hidden>
+                </div>
+                <textarea id="entrada" spellcheck="false" aria-label="Cole seu JSON aqui" placeholder='Cole seu JSON aqui, por exemplo: {"nome": "Ana", "itens": [1, 2, 3]}'></textarea>
+                <div class="status" id="status" role="status"></div>
+            </section>
 
-<div class="tab">
-	<h2>Sobre JSON</h2>
-	<div>
-		<b>JSON</b>, abreviação de <b>JavaScript Object Notation</b> (Notação de Objetos JavaScript), é um formato de intercâmbio de dados leve. JSON é um formato baseado em texto, legível por humanos, para representar estruturas de dados simples e arrays associativos (chamados de objetos).<br><br>
-		Leia mais: <a href="http://json.org/" target="_blank">json.org</a>, <a href="http://en.wikipedia.org/wiki/JSON" target="_blank">wikipedia</a>, <a href="http://www.google.com/search?q=json" target="_blank">google</a><br><br>
-		
-        No JSON, eles assumem as seguintes formas: objeto, array, valor, string e número.<br><br>
-        
-        <h3 style="color:red;">Velocidade de carregamento lenta</h3>
-        Vários usuários relataram uma velocidade de carregamento lenta no Chrome, mas não consegui descobrir o motivo. Se você tiver alguma pista, por favor, <a href="https://contact.do/jsonviewer" target="_blank">entre em contato</a>.<br><br>
-        Fiz alguns testes e parece que a velocidade de carregamento no Firefox está boa, então, por favor, tente usar isso até resolvermos o problema. Obrigado!<br><br>
-        
-        <h3>Preocupações com a segurança:</h3>
-        - O código JSON inserido por nossos usuários não é salvo no servidor. Na verdade, o site nem mesmo possui um banco de dados<br>
-        - Nosso site usa HTTPS, então todo o tráfego entre o cliente e nosso servidor é criptografado<br>
-        - Nosso serviço está em funcionamento desde 2008 e é confiável por mais de 500.000 usuários todos os meses<br><br>
-        
-        Para qualquer dúvida ou problema, por favor, <a href="https://contact.do/jsonviewer" target="_blank">entre em contato</a>
-	</div>
-</div>
+            <section class="panel" aria-label="Árvore">
+                <div class="panel-head">
+                    <strong>Árvore</strong>
+                    <button class="tb" id="btnExpandir">Expandir tudo</button>
+                    <button class="tb" id="btnRecolher">Recolher</button>
+                </div>
+                <div class="panel-head">
+                    <input type="search" id="busca" placeholder="Buscar chave ou valor..." aria-label="Buscar">
+                    <button class="tb" id="btnBuscar">Buscar</button>
+                </div>
+                <div id="arvore"></div>
+                <div class="caminho">
+                    <span>Caminho:</span>
+                    <code id="caminho">$</code>
+                    <button class="tb" id="btnCopiarCaminho">Copiar</button>
+                </div>
+            </section>
+        </div>
 
-<div class="tab">
-	<h2>Example</h2>
-	<div>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
 
-<pre><span class="br0">{</span>
-    <span class="st0">"firstName"</span><span class="sy0">:</span> <span class="st0">"John"</span><span class="sy0">,</span>
-    <span class="st0">"lastName"</span><span class="sy0">:</span> <span class="st0">"Smith"</span><span class="sy0">,</span>
-    <span class="st0">"gender"</span><span class="sy0">:</span> <span class="st0">"man"</span><span class="sy0">,</span>
-    <span class="st0">"age"</span><span class="sy0">:</span> <span class="st0">32</span><span class="sy0">,</span>
-    <span class="st0">"address"</span><span class="sy0">:</span> <span class="br0">{</span>
-        <span class="st0">"streetAddress"</span><span class="sy0">:</span> <span class="st0">"21 2nd Street"</span><span class="sy0">,</span>
-        <span class="st0">"city"</span><span class="sy0">:</span> <span class="st0">"New York"</span><span class="sy0">,</span>
-        <span class="st0">"state"</span><span class="sy0">:</span> <span class="st0">"NY"</span><span class="sy0">,</span>
-        <span class="st0">"postalCode"</span><span class="sy0">:</span> <span class="st0">"10021"</span>
-    <span class="br0">}</span><span class="sy0">,</span>
-    <span class="st0">"phoneNumbers"</span><span class="sy0">:</span> <span class="br0">[</span>
-        <span class="br0">{</span> <span class="st0">"type"</span><span class="sy0">:</span> <span class="st0">"home"</span><span class="sy0">,</span> <span class="st0">"number"</span><span class="sy0">:</span> <span class="st0">"212 555-1234"</span> <span class="br0">}</span><span class="sy0">,</span>
-        <span class="br0">{</span> <span class="st0">"type"</span><span class="sy0">:</span> <span class="st0">"fax"</span><span class="sy0">,</span> <span class="st0">"number"</span><span class="sy0">:</span> <span class="st0">"646 555-4567"</span> <span class="br0">}</span>
-    <span class="br0">]</span>
-<span class="br0">}</span></pre>
+        <article class="article">
+            <h2>Para que serve um visualizador de JSON?</h2>
+            <p>Respostas de APIs e arquivos de configuração costumam ter centenas de campos aninhados. Lido como texto, fica difícil saber onde um objeto começa e termina. Na árvore, cada objeto <code>{ }</code> e cada array <code>[ ]</code> vira um nó que abre e fecha. Ao lado aparece quantos campos ou itens ele tem, e assim você enxerga a estrutura de cima para baixo e abre só o que interessa.</p>
+            <p>As cores indicam o tipo de cada valor: <span class="s" style="font-family:monospace">"texto"</span>, <span class="n" style="font-family:monospace">número</span>, <span class="b" style="font-family:monospace">true/false</span> e <span class="z" style="font-family:monospace">null</span>.</p>
+        </article>
 
-	</div>
-</div>
+        <article class="article">
+            <h2>Recursos</h2>
+            <ul>
+                <li><strong>Visualizar</strong> (ou <code>Ctrl+Enter</code>): valida o JSON e monta a árvore. Os dois primeiros níveis já abrem sozinhos.</li>
+                <li><strong>Erros com posição</strong>: se o JSON for inválido, a linha e a coluna do problema aparecem e o cursor vai direto para o ponto do erro.</li>
+                <li><strong>Busca</strong>: encontra chaves e valores, abre só os ramos onde eles estão e destaca o resultado.</li>
+                <li><strong>Caminho do campo</strong>: clique em qualquer linha para ver o caminho dela, por exemplo <code>$.itens[1].preco</code>. É o formato do JSONPath e quase igual ao acesso em JavaScript (<code>dados.itens[1].preco</code>).</li>
+                <li><strong>Formatar e Minificar</strong>: reescrevem o texto com 2 espaços, 4 espaços ou tab, ou numa linha só.</li>
+                <li><strong>Abrir arquivo</strong>: lê um <code>.json</code> do seu computador sem enviar nada para a internet.</li>
+            </ul>
+        </article>
 
-<div class="tab">
-	<h2>About Online JSON Viewer</h2>
-	<div>
-		JSON Viewer was created in 2008 as a side project and has become the largest project of it's kind. It allows users to convert JSON strings to a friendly readable format<br><br>
-		The application is using <a href="http://extjs.com/" target="_blank">Ext JS</a><br><br>
-        For any questions or problems please <a href="https://contact.do/jsonviewer" target="_blank">get in touch</a>
-	</div>
-</div>
+        <article class="article">
+            <h2>Entendendo o caminho (JSONPath)</h2>
+            <p>O caminho começa em <code>$</code>, que representa a raiz do documento. Depois vêm os passos até o campo:</p>
+            <ul>
+                <li><code>.nome</code>: acessa a chave <em>nome</em> de um objeto;</li>
+                <li><code>[0]</code>: acessa o primeiro item de um array (a contagem começa em zero);</li>
+                <li><code>["data de entrega"]</code>: forma usada quando a chave tem espaço, hífen ou acento.</li>
+            </ul>
+            <p>Com o JSON de exemplo (botão <em>Exemplo</em>), o caminho <code>$.cliente.email</code> leva ao e-mail do cliente e <code>$.itens[0].sku</code> ao código do primeiro produto. Esses caminhos servem para escrever testes de API, montar filtros em ferramentas como o <code>jq</code> ou configurar integrações.</p>
+        </article>
 
-<footer class="text-center">
-	<div class="footer-above">
-	  <div class="container">
-		<div class="row">
-		  <div class="footer-col col-md-4">
-			<p class="f2em">4DevsBR</p>
-			<p>4DevsBR is free to use tool which helps to format, validate, save and share your JSON data.</p>
-		  </div>
-		</div>
-	  </div>
-	</div>
-	<style>
-	  #pmLink {
-		visibility: hidden;
-		text-decoration: none;
-		cursor: pointer;
-		background: transparent;
-		border: none;
-	  }
+        <article class="article">
+            <h2>Privacidade</h2>
+            <p>O visualizador roda inteiro no seu navegador. O JSON que você cola ou abre não sai do seu computador, então dá para usar com dados internos sem preocupação. Para validar, converter para XML, CSV ou YAML ou baixar o resultado, use o <a href="/jsonformatter/">Formatador de JSON</a>.</p>
+        </article>
+    </main>
 
-	  #pmLink:hover {
-		visibility: visible;
-		color: grey;
-	  }
-	</style>
-	<div class="footer-below" style="padding-bottom: 115px;">
-	  <div class="container">
-		<div class="row">
-		  <button id="pmLink">Privacy Manager</button>
-		  <div class="col-lg-12">
-			<small>Copyright &copy; 4DevsBR 2024 8.7 </small>| <a href="../policy.html">Privacy Policy</a> | <a href="../contact.html">Contact</a> | <a href="../contact.html#about">About</a> | <a href="../policy.html">FAQ</a>
-		  </div>
-		</div>
-	  </div>
-	</div>
-  </footer>
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+            </div>
+        </div>
+    </footer>
+    <script src="viewer.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
 </html>

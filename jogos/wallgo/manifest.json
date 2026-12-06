@@ -1,0 +1,13 @@
+{
+  "name": "Wall Go",
+  "short_name": "Wall Go",
+  "description": "Wall Go: mova totens, levante barreiras e conquiste território. 2 a 4 jogadores, cada um no seu celular",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e8edf2",
+  "theme_color": "#2d3e50",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

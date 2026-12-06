@@ -1,3 +1,4 @@
+// Regras do Firestore para todos os jogos em /jogos (caminho jogos/{jogo}/...: trilha, wallgo, ...)
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

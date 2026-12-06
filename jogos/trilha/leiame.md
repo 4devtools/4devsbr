@@ -2,7 +2,7 @@
 
 Jogo de Trilha (moinho / *nine men's morris*) para duas pessoas, cada uma no seu celular.
 
-- Acesse `/trilha/` e toque em **Criar sala**. Compartilhe o link ou o código de 5 letras.
+- Acesse `/jogos/trilha/` (o endereço antigo `/trilha/` redireciona para cá) e toque em **Criar sala**. Compartilhe o link ou o código de 5 letras.
 - O outro jogador abre o link (ou digita o código e toca em **Entrar na sala**).
 - Também há o modo **Jogar no mesmo celular**.
 
@@ -26,5 +26,5 @@ jogos/trilha/salas/{CODIGO}    jogadores, regras, placar da sala, partidas, expi
 ```
 
 `hist` usa notação compacta: `p5` colocou no ponto 5, `m3-4` moveu de 3 para 4, `r9` removeu a peça do ponto 9.
-As regras de segurança estão em `firestore.rules` (colar em Firestore → Regras). Para apagar salas antigas
+As regras de segurança estão em `../firestore.rules` (valem para todos os jogos) (colar em Firestore → Regras). Para apagar salas antigas
 automaticamente, crie uma política de TTL no grupo de coleções `salas`, campo `expiraEm`.

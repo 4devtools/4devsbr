@@ -1,0 +1,13 @@
+{
+  "name": "Damas",
+  "short_name": "Damas",
+  "description": "Damas online com regras brasileiras: com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3ebe0",
+  "theme_color": "#5b3a1e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

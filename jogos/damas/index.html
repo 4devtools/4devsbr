@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Damas online – jogue com um amigo ou contra o computador</title>
+<meta name="description" content="Jogo de Damas online com as regras brasileiras: jogue com um amigo, cada um no seu celular, ou contra o computador em três níveis.">
+<meta name="theme-color" content="#5b3a1e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#f3ebe0; --pri:#5b3a1e; --line:#e1d2bd; --soft:#eadcc8; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS (damas brasileiras, tabuleiro 8×8) =================
+   Casa = r*8 + c (r = 0 no topo, lado das pretas). Peças: 1 peão branco, 2 dama branca, -1 peão preto, -2 dama preta.
+   Cor 0 = brancas (começam, sobem o tabuleiro), cor 1 = pretas. S.white = lugar (jogador) que joga de brancas. */
+const DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const own = (v, col) => col === 0 ? v > 0 : v < 0;
+const enemy = (v, col) => col === 0 ? v < 0 : v > 0;
+const colorOf = (S, seat) => seat === S.white ? 0 : 1;
+const seatOf = (S, col) => col === 0 ? S.white : 1 - S.white;
+const sqName = sq => 'abcdefgh'[sq & 7] + (8 - (sq >> 3));
+
+function initialBoard() {
+  const b = Array(64).fill(0);
+  for (let sq = 0; sq < 64; sq++) { const r = sq >> 3, c = sq & 7;
+    if ((r + c) % 2 === 1) { if (r < 3) b[sq] = -1; else if (r > 4) b[sq] = 1; } }
+  return b;
+}
+// capturas em cadeia a partir de pos (as peças capturadas ficam no tabuleiro até o fim do lance e não podem ser puladas de novo)
+function capDFS(b, origin, pos, col, king, path, caps, out) {
+  let ext = false;
+  const r0 = pos >> 3, c0 = pos & 7, free = s => b[s] === 0 || s === origin;
+  for (const [dr, dc] of DIRS) {
+    if (king) {
+      let r = r0 + dr, c = c0 + dc;
+      while (inB(r, c) && free(r * 8 + c)) { r += dr; c += dc; }
+      if (!inB(r, c)) continue;
+      const mid = r * 8 + c;
+      if (!enemy(b[mid], col) || caps.includes(mid)) continue;
+      r += dr; c += dc;
+      while (inB(r, c) && free(r * 8 + c)) {
+        const land = r * 8 + c; ext = true;
+        capDFS(b, origin, land, col, king, path.concat(land), caps.concat(mid), out);
+        r += dr; c += dc;
+      }
+    } else {
+      const lr = r0 + 2 * dr, lc = c0 + 2 * dc;
+      if (!inB(lr, lc)) continue;
+      const mid = (r0 + dr) * 8 + c0 + dc, land = lr * 8 + lc;
+      if (enemy(b[mid], col) && !caps.includes(mid) && free(land)) {
+        ext = true; capDFS(b, origin, land, col, king, path.concat(land), caps.concat(mid), out);
+      }
+    }
+  }
+  if (!ext && caps.length) out.push({ path, caps });
+}
+// lances válidos da cor col: captura é obrigatória e deve levar o maior número de peças (lei da maioria)
+function genMoves(b, col) {
+  const caps = [];
+  for (let sq = 0; sq < 64; sq++) if (own(b[sq], col)) capDFS(b, sq, sq, col, Math.abs(b[sq]) === 2, [sq], [], caps);
+  if (caps.length) { const mx = Math.max(...caps.map(m => m.caps.length)); return caps.filter(m => m.caps.length === mx); }
+  const out = [];
+  for (let sq = 0; sq < 64; sq++) {
+    if (!own(b[sq], col)) continue;
+    const r = sq >> 3, c = sq & 7;
+    if (Math.abs(b[sq]) === 2) {
+      for (const [dr, dc] of DIRS) { let rr = r + dr, cc = c + dc;
+        while (inB(rr, cc) && b[rr * 8 + cc] === 0) { out.push({ path: [sq, rr * 8 + cc], caps: [] }); rr += dr; cc += dc; } }
+    } else {
+      const dr = col === 0 ? -1 : 1;
+      for (const dc of [-1, 1]) if (inB(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === 0) out.push({ path: [sq, (r + dr) * 8 + c + dc], caps: [] });
+    }
+  }
+  return out;
+}
+function play(b, m, col) {
+  const n = b.slice(), from = m.path[0], to = m.path[m.path.length - 1];
+  let v = n[from]; n[from] = 0;
+  m.caps.forEach(x => { n[x] = 0; });
+  if (Math.abs(v) === 1 && (to >> 3) === (col === 0 ? 0 : 7)) v *= 2;    // promove só se terminar o lance na última fileira
+  n[to] = v;
+  return n;
+}
+const samePath = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
+const KING_DRAW = 40;   // 20 lances de cada lado só com damas e sem captura = empate
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', depth: 2, rnd: 0.3, noise: 40, pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', depth: 4, rnd: 0.05, noise: 8, pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', depth: 9, ms: 1500, noise: 1, pts: 3 } };
+const WIN = 100000;
+function evalBoard(b, col) {
+  let s = 0;
+  for (let sq = 0; sq < 64; sq++) {
+    const v = b[sq]; if (!v) continue;
+    const r = sq >> 3, c = sq & 7, sign = v > 0 ? 1 : -1;
+    let x;
+    if (Math.abs(v) === 2) x = 330;
+    else { x = 100 + (v > 0 ? 7 - r : r) * 4; if ((v > 0 && r === 7) || (v < 0 && r === 0)) x += 6; }
+    if (c >= 2 && c <= 5 && r >= 2 && r <= 5) x += 4;
+    s += sign * x;
+  }
+  return col === 0 ? s : -s;
+}
+function negamax(b, col, d, a, beta, deadline, ply) {
+  const moves = genMoves(b, col);
+  if (!moves.length) return -(WIN - ply);
+  const capt = moves[0].caps.length > 0;
+  if (d <= 0 && (!capt || d < -6)) return evalBoard(b, col);
+  if (deadline && (ply & 3) === 0 && Date.now() > deadline) throw 'tempo';
+  if (capt) moves.sort((x, y) => y.caps.length - x.caps.length);
+  let best = -Infinity;
+  for (const m of moves) {
+    const v = -negamax(play(b, m, col), 1 - col, d - 1, -beta, -a, deadline, ply + 1);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best;
+}
+function cpuChoose(S, lv) {
+  const L = LEVELS[lv] || LEVELS.medio, col = colorOf(S, S.turn);
+  let moves = genMoves(S.b, col);
+  if (!moves.length) return null;
+  if (moves.length === 1) return { path: moves[0].path };
+  if (Math.random() < (L.rnd || 0)) return { path: Kit.pick(moves).path };
+  const deadline = L.ms ? Date.now() + L.ms : 0;
+  let best = moves[0];
+  for (let d = L.ms ? 2 : L.depth; d <= L.depth; d++) {
+    try {
+      let a = -Infinity, cand = null;
+      const scored = moves.map(m => {
+        const v = -negamax(play(S.b, m, col), 1 - col, d - 1, -Infinity, -a, deadline, 1) + Math.random() * L.noise;
+        if (v > a) { a = v; cand = m; }
+        return [v, m];
+      });
+      best = cand || best;
+      moves = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+      if (a > WIN / 2) break;
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return { path: best.path };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', U = 100, M = 24;
+let svg, sel = null, flip = false;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const disp = sq => flip ? 63 - sq : sq;
+const cxy = sq => { const d = disp(sq); return [M + (d & 7) * U + U / 2, M + (d >> 3) * U + U / 2]; };
+let lastS = null, lastCtx = null;
+function drawPiece(g, sq, v, o = {}) {
+  const [cx, cy] = cxy(sq), w = v > 0;
+  const grp = el('g', { opacity: o.ghost ? .3 : 1 }, g);
+  el('circle', { cx: cx + 3, cy: cy + 5, r: 38, fill: 'rgba(0,0,0,.3)' }, grp);
+  el('circle', { cx, cy, r: 38, fill: w ? 'url(#gw)' : 'url(#gb)', stroke: w ? '#8a8277' : '#000', 'stroke-width': 2 }, grp);
+  el('circle', { cx, cy, r: 27, fill: 'none', stroke: w ? '#bdb5a8' : '#555', 'stroke-width': 3 }, grp);
+  if (Math.abs(v) === 2) el('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 40, fill: w ? '#b8860b' : '#f2c94c' }, grp, '♛');
+  if (o.ring) el('circle', { cx, cy, r: 44, fill: 'none', stroke: '#1e7a46', 'stroke-width': o.ring === 'sel' ? 7 : 4,
+    'stroke-dasharray': o.ring === 'sel' ? '' : '10 7', class: o.ring === 'sel' ? '' : 'pulse' }, grp);
+}
+function redraw() { if (lastS) view.render(lastS, lastCtx); }
+const view = {
+  mount(box, api) {
+    svg = el('svg', { viewBox: `0 0 ${8 * U + 2 * M} ${8 * U + 2 * M}`, 'aria-label': 'Tabuleiro de damas' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      const c = Math.floor((pt.x - M) / U), r = Math.floor((pt.y - M) / U);
+      if (inB(r, c)) onTap(disp(r * 8 + c), api);
+    });
+  },
+  reset() { sel = null; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    flip = ctx.mode !== 'local' && colorOf(S, ctx.me) === 1;      // suas peças sempre embaixo
+    svg.innerHTML = '';
+    const defs = el('defs', {}, svg);
+    const gw = el('radialGradient', { id: 'gw', cx: '35%', cy: '30%' }, defs);
+    el('stop', { offset: '0%', 'stop-color': '#ffffff' }, gw); el('stop', { offset: '100%', 'stop-color': '#d6cfc3' }, gw);
+    const gb = el('radialGradient', { id: 'gb', cx: '35%', cy: '30%' }, defs);
+    el('stop', { offset: '0%', 'stop-color': '#666' }, gb); el('stop', { offset: '100%', 'stop-color': '#0c0c0c' }, gb);
+    el('rect', { x: 0, y: 0, width: 8 * U + 2 * M, height: 8 * U + 2 * M, rx: 18, fill: '#5b3a1e' }, svg);
+    for (let sq = 0; sq < 64; sq++) {
+      const d = disp(sq), dark = ((sq >> 3) + (sq & 7)) % 2 === 1;
+      el('rect', { x: M + (d & 7) * U, y: M + (d >> 3) * U, width: U, height: U, fill: dark ? '#b07d4f' : '#f0dcbc' }, svg);
+    }
+    for (let i = 0; i < 8; i++) {   // coordenadas
+      const fileSq = flip ? 7 - i : i, rank = flip ? i + 1 : 8 - i;
+      el('text', { x: M + i * U + U / 2, y: 8 * U + M + 17, 'text-anchor': 'middle', 'font-size': 16, fill: '#f0dcbc' }, svg, 'abcdefgh'[fileSq]);
+      el('text', { x: M / 2, y: M + i * U + U / 2 + 5, 'text-anchor': 'middle', 'font-size': 16, fill: '#f0dcbc' }, svg, rank);
+    }
+    // último lance
+    if (S.last) {
+      S.last.path.forEach((sq, k) => { const d = disp(sq);
+        el('rect', { x: M + (d & 7) * U + 4, y: M + (d >> 3) * U + 4, width: U - 8, height: U - 8, fill: 'none', stroke: '#f5d76e', 'stroke-width': k === 0 || k === S.last.path.length - 1 ? 6 : 3 }, svg); });
+      S.last.caps.forEach(sq => { const [cx, cy] = cxy(sq);
+        el('path', { d: `M${cx - 16} ${cy - 16}L${cx + 16} ${cy + 16}M${cx + 16} ${cy - 16}L${cx - 16} ${cy + 16}`, stroke: '#b3261e', 'stroke-width': 6, 'stroke-linecap': 'round', opacity: .6 }, svg); });
+    }
+    const canAct = ctx.canAct, col = colorOf(S, S.turn);
+    const moves = canAct ? genMoves(S.b, col) : [];
+    const rem = sel ? moves.filter(m => samePath(m.path.slice(0, sel.length), sel)) : [];
+    const takenSoFar = sel && rem.length ? rem[0].caps.slice(0, sel.length - 1) : [];
+    // peças
+    for (let sq = 0; sq < 64; sq++) {
+      const v = S.b[sq]; if (!v) continue;
+      const o = {};
+      if (canAct && !sel && own(v, col) && moves.some(m => m.path[0] === sq)) o.ring = 'hint';
+      if (sel && sq === sel[0]) { if (sel.length > 1) o.ghost = true; else o.ring = 'sel'; }
+      if (takenSoFar.includes(sq)) o.ghost = true;
+      drawPiece(svg, sq, v, o);
+    }
+    if (sel && sel.length > 1) drawPiece(svg, sel[sel.length - 1], S.b[sel[0]], { ring: 'sel' });
+    // destinos
+    if (sel) [...new Set(rem.map(m => m.path[sel.length]).filter(x => x !== undefined))].forEach(sq => {
+      const [cx, cy] = cxy(sq); el('circle', { cx, cy, r: 16, fill: '#1e7a46', opacity: .8 }, svg); });
+  }
+};
+function onTap(sq, api) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const col = colorOf(S, S.turn), moves = genMoves(S.b, col), capt = moves.length && moves[0].caps.length;
+  if (sel && sq === sel[0]) { sel = null; redraw(); return; }
+  if (own(S.b[sq], col) && (!sel || sel.length === 1)) {
+    if (moves.some(m => m.path[0] === sq)) { sel = [sq]; redraw(); }
+    else api.toast(capt ? `Captura obrigatória: use uma peça que capture ${capt} peça${capt > 1 ? 's' : ''}.` : 'Essa peça não pode se mover.');
+    return;
+  }
+  if (!sel) { api.toast('Toque numa peça sua.'); return; }
+  const next = sel.concat(sq);
+  const rem = moves.filter(m => samePath(m.path.slice(0, next.length), next));
+  if (!rem.length) { api.toast(sel.length > 1 ? 'Continue a captura: toque numa casa destacada.' : capt ? 'É obrigatório capturar (pela maioria).' : 'Movimento inválido.'); return; }
+  const done = rem.find(m => m.path.length === next.length);
+  if (rem.length === 1 || (done && rem.every(m => m.path.length === next.length))) { sel = null; ctx.act({ path: (done || rem[0]).path }); return; }
+  sel = next; redraw();
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'damas', nome: 'Damas', sub: 'Regras brasileiras · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  howto: `<ul>
+    <li>Tabuleiro 8×8, 12 peças para cada lado, só nas casas escuras. As <b>brancas começam</b>.</li>
+    <li>O <b>peão</b> anda uma casa na diagonal para a frente e <b>captura para a frente e para trás</b>, pulando a peça adversária.</li>
+    <li><b>Captura é obrigatória</b> e, se houver mais de um caminho, é obrigatório o que captura <b>mais peças</b>. Capturas em sequência fazem parte do mesmo lance.</li>
+    <li>O peão que <b>termina o lance</b> na última fileira vira <b>dama</b> (♛), que anda e captura em qualquer distância na diagonal.</li>
+    <li>Vence quem capturar ou bloquear todas as peças do adversário. 20 lances de cada lado só com damas e sem captura = empate.</li>
+    <li>Para jogar: toque na peça e depois no destino. Na captura em sequência, toque em cada casa do caminho.</li></ul>`,
+  color: (S, i) => colorOf(S, i) === 0 ? '#f4f1ea' : '#1d1d1d',
+  colorName: (S, i) => colorOf(S, i) === 0 ? 'brancas' : 'pretas',
+  newGame(S) {
+    return { white: S.starter % 2, turn: S.starter % 2, b: initialBoard(), last: null, kc: 0, hist: [] };
+  },
+  apply(S, a, actor) {
+    const col = colorOf(S, actor), m = genMoves(S.b, col).find(x => samePath(x.path, a.path));
+    if (!m) return false;
+    const wasKing = Math.abs(S.b[m.path[0]]) === 2;
+    S.b = play(S.b, m, col);
+    S.last = { path: m.path, caps: m.caps };
+    S.hist.push(m.path.map(sqName).join(m.caps.length ? 'x' : '-'));
+    S.kc = wasKing && !m.caps.length ? S.kc + 1 : 0;
+    if (!genMoves(S.b, 1 - col).length) S.winner = [actor];
+    else if (S.kc >= KING_DRAW) S.winner = [];
+    else S.turn = seatOf(S, 1 - col);
+    return true;
+  },
+  randomAction(S) { const ms = genMoves(S.b, colorOf(S, S.turn)); return ms.length ? { path: Kit.pick(ms).path } : null; },
+  prompt(S) {
+    if (sel && sel.length > 1) return 'Continue a captura: toque na próxima casa.';
+    if (sel) return 'Toque no destino.';
+    const ms = genMoves(S.b, colorOf(S, S.turn)), n = ms.length ? ms[0].caps.length : 0;
+    return n ? `Captura obrigatória! (${n} peça${n > 1 ? 's' : ''})` : `Sua vez (${colorOf(S, S.turn) === 0 ? 'brancas' : 'pretas'}): toque numa peça destacada.`;
+  },
+  playerInfo(S, i) {
+    const col = colorOf(S, i); let men = 0, kings = 0;
+    S.b.forEach(v => { if (own(v, col)) { if (Math.abs(v) === 2) kings++; else men++; } });
+    return `<span>${col === 0 ? '⚪' : '⚫'} ${men}</span><span>♛ ${kings}</span>`;
+  },
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 500 },
+  view,
+  record(S) { return { hist: S.hist, brancas: S.white, final: S.b.join(',') }; }
+});
+</script>
+</body>
+</html>

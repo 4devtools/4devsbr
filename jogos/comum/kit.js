@@ -1,0 +1,684 @@
+/* Kit comum dos jogos de 4devsbr.com.br/jogos
+   Cuida de: perfil (apelido + figurinha), sala online (PeerJS, anfitrião valida as jogadas), modo no mesmo
+   celular, modo contra o computador, cronômetro por jogada, Firestore (jogadores, partidas, salas) e ranking.
+   Cada jogo só descreve as regras e o desenho do tabuleiro e chama Kit.start(G). Veja jogos/comum/leiame.md. */
+(function () {
+'use strict';
+const AVATARS = ['😀','😎','🤠','🥷','🧙','👸','🤴','🦊','🐱','🐶','🐼','🦁','🐸','🐵','🦄','🐙','🐢','🦉','👽','🤖','👻','🐯','🐧','🦖',
+                 '🐻','🐰','🐨','🦈','🧛','🧚'];
+const TIMES = [[0, 'Sem limite'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min']];
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const FB_CONFIG = {
+  apiKey: 'AIzaSyDr3lb7_t7RGBCK5mc5l6geudgbzr259GY',
+  authDomain: 'many-data-mrf-202612.firebaseapp.com',
+  projectId: 'many-data-mrf-202612',
+  storageBucket: 'many-data-mrf-202612.firebasestorage.app',
+  messagingSenderId: '743705522722',
+  appId: '1:743705522722:web:61294abcd9f30b2741507b'
+};
+const FB_DATABASE = '(default)';
+const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const OFFLINE_WAIT = 20;   // s: o anfitrião joga pelo jogador desconectado
+const clone = s => JSON.parse(JSON.stringify(s));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const gidNew = () => Math.random().toString(36).slice(2, 8);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function start(G) {
+  const $ = id => document.getElementById(id);
+  const MIN = G.players.min || 2, MAX = G.players.max || 2;
+  const PREFIX = G.id + '-4devsbr-', KEY = 'jogo-' + G.id;
+  const OPTS = (G.options || []).concat([{ id: 'tlimit', label: 'Tempo por jogada', type: 'select', values: TIMES, def: 60 }]);
+  const CPU = G.cpu || null;
+
+  /* ---------- tela ---------- */
+  const app = document.createElement('div'); app.id = 'app'; document.body.prepend(app);
+  app.innerHTML = `
+<div id="menu" class="screen">
+  <div class="center"><h1>${G.nome}</h1><p class="sub">${G.sub || ''}</p></div>
+  <div class="card"><h2>Seu perfil</h2>
+    <label class="field" for="inNick">Apelido</label>
+    <input type="text" class="nick" id="inNick" maxlength="14" placeholder="Seu apelido" autocomplete="nickname">
+    <span class="field">Figurinha</span><div class="avatars" id="avPick"></div>
+    <p class="field hidden" id="myStats" style="margin:10px 0 0"></p></div>
+  <div class="card"><h2>Jogar online (cada um no seu celular)</h2>
+    <button id="btnCreate">Criar sala</button><div class="gap"></div>
+    <input type="text" id="inCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="btnJoin" class="sec">Entrar na sala</button></div>
+  ${CPU ? `<div class="card"><h2>Jogar contra o computador</h2><div class="row" id="cpuBtns"></div></div>` : ''}
+  <div class="card"><h2>Jogar no mesmo celular</h2>
+    ${MAX > 2 ? `<label class="chk">Jogadores: <select id="locN">${Array.from({ length: MAX - MIN + 1 }, (_, i) => `<option>${MIN + i}</option>`).join('')}</select></label>` : ''}
+    <div id="locPlayers"></div><div class="gap"></div>
+    <button id="btnLocal" class="sec">Começar no mesmo celular</button></div>
+  <div class="card"><h2>Regras da partida</h2><div id="menuOpts"></div>
+    <p class="field" style="margin:8px 0 0">Online, valem as regras escolhidas na sala por quem a criou. Se o tempo acabar, o jogo faz uma jogada automática.</p></div>
+  <div class="card"><button id="btnStats" class="sec">🏆 Ranking e últimas partidas</button></div>
+  <div class="card"><details><summary>Como jogar</summary>${G.howto || ''}</details></div>
+  <p class="field center"><a href="/jogos/">← Outros jogos</a></p>
+</div>
+<div id="stats" class="screen hidden">
+  <div class="center"><h1>${G.nome}</h1></div>
+  <div class="card"><h2>🏆 Ranking</h2>
+    <p class="field" style="margin:-4px 0 6px">Online: vitória 3 pontos, empate 1.${CPU ? ' Contra o computador: ' + Object.values(CPU.levels).map(l => `${l.nome.toLowerCase()} ${l.pts}`).join(' · ') + '.' : ''} Partidas no mesmo celular não contam.</p>
+    <ol class="list" id="rankList"></ol></div>
+  <div class="card"><h2>📜 Últimas partidas</h2><ul class="list" id="histList"></ul></div>
+  <button class="sec" id="btnStatsBack">Voltar</button>
+</div>
+<div id="lobby" class="screen hidden">
+  <div class="center"><h1>${G.nome}</h1></div>
+  <div class="card center"><h2>Código da sala</h2>
+    <div class="code" id="lobbyCode">-----</div>
+    <p class="sub" style="margin:0 0 12px">Os outros jogadores abrem o link ou digitam o código${MAX > 2 ? ` (até ${MAX} pessoas)` : ''}.</p>
+    <div class="row"><button id="btnShare">Compartilhar link</button><button id="btnCopy" class="sec">Copiar link</button></div>
+    <div class="spinner" id="lobbySpin"></div><div class="status" id="lobbyStatus">Conectando…</div></div>
+  <div class="card"><h2>Jogadores <span id="lobbyCount" style="color:var(--muted);font-weight:400"></span></h2>
+    <ul class="list" id="lobbyList"></ul>
+    <div class="set" id="lobbyOpts"></div><div class="set hidden" id="lobbyOptsRO"></div></div>
+  <button id="btnStart" class="ok">Começar partida</button>
+  <button class="sec" id="btnCancel">Sair da sala</button>
+</div>
+<div id="game" class="screen hidden">
+  <div class="players" id="players"></div>
+  <div class="trow" id="tbar"><div class="tbar"><div id="tfill"></div></div><span class="clock" id="tsec"></span></div>
+  <div class="msg" id="msg"></div>
+  <div id="gameTop"></div>
+  <div id="boardWrap"></div>
+  <div class="result hidden" id="result"><ul class="list" id="resList"></ul></div>
+  <div class="conn" id="conn"></div>
+  <div class="row"><button class="sec small" style="flex:1" id="btnNew">Nova partida</button>
+    <button class="sec small" style="flex:1" id="btnExit">Sair</button></div>
+</div>
+<div class="toast" id="toast"></div>`;
+
+  /* ---------- estado ---------- */
+  let S = null, mode = null, me = 0, code = null, peer = null, hostConn = null, hostRetries = 0, guestRetryTimer = null, cpuTimer = null;
+  const conns = new Map();
+  const CID = localStorage.getItem('jogos-cid') || (() => { const c = Math.random().toString(36).slice(2, 12); localStorage.setItem('jogos-cid', c); return c; })();
+
+  function show(id) { ['menu', 'lobby', 'game', 'stats'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+  let toastT;
+  function toast(t, ms = 2400) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+  window.addEventListener('error', e => toast('Erro: ' + (e.message || e), 6000));
+  const isOnline = () => mode === 'host' || mode === 'guest';
+  const playing = () => !!S && S.phase === 'play';
+  const isCpu = i => !!(S && S.players[i] && S.players[i].cpu);
+  const myTurn = () => playing() && (mode === 'local' || (mode === 'cpu' ? !isCpu(S.turn) : S.turn === me));
+  const who = i => S.players[i].avatar + ' ' + S.players[i].name;
+  const save = () => { if (mode) sessionStorage.setItem(KEY, JSON.stringify({ mode, code, me, S })); };
+  const clearSave = () => sessionStorage.removeItem(KEY);
+  const genCode = () => { let c = ''; for (let i = 0; i < 5; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; };
+  const roomLink = c => location.origin + location.pathname + '?sala=' + c;
+  const ctx = () => ({ me: mode === 'local' ? S.turn : me, mode, online: isOnline(), canAct: myTurn(), act, toast, who });
+
+  /* ---------- perfil e preferências ---------- */
+  let avSel = '😀';
+  function profile() {
+    const nick = $('inNick').value.trim().slice(0, 14);
+    localStorage.setItem('jogos-perfil', JSON.stringify({ name: nick, avatar: avSel }));
+    return { name: nick || 'Jogador', avatar: avSel };
+  }
+  function cleanProfile(p) {
+    if (!p || typeof p !== 'object') p = {};
+    return { name: String(p.name || 'Jogador').slice(0, 14), avatar: AVATARS.includes(p.avatar) ? p.avatar : '🙂',
+             uid: typeof p.uid === 'string' && p.uid.length < 129 ? p.uid : null };
+  }
+  const loadPrefs = () => Object.assign({ opt: {}, locN: MIN, loc: [] }, JSON.parse(localStorage.getItem(KEY + '-prefs') || '{}'));
+  const savePrefs = p => localStorage.setItem(KEY + '-prefs', JSON.stringify(Object.assign(loadPrefs(), p)));
+
+  /* ---------- opções de regra ---------- */
+  const optValues = (o, np) => typeof o.values === 'function' ? o.values(np) : o.values;
+  function fixOpts(opt, np) {
+    const out = Object.assign({}, opt);
+    OPTS.forEach(o => {
+      if (o.type === 'check') { out[o.id] = !!(out[o.id] ?? o.def); return; }
+      const vs = optValues(o, np).map(v => v[0]), cur = out[o.id] ?? o.def;
+      out[o.id] = vs.includes(cur) ? cur : vs.includes(o.def) ? o.def : vs[0];
+    });
+    return out;
+  }
+  function renderOpts(box, opt, np, onChange) {
+    box.innerHTML = '';
+    OPTS.forEach(o => {
+      if (o.show && !o.show(np)) return;
+      const lab = document.createElement('label'); lab.className = 'chk';
+      if (o.type === 'check') {
+        lab.innerHTML = `<input type="checkbox"> ${o.label}`;
+        const i = lab.querySelector('input'); i.checked = !!opt[o.id]; i.onchange = () => onChange(o.id, i.checked);
+      } else {
+        lab.append(o.label + ': ');
+        const sel = document.createElement('select'), vs = optValues(o, np);
+        sel.innerHTML = vs.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+        sel.value = opt[o.id];
+        sel.onchange = () => onChange(o.id, typeof vs[0][0] === 'number' ? +sel.value : sel.value);
+        lab.appendChild(sel);
+      }
+      box.appendChild(lab);
+    });
+  }
+  const optsText = (opt, np) => OPTS.filter(o => !o.show || o.show(np)).map(o => o.label + ': ' +
+    (o.type === 'check' ? (opt[o.id] ? 'sim' : 'não') : ((optValues(o, np).find(v => v[0] === opt[o.id]) || [0, '?'])[1])));
+
+  /* ---------- estado de sala e de partida ---------- */
+  function lobbyState(players, prev = {}) {
+    return { phase: 'lobby', players, np: players.length, opt: fixOpts(prev.opt || {}, Math.max(MIN, players.length)),
+             starter: prev.starter || 0, wins: prev.wins || {}, on: players.map(() => true), gid: gidNew(), seq: (prev.seq || 0) + 1 };
+  }
+  function startGame(L) {
+    const np = L.players.length;
+    const base = { ...clone(L), phase: 'play', np, starter: L.starter % np, winner: null, lances: 0,
+                   inicio: Date.now(), gid: gidNew(), seq: (L.seq || 0) + 1 };
+    return Object.assign(base, G.newGame(base));      // o jogo devolve seus campos, incluindo turn
+  }
+  // aplica a ação do jogador `actor` (o jogo valida e muda o clone); devolve o novo estado ou null
+  function applyAction(S0, a, actor) {
+    if (!S0 || S0.phase !== 'play' || actor !== S0.turn || !a || typeof a !== 'object') return null;
+    const s = clone(S0);
+    let ok = false;
+    try { ok = G.apply(s, a, actor); } catch (e) { console.warn(e); ok = false; }
+    if (!ok) return null;
+    s.seq++; s.lances = (s.lances || 0) + 1;
+    if (Array.isArray(s.winner)) {                   // fim: lista de vencedores ([] = empate)
+      s.phase = 'end'; s.fim = Date.now();
+      s.winner.forEach(i => { const k = s.players[i].cid; s.wins[k] = (s.wins[k] || 0) + 1; });
+    }
+    return s;
+  }
+
+  /* ---------- desenho ---------- */
+  G.view.mount($('boardWrap'), { toast });
+  function render() {
+    if (!S) return;
+    if (S.phase === 'lobby') { renderLobby(); return; }
+    show('game');
+    G.view.render(S, ctx());
+    const pls = $('players'); pls.innerHTML = '';
+    pls.style.gridTemplateColumns = S.np === 3 ? '1fr 1fr 1fr' : '1fr 1fr';
+    S.players.forEach((p, i) => {
+      const d = document.createElement('div'), off = isOnline() && S.on && !S.on[i];
+      d.className = 'pl' + (off ? ' off' : '');
+      d.style.borderColor = playing() && S.turn === i ? (G.turnColor ? G.turnColor(S, i) : 'var(--accent)') : 'transparent';
+      d.innerHTML = `<div class="name"><span class="chip"></span><span class="av"></span><span class="nm"></span></div>
+        <div class="info">${G.playerInfo ? G.playerInfo(S, i) : ''}<span>🏆 ${S.wins[p.cid] || 0}</span>${off ? '<span>📴</span>' : ''}</div>`;
+      d.querySelector('.chip').style.background = G.color(S, i);
+      d.querySelector('.av').textContent = p.avatar;
+      d.querySelector('.nm').textContent = p.name + (mode !== 'local' && !isCpu(i) && i === me ? ' (você)' : '');
+      pls.appendChild(d);
+    });
+    const m = $('msg'); m.className = 'msg';
+    if (S.phase === 'end') {
+      m.classList.add('win');
+      const w = S.winner;
+      m.textContent = !w.length ? '🤝 Empate!' : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
+        : (mode !== 'local' && w[0] === me ? '🏆 Você venceu!' : `🏆 ${who(w[0])} venceu!`) + (G.endNote ? ' ' + G.endNote(S) : '');
+    } else if (!myTurn()) {
+      m.textContent = isCpu(S.turn) ? `${who(S.turn)} está pensando…` : `Vez de ${who(S.turn)}…`;
+    } else {
+      m.classList.add('go');
+      m.textContent = (mode === 'local' ? who(S.turn) + ': ' : '') + G.prompt(S, ctx());
+    }
+    const rows = S.phase === 'end' && G.result ? G.result(S) : null;
+    $('result').classList.toggle('hidden', !rows);
+    if (rows) { const rl = $('resList'); rl.innerHTML = ''; rows.forEach(([i, txt]) => {
+      li(rl, '', [['chip', ''], ['av', S.players[i].avatar], ['grow', S.players[i].name + (S.winner.includes(i) ? ' 🏆' : '')], ['meta', txt]]);
+      rl.lastChild.firstChild.style.background = G.color(S, i); }); }
+    $('btnNew').classList.toggle('hidden', mode === 'guest');
+    scheduleCpu();
+  }
+  function renderLobby() {
+    show('lobby');
+    $('lobbyCode').textContent = code || '-----';
+    const host = mode === 'host', np = S.players.length;
+    $('lobbyCount').textContent = `(${np}/${MAX})`;
+    const ul = $('lobbyList'); ul.innerHTML = '';
+    S.players.forEach((p, i) => {
+      const tags = (i === 0 ? ' · anfitrião' : '') + (i === me ? ' (você)' : '') + (S.on && !S.on[i] ? ' · 📴 desconectado' : '');
+      li(ul, i === me ? 'me' : '', [['chip', ''], ['av', p.avatar], ['grow', p.name + tags], ['meta', S.wins[p.cid] ? '🏆 ' + S.wins[p.cid] : '']]);
+      if (G.lobbyColor) ul.lastChild.firstChild.style.background = G.lobbyColor(i); else ul.lastChild.firstChild.style.display = 'none';
+    });
+    $('lobbyOpts').classList.toggle('hidden', !host);
+    $('lobbyOptsRO').classList.toggle('hidden', host);
+    if (host) renderOpts($('lobbyOpts'), S.opt, Math.max(MIN, np), (id, v) => {
+      S.opt = { ...S.opt, [id]: v }; savePrefs({ opt: { ...loadPrefs().opt, [id]: v } }); S.seq++; changed(); });
+    else { const ro = $('lobbyOptsRO'); ro.innerHTML = '';
+      optsText(S.opt, Math.max(MIN, np)).forEach(t => { const d = document.createElement('div'); d.className = 'ro'; d.textContent = t; ro.appendChild(d); }); }
+    $('btnStart').classList.toggle('hidden', !host);
+    $('btnStart').disabled = np < MIN;
+    $('btnStart').textContent = np < MIN ? 'Aguardando jogadores…' : `Começar partida (${np} jogadores)`;
+    if (!host && hostConn && hostConn.open) { $('lobbySpin').classList.add('hidden'); $('lobbyStatus').textContent = 'Aguardando o anfitrião começar…'; }
+    if (host && peer && peer.open) $('lobbyStatus').textContent = np < MAX ? 'Aguardando jogadores entrarem…' : 'Sala cheia!';
+  }
+  function li(parent, cls, parts) {
+    const l = document.createElement('li'); if (cls) l.className = cls;
+    parts.forEach(([c, t]) => { const sp = document.createElement('span'); sp.className = c; sp.textContent = t; l.appendChild(sp); });
+    parent.appendChild(l);
+  }
+
+  /* ---------- ações ---------- */
+  function act(a) {
+    if (mode === 'guest') { if (hostConn && hostConn.open) hostConn.send({ t: 'act', a, seq: S.seq }); else toast('Sem conexão com o anfitrião.'); return true; }
+    if (!myTurn()) return false;
+    return commit(a, S.turn);
+  }
+  function commit(a, actor) {
+    const ns = applyAction(S, a, actor);
+    if (!ns) { toast('Jogada inválida.'); return false; }
+    S = ns; G.view.reset && G.view.reset();
+    if (navigator.vibrate) navigator.vibrate(15);
+    changed();
+    return true;
+  }
+  function changed() {
+    if (S && S.phase === 'lobby') { S.np = S.players.length; S.opt = fixOpts(S.opt, Math.max(MIN, S.np)); }
+    save(); broadcast(); render(); onGameEnd();
+  }
+  function scheduleCpu() {
+    if (mode !== 'cpu' || !playing() || !isCpu(S.turn) || cpuTimer) return;
+    cpuTimer = setTimeout(() => {
+      cpuTimer = null;
+      if (mode !== 'cpu' || !playing() || !isCpu(S.turn)) return;
+      const a = CPU.choose(clone(S), S.players[S.turn].cpu) || G.randomAction(S);
+      if (a) commit(a, S.turn);
+    }, CPU.delay || 550);
+  }
+  $('btnNew').onclick = () => {
+    if (playing() && S.lances > 0 && !confirm('Começar uma nova partida? A atual será perdida.')) return;
+    const L = lobbyState(S.players, { opt: S.opt, starter: (S.starter || 0) + 1, wins: S.wins, seq: S.seq });
+    if (mode === 'local' || mode === 'cpu') { clearTimeout(cpuTimer); cpuTimer = null; S = startGame(L); G.view.reset && G.view.reset(); save(); render();
+      toast(S.players[S.turn].name + ' começa.'); return; }
+    L.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open));
+    S = L; G.view.reset && G.view.reset(); changed();
+  };
+  $('btnExit').onclick = () => { if (confirm('Sair do jogo?')) leave(); };
+  $('btnCancel').onclick = leave;
+  function leave() {
+    try { if (mode === 'guest' && hostConn && hostConn.open) hostConn.send({ t: 'bye' }); } catch (e) {}
+    try { if (mode === 'host') conns.forEach(c => c.open && c.send({ t: 'bye' })); } catch (e) {}
+    clearTimeout(guestRetryTimer); clearTimeout(cpuTimer); cpuTimer = null;
+    const p = peer; setTimeout(() => { try { p && p.destroy(); } catch (e) {} }, 300);
+    conns.clear(); peer = hostConn = null; mode = null; S = null; code = null; G.view.reset && G.view.reset();
+    clearSave(); history.replaceState(null, '', location.pathname);
+    show('menu');
+  }
+
+  /* ---------- rede (PeerJS, anfitrião autoritativo) ----------
+     convidado -> anfitrião: hello {p, cid} · act {a} · bye
+     anfitrião -> convidado: state {s, you} · full · started · bye */
+  function setConn(text, bad) { const c = $('conn'); c.textContent = text; c.classList.toggle('bad', !!bad); }
+  const seatOf = cid => S.players.findIndex(p => p.cid === cid);
+  function broadcast() {
+    if (mode !== 'host') return;
+    conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: S, you }); } });
+  }
+  function refreshOnline() { if (S && mode === 'host') S.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open)); }
+  function updateHostConnText() {
+    if (mode !== 'host' || !S || S.phase === 'lobby') return;
+    const off = S.players.filter((p, i) => S.on && !S.on[i]).map(p => p.name);
+    setConn(off.length ? `Desconectado: ${off.join(', ')} (aguardando reconexão)` : 'Todos conectados ✔', off.length > 0);
+  }
+  function startHost(c, state) {
+    mode = 'host'; me = 0; code = c || genCode();
+    S = state || lobbyState([{ ...profile(), uid: myUid(), cid: CID }], { opt: loadPrefs().opt });
+    refreshOnline();
+    $('lobbyStatus').textContent = 'Conectando ao servidor…';
+    $('lobbySpin').classList.remove('hidden');
+    render();
+    if (S.phase !== 'lobby') setConn('Aguardando os jogadores reconectarem…', true);
+    save();
+    peer = new Peer(PREFIX + code, { debug: 0 });
+    peer.on('open', () => { hostRetries = 0; $('lobbySpin').classList.add('hidden'); render(); });
+    peer.on('connection', wireHostConn);
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') {
+        try { peer.destroy(); } catch (x) {}
+        if (state && hostRetries < 6) { hostRetries++; setTimeout(() => startHost(code, S), 2500); }
+        else if (!state) startHost(null, null);
+        else toast('Não foi possível recriar a sala.');
+      } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
+        $('lobbyStatus').textContent = 'Erro de rede. Verifique a internet.'; setConn('Erro de rede.', true);
+      }
+    });
+  }
+  function wireHostConn(c) {
+    let cid = null;
+    const reject = t => { c.send({ t }); setTimeout(() => { try { c.close(); } catch (e) {} }, 800); };
+    c.on('data', d => {
+      if (!d || typeof d !== 'object' || !S) return;
+      if (d.t === 'hello') {
+        cid = String(d.cid || '').slice(0, 24);
+        if (!cid || cid === CID) { reject('full'); return; }
+        const p = cleanProfile(d.p);
+        let seat = seatOf(cid);
+        if (seat < 0) {
+          if (S.phase !== 'lobby') { reject('started'); return; }
+          if (S.players.length >= MAX) { reject('full'); return; }
+          S.players.push({ ...p, cid });
+          toast(`${p.avatar} ${p.name} entrou na sala.`);
+        } else {
+          const pp = S.players[seat];
+          if (p.uid) pp.uid = p.uid;
+          if (S.phase === 'lobby') { pp.name = p.name; pp.avatar = p.avatar; }
+        }
+        const old = conns.get(cid);
+        if (old && old !== c) { try { old.close(); } catch (e) {} }
+        conns.set(cid, c);
+        refreshOnline(); updateHostConnText(); changed();
+      } else if (d.t === 'act' && cid) {
+        const seat = seatOf(cid);
+        if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: S, you: seat });
+      } else if (d.t === 'bye' && cid) dropGuest(cid, c, true);
+    });
+    c.on('close', () => dropGuest(cid, c, false));
+    c.on('error', () => {});
+  }
+  function dropGuest(cid, c, bye) {
+    if (!cid || conns.get(cid) !== c || !S) return;
+    conns.delete(cid);
+    const seat = seatOf(cid);
+    if (seat < 0) return;
+    if (S.phase === 'lobby') { const p = S.players.splice(seat, 1)[0]; toast(`${p.name} saiu da sala.`); }
+    else if (bye) toast(`${S.players[seat].name} saiu do jogo.`);
+    refreshOnline(); updateHostConnText(); changed();
+  }
+  function startGuest(c) {
+    mode = 'guest'; code = c.toUpperCase();
+    if (!S) { show('lobby'); $('lobbyCode').textContent = code; $('lobbyStatus').textContent = 'Entrando na sala…';
+      $('lobbySpin').classList.remove('hidden'); ['lobbyOpts', 'lobbyOptsRO', 'btnStart'].forEach(x => $(x).classList.add('hidden')); $('lobbyList').innerHTML = ''; }
+    save();
+    peer = new Peer({ debug: 0 });
+    peer.on('open', connectGuest);
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => {
+      if (e.type === 'peer-unavailable') {
+        if (S) { setConn('Anfitrião fora do ar. Tentando novamente…', true); scheduleGuestRetry(); }
+        else { $('lobbySpin').classList.add('hidden'); $('lobbyStatus').textContent = 'Sala não encontrada. Confira o código.'; }
+      } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
+        $('lobbyStatus').textContent = 'Erro de rede. Verifique a internet.'; setConn('Erro de rede.', true);
+      }
+    });
+  }
+  function sendHello() { if (hostConn && hostConn.open) hostConn.send({ t: 'hello', p: { ...profile(), uid: myUid() }, cid: CID }); }
+  function connectGuest() {
+    if (!peer || peer.destroyed || mode !== 'guest') return;
+    const c = peer.connect(PREFIX + code, { reliable: true });
+    hostConn = c;
+    c.on('open', () => { setConn('Conectado ✔'); sendHello(); });
+    c.on('data', d => {
+      if (!d || typeof d !== 'object' || hostConn !== c) return;
+      if (d.t === 'state' && d.s) {
+        const before = S, wasMine = myTurn();
+        S = d.s; me = d.you;
+        if (!before || before.gid !== S.gid || before.seq !== S.seq) G.view.reset && G.view.reset();
+        if (before && before.phase === 'lobby' && S.phase === 'play') toast('A partida começou!');
+        if (before && before.phase !== 'lobby' && S.phase === 'lobby') toast('O anfitrião voltou para a sala.');
+        save(); render(); onGameEnd();
+        if (!wasMine && myTurn() && navigator.vibrate) navigator.vibrate([40, 60, 40]);
+      } else if (d.t === 'full') { toast('Essa sala está cheia.'); leave(); }
+      else if (d.t === 'started') { toast('Essa partida já começou.'); leave(); }
+      else if (d.t === 'bye') { setConn('O anfitrião saiu do jogo.', true); toast('O anfitrião saiu.'); }
+    });
+    c.on('close', () => {
+      if (hostConn !== c) return;
+      setConn('Conexão perdida. Tentando reconectar…', true);
+      if (S && S.phase === 'lobby') $('lobbyStatus').textContent = 'Conexão perdida. Tentando reconectar…';
+      scheduleGuestRetry();
+    });
+    c.on('error', () => {});
+  }
+  function scheduleGuestRetry() {
+    clearTimeout(guestRetryTimer);
+    guestRetryTimer = setTimeout(() => { if (mode === 'guest' && !(hostConn && hostConn.open)) connectGuest(); }, 3000);
+  }
+  $('btnStart').onclick = () => {
+    if (mode !== 'host' || S.players.length < MIN) return;
+    S.players[0].uid = myUid();
+    S = startGame(S); G.view.reset && G.view.reset(); refreshOnline();
+    changed(); updateHostConnText(); saveRoom();
+    toast(S.players[S.turn].name + ' começa.');
+  };
+
+  /* ---------- menu ---------- */
+  $('btnCreate').onclick = () => { touchProfile(); startHost(); };
+  $('btnJoin').onclick = () => {
+    const c = $('inCode').value.trim().toUpperCase();
+    if (c.length !== 5) { toast('Digite o código de 5 letras.'); return; }
+    touchProfile(); startGuest(c);
+  };
+  $('inCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
+  $('btnShare').onclick = async () => {
+    const url = roomLink(code);
+    if (navigator.share) { try { await navigator.share({ title: G.nome, text: `Vamos jogar ${G.nome}! Sala ${code}`, url }); } catch (e) {} }
+    else $('btnCopy').click();
+  };
+  $('btnCopy').onclick = async () => {
+    const url = roomLink(code);
+    try { await navigator.clipboard.writeText(url); toast('Link copiado!'); } catch (e) { prompt('Copie o link:', url); }
+  };
+  const locN = () => $('locN') ? +$('locN').value : MIN;
+  function menuOpts() {
+    const pf = loadPrefs(), np = locN();
+    renderOpts($('menuOpts'), fixOpts(pf.opt, np), np, (id, v) => { savePrefs({ opt: { ...loadPrefs().opt, [id]: v } }); menuOpts(); });
+  }
+  function buildLocalPlayers() {
+    const n = locN(), pf = loadPrefs(), box = $('locPlayers');
+    box.innerHTML = `<p class="field" style="margin:4px 0 0">Jogador 1 usa o seu perfil acima.</p>`;
+    for (let i = 1; i < n; i++) {
+      const d = pf.loc[i] || {}, row = document.createElement('div'); row.className = 'lp';
+      row.innerHTML = `<span class="chip" style="${G.lobbyColor ? 'background:' + G.lobbyColor(i) : 'display:none'}"></span>
+        <input type="text" maxlength="14" placeholder="Jogador ${i + 1}"><select>${AVATARS.map(a => `<option>${a}</option>`).join('')}</select>`;
+      row.querySelector('input').value = d.name || '';
+      row.querySelector('select').value = AVATARS.includes(d.avatar) ? d.avatar : AVATARS[(i * 7) % AVATARS.length];
+      box.appendChild(row);
+    }
+    menuOpts();
+  }
+  if ($('locN')) $('locN').onchange = () => { savePrefs({ locN: locN() }); buildLocalPlayers(); };
+  $('btnLocal').onclick = () => {
+    const players = [{ ...profile(), cid: 'L0' }], loc = [null];
+    [...$('locPlayers').querySelectorAll('.lp')].forEach((row, k) => {
+      const name = row.querySelector('input').value.trim().slice(0, 14), avatar = row.querySelector('select').value;
+      loc.push({ name, avatar });
+      players.push({ name: name || 'Jogador ' + (k + 2), avatar, cid: 'L' + (k + 1) });
+    });
+    savePrefs({ loc });
+    mode = 'local'; me = 0; code = null; G.view.reset && G.view.reset();
+    S = startGame(lobbyState(players, { opt: loadPrefs().opt }));
+    setConn(''); save(); render();
+  };
+  if (CPU) Object.entries(CPU.levels).forEach(([lv, L]) => {
+    const b = document.createElement('button'); b.className = 'sec small'; b.style.flex = 1; b.textContent = L.icone + ' ' + L.nome;
+    b.onclick = () => {
+      mode = 'cpu'; me = 0; code = null; G.view.reset && G.view.reset();
+      const players = [{ ...profile(), cid: 'H' }, { name: 'CPU ' + L.nome, avatar: '🤖', cid: 'CPU', cpu: lv }];
+      S = startGame(lobbyState(players, { opt: loadPrefs().opt }));
+      touchProfile(); setConn(''); save(); render();
+    };
+    $('cpuBtns').appendChild(b);
+  });
+
+  /* ---------- Firestore: jogos/{id}/jogadores, partidas, salas ---------- */
+  let fb = null, fbPromise = null;
+  function fbInit() {
+    if (!fbPromise) fbPromise = (async () => {
+      const [A, Au, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB_URL + 'firebase-' + n + '.js')));
+      const app = A.initializeApp(FB_CONFIG);
+      const auth = Au.getAuth(app);
+      await auth.authStateReady();
+      if (!auth.currentUser) await Au.signInAnonymously(auth);
+      fb = { db: F.getFirestore(app, FB_DATABASE), uid: auth.currentUser.uid, F };
+      return fb;
+    })().catch(e => { console.warn('Firebase indisponível:', e); fbPromise = null; return null; });
+    return fbPromise;
+  }
+  const myUid = () => fb ? fb.uid : null;
+  const fref = (...path) => fb.F.doc(fb.db, 'jogos', G.id, ...path);
+  async function fbSafe(fn) {
+    try { const f = await fbInit(); if (f) return await fn(f, f.F); }
+    catch (e) { console.warn('Firestore:', e.code || e.message); }
+  }
+  const inDays = d => new Date(Date.now() + d * 864e5);
+  const pubPlayers = s => s.players.map((p, i) => ({ uid: p.uid || null, apelido: p.name, avatar: p.avatar, ...(G.colorName ? { cor: G.colorName(s, i) } : {}) }));
+  function saveRoom() {
+    if (mode !== 'host') return;
+    const snap = clone(S), room = code;
+    fbSafe((f, F) => {
+      snap.players[0].uid = f.uid;
+      return F.setDoc(fref('salas', room), {
+        uids: snap.players.map(p => p.uid).filter(Boolean), jogadores: pubPlayers(snap), regras: snap.opt,
+        vitorias: snap.players.map(p => snap.wins[p.cid] || 0), atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
+    });
+  }
+  function touchProfile() {
+    const p = profile();
+    fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
+  }
+  // fim de partida: online e contra o computador somam pontos; anfitrião/local/cpu gravam a partida
+  function onGameEnd() {
+    if (!S || S.phase !== 'end' || !mode) return;
+    const online = isOnline();
+    if (online && !code) return;
+    const key = (online ? code : mode) + '-' + S.gid;
+    const done = JSON.parse(localStorage.getItem('jogos-fim') || '[]');
+    if (done.includes(key)) return;
+    localStorage.setItem('jogos-fim', JSON.stringify(done.concat(key).slice(-80)));
+    const m = mode, snap = clone(S), room = code, seat = me;
+    fbSafe(async (f, F) => {
+      if (m !== 'local') {
+        const w = snap.winner, won = w.includes(seat), draw = w.length !== 1 && (won || !w.length), meP = snap.players[seat];
+        const upd = { apelido: meP.name, avatar: meP.avatar, ultimoAcesso: F.serverTimestamp() };
+        if (m === 'cpu') {
+          const lv = snap.players.find(p => p.cpu).cpu;
+          upd.pontos = F.increment(won && !draw ? CPU.levels[lv].pts : 0);
+          upd.cpuVitorias = F.increment(won && !draw ? 1 : 0); upd.cpuDerrotas = F.increment(!won && !draw ? 1 : 0);
+          upd.cpu = { [lv]: { v: F.increment(won && !draw ? 1 : 0), d: F.increment(!won && !draw ? 1 : 0) } };
+        } else {
+          upd.pontos = F.increment(draw ? 1 : won ? 3 : 0);
+          upd.vitorias = F.increment(won && !draw ? 1 : 0); upd.empates = F.increment(draw ? 1 : 0);
+          upd.derrotas = F.increment(!won && !draw ? 1 : 0); upd.partidas = F.increment(1);
+        }
+        await F.setDoc(fref('jogadores', f.uid), upd, { merge: true });
+        loadMyStats();
+      }
+      if (m === 'guest') return;
+      if (m === 'host') snap.players[0].uid = f.uid;
+      else snap.players.forEach((p, i) => { p.uid = i === 0 ? f.uid : null; });
+      const jog = pubPlayers(snap);
+      const id = online ? key : m + '-' + f.uid.slice(0, 8) + '-' + snap.gid;
+      const lv = (snap.players.find(p => p.cpu) || {}).cpu || null;
+      await F.setDoc(fref('partidas', id), Object.assign({
+        modo: online ? 'online' : m, nivel: lv, sala: room || null, jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
+        vencedores: snap.winner, vencedorUids: snap.winner.map(i => jog[i].uid).filter(Boolean), lances: snap.lances,
+        regras: snap.opt, inicio: new Date(snap.inicio || Date.now()), fim: F.serverTimestamp(),
+        duracaoSeg: Math.round(((snap.fim || Date.now()) - (snap.inicio || Date.now())) / 1000) }, G.record ? G.record(snap) : {}));
+      if (m === 'host') await F.setDoc(fref('salas', room), { vitorias: snap.players.map(p => snap.wins[p.cid] || 0),
+        partidas: F.increment(1), atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
+    });
+  }
+  async function loadMyStats() {
+    const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
+    if (!d || d.pontos === undefined) return;
+    $('myStats').textContent = `🏆 ${d.pontos || 0} pontos · Online: ${d.vitorias || 0}V ${d.empates || 0}E ${d.derrotas || 0}D` +
+      (CPU ? ` · CPU: ${d.cpuVitorias || 0}V ${d.cpuDerrotas || 0}D` : '');
+    $('myStats').classList.remove('hidden');
+  }
+  async function openStats() {
+    show('stats');
+    const rk = $('rankList'), hs = $('histList');
+    rk.innerHTML = hs.innerHTML = '<li>Carregando…</li>';
+    const r = await fbSafe(async (f, F) => {
+      const c = name => F.collection(f.db, 'jogos', G.id, name);
+      const [top, last] = await Promise.all([
+        F.getDocs(F.query(c('jogadores'), F.orderBy('pontos', 'desc'), F.limit(10))),
+        F.getDocs(F.query(c('partidas'), F.orderBy('fim', 'desc'), F.limit(15)))]);
+      return { top, last, uid: f.uid };
+    });
+    rk.innerHTML = hs.innerHTML = '';
+    if (!r) { li(rk, '', [['grow', 'Não foi possível carregar. Verifique a internet.']]); return; }
+    let i = 0;
+    r.top.forEach(d => { const x = d.data(); i++;
+      li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['av', x.avatar || '🙂'], ['grow', x.apelido || '?'],
+        ['meta', `${x.pontos || 0} pts\nonline ${x.vitorias || 0}V ${x.empates || 0}E ${x.derrotas || 0}D` + (CPU ? ` · CPU ${x.cpuVitorias || 0}V ${x.cpuDerrotas || 0}D` : '')]]); });
+    if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida!']]);
+    r.last.forEach(d => { const x = d.data(), j = x.jogadores || [], w = x.vencedores || [];
+      const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const tag = x.modo === 'cpu' ? '🤖' : x.modo === 'local' ? '📱' : '🌐';
+      const names = j.map((p, k) => `${p.avatar || ''} ${p.apelido || '?'}${w.includes(k) ? ' 🏆' : ''}`).join(' · ') + (w.length ? '' : ' (empate)');
+      li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', tag], ['grow', names], ['meta', `${x.lances || 0} lances\n${dt}`]]); });
+    if (!r.last.size) li(hs, '', [['grow', 'Nenhuma partida registrada ainda.']]);
+  }
+  $('btnStats').onclick = openStats;
+  $('btnStatsBack').onclick = () => show('menu');
+
+  /* ---------- cronômetro e sons ---------- */
+  let actx = null;
+  document.addEventListener('pointerdown', () => {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (actx && actx.state === 'suspended') actx.resume();
+  }, { passive: true });
+  function beep(times, freq) {
+    if (!actx) return;
+    const t0 = actx.currentTime + 0.02;
+    for (let i = 0; i < times; i++) {
+      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.22;
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.18);
+    }
+  }
+  let turnKey = null, turnStart = 0, alerted = {};
+  function autoPlay() {
+    const a = G.randomAction(S);
+    if (!a) return;
+    const name = S.players[S.turn].name;
+    G.view.reset && G.view.reset();
+    if (commit(a, S.turn)) toast(`⏱ Jogada automática para ${name}.`);
+  }
+  function clockTick() {
+    if (!playing() || $('game').classList.contains('hidden')) { $('tbar').classList.add('hidden'); return; }
+    const key = S.gid + ':' + S.seq;
+    if (key !== turnKey) { turnKey = key; turnStart = Date.now(); alerted = {}; }
+    const tl = S.opt.tlimit || 0, el = (Date.now() - turnStart) / 1000;
+    if (mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
+    $('tbar').classList.toggle('hidden', !tl);
+    if (!tl) return;
+    if (mode === 'guest' && !(hostConn && hostConn.open)) { $('tsec').textContent = ''; $('tfill').style.width = '100%'; turnStart = Date.now(); return; }
+    const left = tl - el, low = left <= 10;
+    $('tsec').textContent = `⏱ ${Math.max(0, Math.ceil(left))}s`; $('tsec').classList.toggle('low', low);
+    const f = $('tfill'); f.style.width = Math.max(0, Math.min(100, left / tl * 100)) + '%'; f.classList.toggle('low', low);
+    if (myTurn()) {
+      if (tl > 30 && left <= 30 && !alerted[30]) { alerted[30] = 1; beep(1, 660); if (navigator.vibrate) navigator.vibrate(80); }
+      if (left <= 10 && !alerted[10]) { alerted[10] = 1; beep(3, 880); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+    }
+    if (mode !== 'guest' && !isCpu(S.turn) && left <= 0 && !alerted[0]) { alerted[0] = 1; autoPlay(); }
+  }
+  setInterval(clockTick, 250);
+  document.addEventListener('visibilitychange', clockTick);
+
+  /* ---------- início ---------- */
+  fbInit().then(f => { if (!f) return; loadMyStats(); if (mode === 'guest') sendHello(); if (mode === 'host' && S) { S.players[0].uid = f.uid; save(); } });
+  const pr = JSON.parse(localStorage.getItem('jogos-perfil') || localStorage.getItem('wallgo-perfil') || localStorage.getItem('trilha-perfil') || 'null') || {};
+  $('inNick').value = pr.name || '';
+  avSel = AVATARS.includes(pr.avatar) ? pr.avatar : '😀';
+  const box = $('avPick');
+  AVATARS.forEach(a => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.className = a === avSel ? 'on' : '';
+    b.onclick = () => { avSel = a; [...box.children].forEach(c => c.classList.toggle('on', c === b)); profile(); };
+    box.appendChild(b);
+  });
+  $('inNick').addEventListener('change', profile);
+  if ($('locN')) $('locN').value = Math.min(MAX, Math.max(MIN, loadPrefs().locN));
+  buildLocalPlayers();
+  const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+  const param = new URLSearchParams(location.search).get('sala');
+  if (saved && (saved.mode === 'local' || saved.mode === 'cpu') && saved.S) { mode = saved.mode; me = 0; S = saved.S; render(); return; }
+  if (saved && saved.mode === 'host' && saved.S && saved.code) { startHost(saved.code, saved.S); return; }
+  if (saved && saved.mode === 'guest' && saved.code && (!param || param.toUpperCase() === saved.code)) {
+    S = saved.S; me = saved.me ?? 1; startGuest(saved.code);
+    if (S) { render(); setConn('Reconectando…', true); }
+    return;
+  }
+  if (param && param.length === 5) { $('inCode').value = param.toUpperCase(); touchProfile(); startGuest(param); }
+}
+
+window.Kit = { start, AVATARS, clone, pick, esc };
+})();

@@ -210,7 +210,7 @@ function start(G) {
     if (S.phase === 'end') {
       m.classList.add('win');
       const w = S.winner;
-      m.textContent = !w.length ? '🤝 Empate!' : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
+      m.textContent = !w.length ? '🤝 Empate!' + (G.endNote ? ' ' + G.endNote(S) : '') : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
         : (mode !== 'local' && w[0] === me ? '🏆 Você venceu!' : `🏆 ${who(w[0])} venceu!`) + (G.endNote ? ' ' + G.endNote(S) : '');
     } else if (!myTurn()) {
       m.textContent = isCpu(S.turn) ? `${who(S.turn)} está pensando…` : `Vez de ${who(S.turn)}…`;

@@ -1,0 +1,13 @@
+{
+  "name": "Velha de Totens",
+  "short_name": "Totens",
+  "description": "Jogo da velha com totens que se empilham: com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eeedf3",
+  "theme_color": "#4a3f6b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

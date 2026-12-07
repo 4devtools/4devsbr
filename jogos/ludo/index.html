@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ludo online – de 2 a 4 jogadores, cada um no seu celular</title>
+<meta name="description" content="Ludo online grátis: de 2 a 4 jogadores, cada um no seu celular, no mesmo celular ou contra o computador.">
+<meta name="theme-color" content="#3949ab">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#eceff8; --pri:#3949ab; --line:#d3d8ec; --soft:#dfe3f3; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   Percurso de 52 casas numa grade 15×15. Cada cor sai da sua casa inicial (START) e anda 50 casas pela pista;
+   depois entra na reta final (progresso 51 a 55) e chega ao centro (56). Progresso -1 = peão na base.
+   Cores (sentido horário): 0 vermelho, 1 verde, 2 amarelo, 3 azul. Com 2 jogadores: vermelho e amarelo. */
+const COLORS = [
+  { c: '#e53935', d: '#9f1f1c', l: '#fbd0cf', n: 'vermelho' },
+  { c: '#43a047', d: '#256b29', l: '#d2edd3', n: 'verde' },
+  { c: '#fbc02d', d: '#a77c08', l: '#fdefc4', n: 'amarelo' },
+  { c: '#1e88e5', d: '#105a9c', l: '#cfe4f8', n: 'azul' }];
+const SEATCOL = { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
+const TRACK = (() => {
+  const t = [], seg = (pts) => pts.forEach(p => t.push(p));
+  const R = (a, b) => { const o = []; if (a <= b) for (let i = a; i <= b; i++) o.push(i); else for (let i = a; i >= b; i--) o.push(i); return o; };
+  seg(R(1, 5).map(x => [x, 6])); seg(R(5, 0).map(y => [6, y])); seg([[7, 0], [8, 0]]);
+  seg(R(1, 5).map(y => [8, y])); seg(R(9, 14).map(x => [x, 6])); seg([[14, 7], [14, 8]]);
+  seg(R(13, 9).map(x => [x, 8])); seg(R(9, 14).map(y => [8, y])); seg([[7, 14], [6, 14]]);
+  seg(R(13, 9).map(y => [6, y])); seg(R(5, 0).map(x => [x, 8])); seg([[0, 7], [0, 6]]);
+  return t;                                     // 52 casas [coluna, linha]
+})();
+const START = [0, 13, 26, 39];
+const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);            // casas iniciais e estrelas
+const HOME = [[1, 2, 3, 4, 5].map(x => [x, 7]), [1, 2, 3, 4, 5].map(y => [7, y]),
+              [13, 12, 11, 10, 9].map(x => [x, 7]), [13, 12, 11, 10, 9].map(y => [7, y])];
+const BASE = [[0, 0], [9, 0], [9, 9], [0, 9]];
+const END = 56;
+const colOf = (S, seat) => SEATCOL[S.np][seat];
+const trackIdx = (col, p) => p >= 0 && p <= 50 ? (START[col] + p) % 52 : -1;
+
+function canExit(S, d) { return d === 6 || (S.opt.sair === '16' && d === 1); }
+function target(S, p, d) {
+  if (p === END) return null;
+  if (p < 0) return canExit(S, d) ? 0 : null;
+  return p + d <= END ? p + d : null;
+}
+// peões que podem andar com o dado d (peões na base contam como um só, pois o resultado é igual)
+function legal(S, seat, d) {
+  const out = [], seen = new Set();
+  S.pos[seat].forEach((p, k) => {
+    const t = target(S, p, d);
+    if (t === null || seen.has(p)) return;
+    seen.add(p); out.push(k);
+  });
+  return out;
+}
+function nextSeat(S) { S.turn = (S.turn + 1) % S.np; S.sixes = 0; S.die = null; }
+function doMove(S, seat, k) {
+  const d = S.die, from = S.pos[seat][k], to = target(S, from, d), col = colOf(S, seat);
+  S.pos[seat][k] = to;
+  const caps = [];
+  const ti = trackIdx(col, to);
+  if (ti >= 0 && !SAFE.has(ti))
+    S.pos.forEach((ps, s2) => { if (s2 === seat) return; ps.forEach((p2, k2) => {
+      if (trackIdx(colOf(S, s2), p2) === ti) { S.pos[s2][k2] = -1; caps.push([s2, k2]); } }); });
+  S.last = { k: 'move', seat, pawn: k, from, to, caps };
+  S.hist.push(`${seat}m${k}:${from}>${to}${caps.length ? 'x' + caps.map(c => c[0]).join('') : ''}`);
+  if (caps.length) S.note = `${S.players[seat].name} capturou ${caps.map(c => S.players[c[0]].name).join(' e ')}!`;
+  if (S.pos[seat].every(p => p === END)) { S.winner = [seat]; return; }
+  const bonus = d === 6 || (S.opt.bonus && (caps.length > 0 || to === END));
+  if (bonus) { if (d !== 6) S.sixes = 0; S.die = null; } else nextSeat(S);
+}
+function doRoll(S, seat, v) {
+  S.lastRoll = { seat, v };
+  S.hist.push(`${seat}r${v}`);
+  if (v === 6 && ++S.sixes === 3) { S.note = `${S.players[seat].name} tirou três 6 seguidos e passou a vez.`; nextSeat(S); return; }
+  if (v !== 6) S.sixes = 0;
+  S.die = v;
+  const opts = legal(S, seat, v);
+  if (!opts.length) {
+    S.note = `${S.players[seat].name} tirou ${v} e não tem jogada.`;
+    if (v === 6) S.die = null; else nextSeat(S);
+  } else if (opts.length === 1) doMove(S, seat, opts[0]);              // só uma opção: anda sozinho
+}
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+function danger(S, seat, ti) {             // quantos peões adversários podem alcançar a casa ti no próximo lance
+  if (ti < 0 || SAFE.has(ti)) return 0;
+  let n = 0;
+  S.pos.forEach((ps, s2) => { if (s2 === seat) return; ps.forEach(p2 => {
+    const t2 = trackIdx(colOf(S, s2), p2); if (t2 < 0) return;
+    const dist = (ti - t2 + 52) % 52; if (dist >= 1 && dist <= 6) n++; }); });
+  return n;
+}
+function cpuChoose(S, lv) {
+  const seat = S.turn;
+  if (S.die === null) return { k: 'roll' };
+  const opts = legal(S, seat, S.die);
+  if (lv === 'facil') return { k: 'move', p: Kit.pick(opts) };
+  const col = colOf(S, seat);
+  let best = opts[0], bs = -Infinity;
+  for (const k of opts) {
+    const from = S.pos[seat][k], to = target(S, from, S.die), ti = trackIdx(col, to);
+    let sc = to * 0.5;
+    if (ti >= 0 && !SAFE.has(ti)) S.pos.forEach((ps, s2) => { if (s2 !== seat) ps.forEach(p2 => { if (trackIdx(colOf(S, s2), p2) === ti) sc += 100; }); });
+    if (to === END) sc += 80;
+    if (from < 0) sc += 60;
+    if (to > 50 || SAFE.has(ti)) sc += 30;
+    if (lv === 'dificil') { sc -= 40 * danger(S, seat, ti); sc += 25 * danger(S, seat, trackIdx(col, from)); }
+    sc += Math.random() * 3;
+    if (sc > bs) { bs = sc; best = k; }
+  }
+  return { k: 'move', p: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', U = 60, M = 12, SIZE = 15 * U + 2 * M;
+let svg, lastS = null, lastCtx = null, noteSeen = null, api = null;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const cc = ([x, y]) => [M + x * U + U / 2, M + y * U + U / 2];
+function pawnXY(S, seat, k) {
+  const col = colOf(S, seat), p = S.pos[seat][k];
+  if (p < 0) { const [bx, by] = BASE[col]; return [M + (bx + [2, 4, 2, 4][k]) * U, M + (by + [2, 2, 4, 4][k]) * U]; }
+  if (p <= 50) return cc(TRACK[trackIdx(col, p)]);
+  if (p < END) return cc(HOME[col][p - 51]);
+  const cen = [[6.42, 7.5], [7.5, 6.42], [8.58, 7.5], [7.5, 8.58]][col];
+  const along = (k - 1.5) * 13, horiz = col % 2 === 1;    // em fila ao longo do lado do triângulo
+  return [M + cen[0] * U + (horiz ? along : 0), M + cen[1] * U + (horiz ? 0 : along)];
+}
+function star(x, y, r, fill, g) {
+  let d = '';
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * .45 : r; d += (i ? 'L' : 'M') + (x + rr * Math.cos(a)).toFixed(1) + ' ' + (y + rr * Math.sin(a)).toFixed(1); }
+  el('path', { d: d + 'Z', fill }, g);
+}
+function drawDie(g, v, cx, cy, s, color, live) {
+  el('rect', { x: cx - s / 2 + 3, y: cy - s / 2 + 4, width: s, height: s, rx: 12, fill: 'rgba(0,0,0,.25)' }, g);
+  el('rect', { x: cx - s / 2, y: cy - s / 2, width: s, height: s, rx: 12, fill: '#fff', stroke: color, 'stroke-width': live ? 6 : 3, class: live ? 'pulse' : '' }, g);
+  if (!v) { el('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': s * .5 }, g, '🎲'); return; }
+  const o = s * .27, P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[v];
+  P.forEach(([a, b]) => el('circle', { cx: cx + a * o, cy: cy + b * o, r: s * .09, fill: '#222' }, g));
+}
+function redraw() { if (lastS) view.render(lastS, lastCtx); }
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-label': 'Tabuleiro de ludo' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  reset() {},
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    if (S.note && noteSeen !== S.gid + ':' + S.seq) { noteSeen = S.gid + ':' + S.seq; api.toast(S.note, 3000); }
+    svg.innerHTML = '';
+    const g = svg;
+    el('rect', { x: 0, y: 0, width: SIZE, height: SIZE, rx: 18, fill: '#2b2f4a' }, g);
+    el('rect', { x: M, y: M, width: 15 * U, height: 15 * U, fill: '#fff' }, g);
+    const active = new Set(SEATCOL[S.np]);
+    // bases
+    BASE.forEach(([bx, by], col) => {
+      const C = COLORS[col], on = active.has(col);
+      el('rect', { x: M + bx * U, y: M + by * U, width: 6 * U, height: 6 * U, fill: on ? C.c : '#c9ccd6' }, g);
+      el('rect', { x: M + (bx + 1) * U, y: M + (by + 1) * U, width: 4 * U, height: 4 * U, rx: 18, fill: '#fff' }, g);
+      for (let k = 0; k < 4; k++) el('circle', { cx: M + (bx + [2, 4, 2, 4][k]) * U, cy: M + (by + [2, 2, 4, 4][k]) * U, r: U * .4, fill: on ? C.l : '#eceef3', stroke: on ? C.c : '#c9ccd6', 'stroke-width': 3 }, g);
+      if (on) { const seat = SEATCOL[S.np].indexOf(col), p = S.players[seat];
+        el('text', { x: M + (bx + 3) * U, y: M + (by + 3) * U, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 46, opacity: .9 }, g, p.avatar); }
+    });
+    // pista
+    TRACK.forEach((xy, i) => {
+      const startCol = START.indexOf(i);
+      const fill = startCol >= 0 ? COLORS[startCol].c : '#fff';
+      el('rect', { x: M + xy[0] * U, y: M + xy[1] * U, width: U, height: U, fill, stroke: '#8a90a8', 'stroke-width': 1.5 }, g);
+      if (SAFE.has(i)) { const [x, y] = cc(xy); star(x, y, U * .3, startCol >= 0 ? '#fff' : '#b8bdd1', g); }
+    });
+    HOME.forEach((cells, col) => cells.forEach(xy => el('rect', { x: M + xy[0] * U, y: M + xy[1] * U, width: U, height: U, fill: COLORS[col].c, stroke: '#8a90a8', 'stroke-width': 1.5 }, g)));
+    // centro
+    const P = (x, y) => `${M + x * U},${M + y * U}`;
+    [[P(6, 6), P(6, 9)], [P(6, 6), P(9, 6)], [P(9, 6), P(9, 9)], [P(6, 9), P(9, 9)]].forEach(([a, b], col) =>
+      el('polygon', { points: `${a} ${b} ${P(7.5, 7.5)}`, fill: COLORS[col].c, stroke: '#fff', 'stroke-width': 2 }, g));
+    // último lance
+    if (S.last && S.last.k === 'move') {
+      const [x, y] = pawnXY(S, S.last.seat, S.last.pawn);
+      el('circle', { cx: x, cy: y, r: U * .48, fill: 'none', stroke: '#f5c542', 'stroke-width': 5 }, g);
+    }
+    // peões (agrupados por posição)
+    const canMove = ctx.canAct && S.die !== null ? legal(S, S.turn, S.die) : [];
+    const groups = new Map();
+    S.pos.forEach((ps, seat) => ps.forEach((p, k) => {
+      const [x, y] = pawnXY(S, seat, k), key = p < 0 || p === END ? `${seat}:${k}` : `${Math.round(x)}:${Math.round(y)}`;
+      if (!groups.has(key)) groups.set(key, []); groups.get(key).push([seat, k, x, y]);
+    }));
+    groups.forEach(list => list.forEach(([seat, k, x, y], i) => {
+      const n = list.length, C = COLORS[colOf(S, seat)], done = S.pos[seat][k] === END;
+      const r = done ? U * .17 : n > 1 ? U * .3 : U * .38;
+      const ox = n > 1 ? [-1, 1, -1, 1][i % 4] * U * .16 : 0, oy = n > 1 ? [-1, -1, 1, 1][i % 4] * U * .16 : 0;
+      const cx = x + ox, cy = y + oy;
+      el('circle', { cx: cx + 2, cy: cy + 4, r, fill: 'rgba(0,0,0,.3)' }, g);
+      el('circle', { cx, cy, r, fill: C.c, stroke: C.d, 'stroke-width': 3 }, g);
+      el('circle', { cx, cy: cy - 2, r: r * .72, fill: '#fff', opacity: .9 }, g);
+      el('text', { x: cx, y: cy - 1, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': r * 1.1 }, g, S.players[seat].avatar);
+      if (seat === S.turn && canMove.some(m => S.pos[seat][m] === S.pos[seat][k])) {
+        el('circle', { cx, cy, r: r + 7, fill: 'none', stroke: '#111', 'stroke-width': 4, 'stroke-dasharray': '8 6', class: 'pulse' }, g);
+      }
+    }));
+    // destinos possíveis
+    canMove.forEach(k => {
+      const col = colOf(S, S.turn), t = target(S, S.pos[S.turn][k], S.die);
+      const xy = t <= 50 ? cc(TRACK[trackIdx(col, t)]) : t < END ? cc(HOME[col][t - 51]) : [M + 7.5 * U, M + 7.5 * U];
+      el('circle', { cx: xy[0], cy: xy[1], r: 9, fill: '#111', opacity: .55 }, g);
+    });
+    // dado
+    const turnCol = COLORS[colOf(S, S.turn)].c;
+    const showV = S.die !== null ? S.die : S.lastRoll ? S.lastRoll.v : 0;
+    drawDie(g, S.phase === 'play' && S.die === null && ctx.canAct ? 0 : showV, M + 7.5 * U, M + 7.5 * U, U * 0.95,
+      S.phase === 'play' ? turnCol : '#888', ctx.canAct && S.die === null);
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  if (S.die === null) {
+    if (Math.hypot(x - (M + 7.5 * U), y - (M + 7.5 * U)) < U * 1.6) ctx.act({ k: 'roll' });
+    else api.toast('Toque no dado, no centro do tabuleiro.');
+    return;
+  }
+  const opts = legal(S, S.turn, S.die);
+  let best = null, bd = Infinity;
+  S.pos[S.turn].forEach((p, k) => {
+    const [px, py] = pawnXY(S, S.turn, k), d = Math.hypot(px - x, py - y);
+    const m = opts.find(o => S.pos[S.turn][o] === p);
+    if (m !== undefined && d < bd) { bd = d; best = m; }
+  });
+  if (best !== null && bd < U * .75) ctx.act({ k: 'move', p: best });
+  else api.toast('Toque num peão seu destacado.');
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'ludo', nome: 'Ludo', sub: 'De 2 a 4 jogadores · online, no mesmo celular ou contra o computador',
+  players: { min: 2, max: 4 },
+  options: [
+    { id: 'sair', label: 'Sair da base com', type: 'select', values: [['6', 'só 6'], ['16', '1 ou 6']], def: '6' },
+    { id: 'bonus', label: 'Jogar de novo ao capturar ou chegar ao centro', type: 'check', def: true }],
+  howto: `<ul>
+    <li>Cada jogador tem <b>4 peões</b> com a sua figurinha. Com 2 jogadores, as cores são vermelho e amarelo (lados opostos).</li>
+    <li>Toque no <b>dado</b> (centro do tabuleiro) e depois no peão que vai andar. Se só houver uma opção, ele anda sozinho.</li>
+    <li>Para sair da base é preciso tirar <b>6</b> (ou 1 ou 6, se a sala escolher).</li>
+    <li>Tirou <b>6</b>, joga de novo. Três 6 seguidos: perde a vez.</li>
+    <li>Parar numa casa com peão adversário o <b>captura</b>: ele volta para a base. Nas casas com estrela e nas casas de saída ninguém é capturado.</li>
+    <li>Depois de dar a volta, o peão entra na reta da sua cor; para chegar ao centro é preciso o número exato.</li>
+    <li>Vence quem levar os 4 peões ao centro primeiro.</li></ul>`,
+  color: (S, i) => COLORS[colOf(S, i)].c,
+  colorName: (S, i) => COLORS[colOf(S, i)].n,
+  lobbyColor: (i, np) => COLORS[(SEATCOL[Math.max(2, np)] || SEATCOL[4])[i] ?? i].c,
+  turnColor: (S, i) => COLORS[colOf(S, i)].c,
+  newGame(S) {
+    return { turn: S.starter % S.np, pos: S.players.map(() => [-1, -1, -1, -1]), die: null, sixes: 0,
+             last: null, lastRoll: null, note: null, hist: [] };
+  },
+  apply(S, a, actor) {
+    S.note = null;
+    if (a.k === 'roll') {
+      if (S.die !== null) return false;
+      doRoll(S, actor, 1 + Math.floor(Math.random() * 6));
+      return true;
+    }
+    if (a.k === 'move') {
+      if (S.die === null || !legal(S, actor, S.die).includes(a.p)) return false;
+      doMove(S, actor, a.p);
+      return true;
+    }
+    return false;
+  },
+  randomAction(S) { return S.die === null ? { k: 'roll' } : { k: 'move', p: Kit.pick(legal(S, S.turn, S.die)) }; },
+  prompt(S) { return S.die === null ? 'Toque no dado 🎲' : `Tirou ${S.die}: toque num peão destacado.`; },
+  playerInfo(S, i) {
+    const ps = S.pos[i], home = ps.filter(p => p === END).length, base = ps.filter(p => p < 0).length;
+    return `<span>🏠 ${base}</span><span>🏁 ${home}/4</span>`;
+  },
+  result(S) {
+    const prog = i => S.pos[i].reduce((a, p) => a + Math.max(0, p + 1), 0);
+    return S.players.map((_, i) => i).sort((a, b) => prog(b) - prog(a))
+      .map(i => [i, `${S.pos[i].filter(p => p === END).length}/4 no centro`]);
+  },
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 650, opponents: 3 },
+  view,
+  record(S) { return { hist: S.hist, final: S.pos.flat(), cores: S.players.map((_, i) => COLORS[colOf(S, i)].n) }; }
+});
+</script>
+</body>
+</html>

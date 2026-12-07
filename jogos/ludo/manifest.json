@@ -1,0 +1,13 @@
+{
+  "name": "Ludo",
+  "short_name": "Ludo",
+  "description": "Ludo online: de 2 a 4 jogadores, cada um no seu celular, no mesmo celular ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eceff8",
+  "theme_color": "#3949ab",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

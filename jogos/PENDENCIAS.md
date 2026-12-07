@@ -4,5 +4,5 @@
       (texto de apresentação/regras em cada jogo e na página /jogos/), para reaproveitar o conteúdo.
 - [ ] Definir os títulos das publicações do blog.
 - [ ] Migrar Trilha e Wall Go para o kit comum (`jogos/comum`).
-- [ ] Próximos jogos, nesta ordem: Ludo, Jogo da Velha 3D/Ultimate, Quatro em linha, Reversi, Batalha Naval,
-      Pontinhos, Mancala (Oware), Gamão, Hex. (Damas: feito.)
+- [ ] Próximos jogos, nesta ordem: Jogo da Velha 3D/Ultimate, Quatro em linha, Reversi, Batalha Naval,
+      Pontinhos, Mancala (Oware), Gamão, Hex. (Damas e Ludo: feitos.)

@@ -63,12 +63,15 @@ function capDFS(b, origin, pos, col, king, path, caps, out) {
   }
   if (!ext && caps.length) out.push({ path, caps });
 }
-// lances válidos da cor col: captura é obrigatória e deve levar o maior número de peças (lei da maioria)
-function genMoves(b, col) {
+// Regra da captura (opção da partida): 'obrigatoria' (oficial: quem pode capturar tem que capturar, pelo caminho
+// que leva mais peças) ou 'livre' (pode escolher entre capturar ou mover outra peça). FREE vale para o estado em uso.
+let FREE = false;
+const useRules = S => { FREE = !!(S && S.opt && S.opt.captura === 'livre'); };
+function genMoves(b, col, free = FREE) {
   const caps = [];
   for (let sq = 0; sq < 64; sq++) if (own(b[sq], col)) capDFS(b, sq, sq, col, Math.abs(b[sq]) === 2, [sq], [], caps);
-  if (caps.length) { const mx = Math.max(...caps.map(m => m.caps.length)); return caps.filter(m => m.caps.length === mx); }
-  const out = [];
+  if (caps.length && !free) { const mx = Math.max(...caps.map(m => m.caps.length)); return caps.filter(m => m.caps.length === mx); }
+  const out = caps.slice();
   for (let sq = 0; sq < 64; sq++) {
     if (!own(b[sq], col)) continue;
     const r = sq >> 3, c = sq & 7;
@@ -113,13 +116,19 @@ function evalBoard(b, col) {
   return col === 0 ? s : -s;
 }
 function negamax(b, col, d, a, beta, deadline, ply) {
-  const moves = genMoves(b, col);
+  let moves = genMoves(b, col);
   if (!moves.length) return -(WIN - ply);
-  const capt = moves[0].caps.length > 0;
+  const capt = moves.some(m => m.caps.length > 0);
   if (d <= 0 && (!capt || d < -6)) return evalBoard(b, col);
   if (deadline && (ply & 3) === 0 && Date.now() > deadline) throw 'tempo';
-  if (capt) moves.sort((x, y) => y.caps.length - x.caps.length);
   let best = -Infinity;
+  if (d <= 0 && FREE) {                          // captura livre: na busca de capturas pode-se também não capturar
+    best = evalBoard(b, col);
+    if (best >= beta) return best;
+    if (best > a) a = best;
+    moves = moves.filter(m => m.caps.length);
+  }
+  if (capt) moves.sort((x, y) => y.caps.length - x.caps.length);
   for (const m of moves) {
     const v = -negamax(play(b, m, col), 1 - col, d - 1, -beta, -a, deadline, ply + 1);
     if (v > best) best = v;
@@ -129,6 +138,7 @@ function negamax(b, col, d, a, beta, deadline, ply) {
   return best;
 }
 function cpuChoose(S, lv) {
+  useRules(S);
   const L = LEVELS[lv] || LEVELS.medio, col = colorOf(S, S.turn);
   let moves = genMoves(S.b, col);
   if (!moves.length) return null;
@@ -188,7 +198,7 @@ const view = {
   },
   reset() { sel = null; },
   render(S, ctx) {
-    lastS = S; lastCtx = ctx;
+    lastS = S; lastCtx = ctx; useRules(S);
     flip = ctx.mode !== 'local' && colorOf(S, ctx.me) === 1;      // suas peças sempre embaixo
     svg.innerHTML = '';
     const defs = el('defs', {}, svg);
@@ -237,17 +247,18 @@ function onTap(sq, api) {
   if (!S) return;
   if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
   if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
-  const col = colorOf(S, S.turn), moves = genMoves(S.b, col), capt = moves.length && moves[0].caps.length;
+  useRules(S);
+  const col = colorOf(S, S.turn), moves = genMoves(S.b, col), capt = !FREE && moves.length && moves[0].caps.length;
   if (sel && sq === sel[0]) { sel = null; redraw(); return; }
   if (own(S.b[sq], col) && (!sel || sel.length === 1)) {
     if (moves.some(m => m.path[0] === sq)) { sel = [sq]; redraw(); }
-    else api.toast(capt ? `Captura obrigatória: use uma peça que capture ${capt} peça${capt > 1 ? 's' : ''}.` : 'Essa peça não pode se mover.');
+    else api.toast(capt ? `Captura obrigatória (regra oficial): use uma peça que capture ${capt} peça${capt > 1 ? 's' : ''}. Dá para mudar para captura livre em “Regras da partida”.` : 'Essa peça não pode se mover.', capt ? 5000 : 2400);
     return;
   }
   if (!sel) { api.toast('Toque numa peça sua.'); return; }
   const next = sel.concat(sq);
   const rem = moves.filter(m => samePath(m.path.slice(0, next.length), next));
-  if (!rem.length) { api.toast(sel.length > 1 ? 'Continue a captura: toque numa casa destacada.' : capt ? 'É obrigatório capturar (pela maioria).' : 'Movimento inválido.'); return; }
+  if (!rem.length) { api.toast(sel.length > 1 ? 'Continue a captura: toque numa casa destacada.' : capt ? 'Captura obrigatória (regra oficial), pelo caminho que captura mais peças.' : 'Movimento inválido.'); return; }
   const done = rem.find(m => m.path.length === next.length);
   if (rem.length === 1 || (done && rem.every(m => m.path.length === next.length))) { sel = null; ctx.act({ path: (done || rem[0]).path }); return; }
   sel = next; redraw();
@@ -257,10 +268,13 @@ function onTap(sq, api) {
 Kit.start({
   id: 'damas', nome: 'Damas', sub: 'Regras brasileiras · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
+  options: [{ id: 'captura', label: 'Captura', type: 'select', def: 'obrigatoria',
+    values: [['obrigatoria', 'obrigatória (regra oficial)'], ['livre', 'livre (pode não capturar)']] }],
   howto: `<ul>
     <li>Tabuleiro 8×8, 12 peças para cada lado, só nas casas escuras. As <b>brancas começam</b>.</li>
     <li>O <b>peão</b> anda uma casa na diagonal para a frente e <b>captura para a frente e para trás</b>, pulando a peça adversária.</li>
-    <li><b>Captura é obrigatória</b> e, se houver mais de um caminho, é obrigatório o que captura <b>mais peças</b>. Capturas em sequência fazem parte do mesmo lance.</li>
+    <li><b>Captura obrigatória</b> (regra oficial): quem pode capturar tem que capturar e, se houver mais de um caminho, pelo que captura <b>mais peças</b>. Capturas em sequência fazem parte do mesmo lance.</li>
+    <li>Em <b>Regras da partida</b> dá para escolher <b>captura livre</b>: aí você pode capturar ou fazer outro movimento.</li>
     <li>O peão que <b>termina o lance</b> na última fileira vira <b>dama</b> (♛), que anda e captura em qualquer distância na diagonal.</li>
     <li>Vence quem capturar ou bloquear todas as peças do adversário. 20 lances de cada lado só com damas e sem captura = empate.</li>
     <li>Para jogar: toque na peça e depois no destino. Na captura em sequência, toque em cada casa do caminho.</li></ul>`,
@@ -270,6 +284,7 @@ Kit.start({
     return { white: S.starter % 2, turn: S.starter % 2, b: initialBoard(), last: null, kc: 0, hist: [] };
   },
   apply(S, a, actor) {
+    useRules(S);
     const col = colorOf(S, actor), m = genMoves(S.b, col).find(x => samePath(x.path, a.path));
     if (!m) return false;
     const wasKing = Math.abs(S.b[m.path[0]]) === 2;
@@ -282,11 +297,12 @@ Kit.start({
     else S.turn = seatOf(S, 1 - col);
     return true;
   },
-  randomAction(S) { const ms = genMoves(S.b, colorOf(S, S.turn)); return ms.length ? { path: Kit.pick(ms).path } : null; },
+  randomAction(S) { useRules(S); const ms = genMoves(S.b, colorOf(S, S.turn)); return ms.length ? { path: Kit.pick(ms).path } : null; },
   prompt(S) {
     if (sel && sel.length > 1) return 'Continue a captura: toque na próxima casa.';
     if (sel) return 'Toque no destino.';
-    const ms = genMoves(S.b, colorOf(S, S.turn)), n = ms.length ? ms[0].caps.length : 0;
+    useRules(S);
+    const ms = genMoves(S.b, colorOf(S, S.turn)), n = !FREE && ms.length ? ms[0].caps.length : 0;
     return n ? `Captura obrigatória! (${n} peça${n > 1 ? 's' : ''})` : `Sua vez (${colorOf(S, S.turn) === 0 ? 'brancas' : 'pretas'}): toque numa peça destacada.`;
   },
   playerInfo(S, i) {

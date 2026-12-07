@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Wall Go – jogo de barreiras para até 4 celulares</title>
-<meta name="description" content="Wall Go online: mova seus totens, levante barreiras e conquiste o maior território. De 2 a 4 jogadores, cada um no seu celular.">
+<meta name="description" content="Wall Go online: mova seus peões, levante barreiras e conquiste o maior território. De 2 a 4 jogadores, cada um no seu celular.">
 <meta name="theme-color" content="#2d3e50">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -114,7 +114,7 @@ svg text{pointer-events:none}
     <h2>Seu perfil</h2>
     <label class="field" for="inNick">Apelido</label>
     <input type="text" class="nick" id="inNick" maxlength="14" placeholder="Seu apelido" autocomplete="nickname">
-    <span class="field">Figurinha (aparece nos seus totens)</span>
+    <span class="field">Figurinha (aparece nos seus peões)</span>
     <div class="avatars" id="avPick"></div>
     <p class="field hidden" id="myStats" style="margin:10px 0 0"></p>
   </div>
@@ -133,7 +133,8 @@ svg text{pointer-events:none}
     </div>
     <div id="locPlayers"></div>
     <div class="set">
-      <label class="chk"><input type="checkbox" id="locBrk"> Derrubar barreira (1 por totem)</label>
+      <label class="chk">Barreiras por jogador: <select id="locWalls"></select></label>
+      <label class="chk"><input type="checkbox" id="locBrk"> Derrubar barreira (2 jogadores: 2 por jogador · 3 ou mais: 1)</label>
       <label class="chk">Tempo por jogada: <select id="locTime"></select></label>
     </div>
     <div style="height:8px"></div>
@@ -146,11 +147,12 @@ svg text{pointer-events:none}
     <details>
       <summary>Como jogar</summary>
       <ul>
-        <li>Cada jogador tem <b>2 totens</b> com a sua figurinha: um <b>quadrado</b> e um <b>cilíndrico</b>.</li>
-        <li><b>Colocação:</b> em ordem de ida e volta (1‑2‑3‑4, 4‑3‑2‑1), cada um coloca seus totens em casas vazias.</li>
-        <li><b>Na sua vez:</b> escolha um totem e ande 0, 1 ou 2 casas (na horizontal/vertical, pode virar), sem atravessar barreiras nem outros totens. Depois levante uma <b>barreira</b> em um lado livre da casa onde ele parou.</li>
-        <li><b>Derrubar barreira</b> (se a sala permitir): cada totem pode, uma única vez na partida, derrubar uma barreira encostada na casa em que está, antes de andar.</li>
-        <li><b>Fim:</b> quando todas as áreas fechadas tiverem totens de um só jogador. Seus pontos são as casas das áreas que são só suas.</li>
+        <li>Peões com a sua figurinha: <b>4 por jogador</b> em partidas de 2 (2 quadrados e 2 cilíndricos) e <b>2 por jogador</b> com 3 ou 4 jogadores (1 quadrado e 1 cilíndrico).</li>
+        <li><b>Colocação:</b> em ordem de ida e volta (1‑2‑3‑4, 4‑3‑2‑1…), cada um coloca seus peões em casas vazias.</li>
+        <li><b>Na sua vez:</b> escolha um peão e ande 0, 1 ou 2 casas (na horizontal/vertical, pode virar), sem atravessar barreiras nem outros peões. Depois levante uma <b>barreira</b> em um lado livre da casa onde ele parou.</li>
+        <li><b>Barreiras:</b> cada jogador tem um estoque (padrão 20). Quando acaba, nas próximas vezes ele só anda.</li>
+        <li><b>Derrubar barreira</b> (se a sala permitir): antes de andar, um peão pode derrubar uma barreira encostada na casa em que está. Com 2 jogadores, cada um pode derrubar 2 barreiras na partida; com 3 ou mais, 1.</li>
+        <li><b>Fim:</b> quando todas as áreas fechadas tiverem peões de um só jogador, ou quando ninguém tiver mais barreiras. Seus pontos são as casas das áreas que são só suas.</li>
         <li>Vence o maior território. Empate: vence quem tiver a maior área única; se ainda empatar, todos os empatados vencem.</li>
       </ul>
     </details>
@@ -192,7 +194,8 @@ svg text{pointer-events:none}
     <ul class="list" id="lobbyList"></ul>
     <div class="set" id="lobbySet">
       <label class="chk">Tabuleiro: <select id="optSize"></select></label>
-      <label class="chk"><input type="checkbox" id="optBrk"> Derrubar barreira (cada jogador: 1 com o totem quadrado e 1 com o cilíndrico)</label>
+      <label class="chk">Barreiras por jogador: <select id="optWalls"></select></label>
+      <label class="chk"><input type="checkbox" id="optBrk"> Derrubar barreira (2 jogadores: 2 por jogador · 3 ou mais: 1)</label>
       <label class="chk">Tempo por jogada: <select id="optTime"></select></label>
     </div>
     <div class="set hidden" id="lobbySetRO"></div>
@@ -234,7 +237,11 @@ const COLORS = [
   { c: '#2f6fd6', d: '#1b4390', l: '#d0e0f8', n: 'Azul' },
   { c: '#2e9e57', d: '#1b6337', l: '#cdeed9', n: 'Verde' },
   { c: '#e0a100', d: '#8f6700', l: '#f8e7b3', n: 'Amarelo' }];
-const TNAME = ['quadrado', 'cilíndrico'], TQ = ['q', 'c'];
+const TNAME = ['quadrado', 'cilíndrico'], TQ = ['q', 'c'];      // forma do peão = t % 2
+const pawnsFor = np => np === 2 ? 4 : 2;                        // peões por jogador
+const breaksFor = np => np === 2 ? 2 : 1;                       // derrubadas por jogador (se a sala permitir)
+const WALLS = [[10, '10'], [15, '15'], [20, '20'], [25, '25'], [30, '30'], [0, 'Sem limite']];
+const tLabel = t => TQ[t % 2] + (t >> 1);                       // q0 c0 q1 c1
 const TIMES = [[0, 'Sem limite'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min']];
 const AVATARS = ['😀','😎','🤠','🥷','🧙','👸','🤴','🦊','🐱','🐶','🐼','🦁','🐸','🐵','🦄','🐙','🐢','🦉','👽','🤖','👻','🐯','🐧','🦖',
                  '🐻','🐰','🐨','🦈','🧛','🧚'];
@@ -288,14 +295,19 @@ function wallsAround(S, cell) {
   for (let s = 0; s < 4; s++) { const e = edgeOf(S.N, cell, s); if (e >= 0 && S.W[e] >= 0) out.push(e); }
   return out;
 }
-const canBreak = (S, pl, t) => !!(S.opt.brk && S.brk[pl][t]);
-function totemHasAction(S, pl, t) {
+const canBreak = (S, pl) => !!(S.opt.brk && S.brk[pl] > 0);
+const hasWalls = (S, pl) => S.wl[pl] !== 0;                     // -1 = sem limite
+// este peão consegue andar e levantar uma barreira?
+function canBuildWith(S, pl, t) {
   const from = S.pcs[pl][t];
-  if (from < 0) return false;
-  const bs = [-1].concat(canBreak(S, pl, t) ? wallsAround(S, from) : []);
+  if (from < 0 || !hasWalls(S, pl)) return false;
+  const bs = [-1].concat(canBreak(S, pl) ? wallsAround(S, from) : []);
   return bs.some(b => reach(S, from, b).some(to => freeSides(S, to, b).length > 0));
 }
-const hasAction = (S, pl) => totemHasAction(S, pl, 0) || totemHasAction(S, pl, 1);
+// sem barreiras o peão só anda (ou fica parado), o que sempre é possível
+const totemHasAction = (S, pl, t) => S.pcs[pl][t] >= 0 && (!hasWalls(S, pl) || canBuildWith(S, pl, t));
+const hasAction = (S, pl) => S.pcs[pl].some((_, t) => totemHasAction(S, pl, t));
+const canBuild = (S, pl) => S.pcs[pl].some((_, t) => canBuildWith(S, pl, t));
 
 // áreas: casas ligadas sem barreira entre elas (totens não dividem área)
 function regions(S) {
@@ -343,15 +355,17 @@ function nextTurn(S, fromCurrent) {
 // estado de sala (antes de começar). Guarda jogadores, regras e placar da sala.
 function lobbyState(players, prev = {}) {
   return { phase: 'lobby', players, np: players.length, N: prev.N || 7,
-           opt: prev.opt || { brk: false, tlimit: 60 }, starter: prev.starter || 0, wins: prev.wins || {},
+           opt: Object.assign({ brk: false, tlimit: 60, walls: 20 }, prev.opt), starter: prev.starter || 0, wins: prev.wins || {},
            on: players.map(() => true), gid: gidNew(), seq: (prev.seq || 0) + 1 };
 }
 function startGame(L) {
   const np = L.players.length, N = L.N, st = L.starter % np, order = [];
-  for (let i = 0; i < np; i++) order.push([(st + i) % np, 0]);           // ida: totens quadrados
-  for (let i = np - 1; i >= 0; i--) order.push([(st + i) % np, 1]);      // volta: totens cilíndricos
+  const k = pawnsFor(np);
+  for (let t = 0; t < k; t++)                    // ida e volta: rodadas pares = quadrados, ímpares = cilíndricos
+    for (let i = 0; i < np; i++) order.push([(st + (t % 2 ? np - 1 - i : i)) % np, t]);
   return { ...clone(L), phase: 'place', np, N, starter: st, order, pi: 0, turn: order[0][0],
-           pcs: L.players.map(() => [-1, -1]), brk: L.players.map(() => [!!L.opt.brk, !!L.opt.brk]),
+           pcs: L.players.map(() => Array(k).fill(-1)), brk: L.players.map(() => L.opt.brk ? breaksFor(np) : 0),
+           wl: L.players.map(() => L.opt.walls > 0 ? L.opt.walls : -1),
            W: Array(2 * N * (N - 1)).fill(-1), last: null, winner: null, terr: null,
            hist: [], inicio: Date.now(), gid: gidNew(), seq: (L.seq || 0) + 1, lances: 0 };
 }
@@ -365,26 +379,29 @@ function apply(S0, a, actor) {
     if (p !== pl || !Number.isInteger(c) || c < 0 || c >= N * N || occupied(S).has(c)) return null;
     S.pcs[pl][t] = c; S.pi++;
     S.last = { k: 'place', pl, to: c };
-    S.hist.push(`${pl}${TQ[t]}@${c}`);
+    S.hist.push(`${pl}${tLabel(t)}@${c}`);
     if (S.pi < S.order.length) S.turn = S.order[S.pi][0];
     else { S.phase = 'play'; S.turn = S.starter; nextTurn(S, true); }
   } else if (S.phase === 'play') {
-    if (a.k !== 'move' || (a.t !== 0 && a.t !== 1)) return null;
+    if (a.k !== 'move' || !Number.isInteger(a.t) || a.t < 0 || a.t >= S.pcs[pl].length) return null;
     const t = a.t, from = S.pcs[pl][t];
     if (from < 0) return null;
     let b = -1;
     if (Number.isInteger(a.b) && a.b >= 0) {
-      if (!canBreak(S, pl, t) || !wallsAround(S, from).includes(a.b)) return null;
+      if (!canBreak(S, pl) || !wallsAround(S, from).includes(a.b)) return null;
       b = a.b;
     }
-    if (!reach(S, from, b).includes(a.to) || !freeSides(S, a.to, b).includes(a.w)) return null;
-    if (b >= 0) { S.W[b] = -1; S.brk[pl][t] = false; }
-    S.pcs[pl][t] = a.to; S.W[a.w] = pl;
-    S.last = { k: 'move', pl, from, to: a.to, w: a.w, b };
-    S.hist.push(`${pl}${TQ[t]}${b >= 0 ? 'x' + b : ''}:${from}>${a.to}w${a.w}`);
+    const withWall = hasWalls(S, pl), w = withWall ? a.w : -1;
+    if (!reach(S, from, b).includes(a.to) || (withWall && !freeSides(S, a.to, b).includes(w))) return null;
+    if (b >= 0) { S.W[b] = -1; S.brk[pl]--; }
+    S.pcs[pl][t] = a.to;
+    if (w >= 0) { S.W[w] = pl; if (S.wl[pl] > 0) S.wl[pl]--; }
+    S.last = { k: 'move', pl, from, to: a.to, w, b };
+    S.hist.push(`${pl}${tLabel(t)}${b >= 0 ? 'x' + b : ''}:${from}>${a.to}${w >= 0 ? 'w' + w : ''}`);
     S.lances++;
     const rg = regions(S);
-    if (allSeparated(rg)) finish(S, rg); else nextTurn(S);
+    // fim: áreas separadas, ou ninguém mais consegue levantar barreira (acabaram ou não há onde pôr)
+    if (allSeparated(rg) || !S.players.some((_, p) => canBuild(S, p))) finish(S, rg); else nextTurn(S);
   } else return null;
   S.seq++;
   return S;
@@ -399,11 +416,14 @@ function randomAction(S) {
   }
   const acts = [];
   for (const withBreak of [false, true]) {
-    for (const t of [0, 1]) {
+    for (let t = 0; t < S.pcs[pl].length; t++) {
       const from = S.pcs[pl][t];
       if (from < 0) continue;
-      const bs = withBreak ? (canBreak(S, pl, t) ? wallsAround(S, from) : []) : [-1];
-      for (const b of bs) for (const to of reach(S, from, b)) for (const w of freeSides(S, to, b)) acts.push({ k: 'move', t, b, to, w });
+      const bs = withBreak ? (canBreak(S, pl) ? wallsAround(S, from) : []) : [-1];
+      for (const b of bs) for (const to of reach(S, from, b)) {
+        if (!hasWalls(S, pl)) { acts.push({ k: 'move', t, b, to, w: -1 }); continue; }
+        for (const w of freeSides(S, to, b)) acts.push({ k: 'move', t, b, to, w });
+      }
     }
     if (acts.length) break;
   }
@@ -420,7 +440,7 @@ let ui = { t: null, b: -1, to: null, w: -1 };  // seleção do lance em andament
 const resetUi = () => { ui = { t: null, b: -1, to: null, w: -1 }; };
 const CID = localStorage.getItem('wallgo-cid') || (() => { const c = Math.random().toString(36).slice(2, 12); localStorage.setItem('wallgo-cid', c); return c; })();
 
-function loadPrefs() { return Object.assign({ brk: false, tlimit: 60, locN: 2, locSize: 6, loc: [] }, JSON.parse(localStorage.getItem('wallgo-prefs') || '{}')); }
+function loadPrefs() { return Object.assign({ brk: false, tlimit: 60, walls: 20, locN: 2, locSize: 6, loc: [] }, JSON.parse(localStorage.getItem('wallgo-prefs') || '{}')); }
 function savePrefs(p) { localStorage.setItem('wallgo-prefs', JSON.stringify(Object.assign(loadPrefs(), p))); }
 let avSel = '😀';
 function profile() {
@@ -488,7 +508,8 @@ function edgeMid(N, e) { const [x1, y1, x2, y2] = edgeSeg(N, e); return [M + (x1
 function drawTotem(g, N, cell, pl, t, o = {}) {
   const [cx, cy] = cxy(N, cell), C = COLORS[pl], s = U * 0.36;
   const grp = el('g', { opacity: o.ghost ? 0.3 : 1 }, g);
-  if (t === 0) {
+  const sq = t % 2 === 0;
+  if (sq) {
     el('rect', { x: cx - s + 4, y: cy - s + 6, width: 2 * s, height: 2 * s, rx: 9, fill: 'rgba(0,0,0,.28)' }, grp);
     el('rect', { x: cx - s, y: cy - s, width: 2 * s, height: 2 * s, rx: 9, fill: C.d }, grp);
     el('rect', { x: cx - s + 5, y: cy - s + 4, width: 2 * s - 10, height: 2 * s - 12, rx: 6, fill: C.c }, grp);
@@ -502,7 +523,7 @@ function drawTotem(g, N, cell, pl, t, o = {}) {
     el('circle', { cx: cx + s - 2, cy: cy - s + 2, r: 13, fill: '#fff', stroke: C.d, 'stroke-width': 2 }, grp);
     el('text', { x: cx + s - 2, y: cy - s + 3, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 15 }, grp, '🔨');
   }
-  if (o.ring) el('rect', { x: cx - s - 8, y: cy - s - 8, width: 2 * s + 16, height: 2 * s + 16, rx: t ? s + 8 : 14,
+  if (o.ring) el('rect', { x: cx - s - 8, y: cy - s - 8, width: 2 * s + 16, height: 2 * s + 16, rx: sq ? 14 : s + 8,
     fill: 'none', stroke: '#1e7a46', 'stroke-width': o.ring === 'sel' ? 6 : 4, 'stroke-dasharray': o.ring === 'sel' ? '' : '10 7',
     class: o.ring === 'sel' ? '' : 'pulse' }, grp);
 }
@@ -536,7 +557,7 @@ function renderBoard() {
   }
   // destinos possíveis
   R.forEach(cell => { if (cell === from) return; const [cx, cy] = cxy(N, cell);
-    el('circle', { cx, cy, r: 15, fill: '#1e7a46', opacity: freeSides(S, cell, ui.b).length ? .7 : .2 }, svg); });
+    el('circle', { cx, cy, r: 15, fill: '#1e7a46', opacity: !hasWalls(S, pl) || freeSides(S, cell, ui.b).length ? .7 : .2 }, svg); });
   // casa de destino escolhida
   if (canAct && ui.to !== null) { const r = Math.floor(ui.to / N), c = ui.to % N;
     el('rect', { x: M + c * U + 5, y: M + r * U + 5, width: U - 10, height: U - 10, rx: 8, fill: 'none', stroke: '#1e7a46', 'stroke-width': 5 }, svg); }
@@ -548,14 +569,14 @@ function renderBoard() {
   });
   // pinos nos cruzamentos
   for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) el('circle', { cx: M + c * U, cy: M + r * U, r: 5, fill: '#2a3846' }, svg);
-  // barreiras que este totem pode derrubar
-  if (from >= 0 && ui.to === null && canBreak(S, pl, ui.t)) wallsAround(S, from).forEach(e => {
+  // barreiras que este peão pode derrubar
+  if (from >= 0 && ui.to === null && canBreak(S, pl)) wallsAround(S, from).forEach(e => {
     const [mx, my] = edgeMid(N, e), on = e === ui.b;
     el('circle', { cx: mx, cy: my, r: 17, fill: on ? '#b3261e' : '#fff', stroke: '#b3261e', 'stroke-width': 3 }, svg);
     el('text', { x: mx, y: my + 1, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 18 }, svg, on ? '✖' : '🔨');
   });
   // lados livres para a nova barreira
-  if (canAct && ui.to !== null) freeSides(S, ui.to, ui.b).forEach(e => {
+  if (canAct && ui.to !== null && hasWalls(S, pl)) freeSides(S, ui.to, ui.b).forEach(e => {
     if (e === ui.w) wallRect(N, e, { fill: COLORS[pl].c, stroke: '#1c2733', 'stroke-width': 3 }, svg, 18);
     else wallRect(N, e, { fill: COLORS[pl].c, opacity: .45, stroke: COLORS[pl].d, 'stroke-width': 2, 'stroke-dasharray': '8 6', class: 'pulse' }, svg);
   });
@@ -564,11 +585,11 @@ function renderBoard() {
     if (cell < 0) return;
     const mine = canAct && p === pl;
     const moving = mine && ui.t === t && ui.to !== null && ui.to !== cell;
-    const o = { hammer: canBreak(S, p, t) && S.phase !== 'end' };
+    const o = {};
     if (mine && ui.t === null && totemHasAction(S, p, t)) o.ring = 'hint';
     if (mine && ui.t === t && !moving) o.ring = 'sel';
     drawTotem(svg, N, cell, p, t, Object.assign(o, { ghost: moving }));
-    if (moving) drawTotem(svg, N, ui.to, p, t, { ring: 'sel', hammer: o.hammer && ui.b < 0 });
+    if (moving) drawTotem(svg, N, ui.to, p, t, { ring: 'sel' });
   }));
   // colocação: casas vazias sugeridas
   if (myTurn() && S.phase === 'place') {
@@ -591,7 +612,8 @@ function render() {
     d.className = 'pl' + (isOnline() && S.on && !S.on[i] ? ' off' : '');
     d.style.borderColor = playing() && S.turn === i ? C.c : 'transparent';
     d.innerHTML = `<div class="name"><span class="chip" style="background:${C.c}"></span><span class="av"></span><span class="nm"></span></div>
-      <div class="info"><span class="mini">${[0, 1].map(t => `<i class="${TQ[t]}" style="background:${C.c}"></i>${S.opt.brk ? (S.brk[i][t] ? '🔨' : '<s style="opacity:.4">🔨</s>') : ''}`).join('')}</span>
+      <div class="info"><span class="mini">${S.pcs[i].map((_, t) => `<i class="${TQ[t % 2]}" style="background:${C.c}"></i>`).join('')}</span>
+      <span title="barreiras restantes">🧱 ${S.wl[i] < 0 ? '∞' : S.wl[i]}</span>${S.opt.brk ? `<span title="derrubadas restantes"${S.brk[i] ? '' : ' style="opacity:.4"'}>🔨 ${S.brk[i]}</span>` : ''}
       <span>🏁 ${terr[i]} casas</span><span>🏆 ${S.wins[p.cid] || 0}</span>${isOnline() && S.on && !S.on[i] ? '<span>📴</span>' : ''}</div>`;
     d.querySelector('.av').textContent = p.avatar;
     d.querySelector('.nm').textContent = p.name + (mode !== 'local' && i === me ? ' (você)' : '');
@@ -608,16 +630,17 @@ function render() {
     m.textContent = `Vez de ${who(pl)}…`;
   } else {
     m.classList.add('go');
-    if (S.phase === 'place') m.textContent = pre + `Coloque seu totem ${TNAME[S.order[S.pi][1]]} numa casa vazia.`;
-    else if (ui.t === null) m.textContent = pre + 'Toque num dos seus totens.';
-    else if (ui.to === null) m.textContent = pre + 'Toque no destino (até 2 casas) ou no próprio totem para ficar parado.' + (canBreak(S, pl, ui.t) && wallsAround(S, S.pcs[pl][ui.t]).length ? ' 🔨 = derrubar barreira.' : '');
+    if (S.phase === 'place') m.textContent = pre + `Coloque seu peão ${TNAME[S.order[S.pi][1] % 2]} numa casa vazia.`;
+    else if (ui.t === null) m.textContent = pre + 'Toque num dos seus peões.';
+    else if (ui.to === null) m.textContent = pre + 'Toque no destino (até 2 casas) ou no próprio peão para ficar parado.' + (!hasWalls(S, pl) ? ' (Suas barreiras acabaram: só anda.)' : '') + (canBreak(S, pl) && wallsAround(S, S.pcs[pl][ui.t]).length ? ' 🔨 = derrubar barreira.' : '');
+    else if (!hasWalls(S, pl)) m.textContent = pre + 'Suas barreiras acabaram: confirme para só andar.';
     else if (ui.w < 0) m.textContent = pre + 'Toque num lado destacado para levantar a barreira.';
     else m.textContent = pre + 'Confirme a jogada.';
   }
   const showAct = myTurn() && S.phase === 'play' && ui.t !== null;
   $('actRow').classList.toggle('hidden', S.phase === 'end');
   $('actRow').classList.toggle('invis', !showAct);
-  $('btnOk').disabled = !(ui.to !== null && ui.w >= 0);
+  $('btnOk').disabled = !(ui.to !== null && (ui.w >= 0 || !hasWalls(S, pl)));
   // resultado
   $('result').classList.toggle('hidden', S.phase !== 'end');
   if (S.phase === 'end') {
@@ -647,10 +670,13 @@ function renderLobby() {
   if (host) {
     fillSizes($('optSize'), np, S.N);
     $('optBrk').checked = !!S.opt.brk;
+    $('optWalls').value = S.opt.walls;
     $('optTime').value = S.opt.tlimit;
   } else {
     $('lobbySetRO').innerHTML = '';
-    [`Tabuleiro: ${S.N} × ${S.N}`, `Derrubar barreira: ${S.opt.brk ? 'sim' : 'não'}`,
+    [`Tabuleiro: ${S.N} × ${S.N}`, `Peões por jogador: ${pawnsFor(Math.max(2, np))}`,
+     `Barreiras por jogador: ${S.opt.walls > 0 ? S.opt.walls : 'sem limite'}`,
+     `Derrubar barreira: ${S.opt.brk ? breaksFor(Math.max(2, np)) + ' por jogador' : 'não'}`,
      `Tempo por jogada: ${(TIMES.find(x => x[0] === S.opt.tlimit) || [0, '?'])[1]}`].forEach(t => {
       const d = document.createElement('div'); d.className = 'ro'; d.textContent = t; $('lobbySetRO').appendChild(d); });
   }
@@ -689,41 +715,41 @@ function onTap(cell, x, y) {
     return;
   }
   // escolher o lado da barreira
-  if (ui.to !== null) {
+  if (ui.to !== null && hasWalls(S, pl)) {
     const [e, d] = nearest(N, freeSides(S, ui.to, ui.b), x, y);
     if (e >= 0 && d < U * 0.32) { ui.w = e; render(); return; }
   }
-  // derrubar barreira encostada no totem (antes de escolher o destino)
-  if (ui.t !== null && ui.to === null && canBreak(S, pl, ui.t)) {
+  // derrubar barreira encostada no peão (antes de escolher o destino)
+  if (ui.t !== null && ui.to === null && canBreak(S, pl)) {
     const [e, d] = nearest(N, wallsAround(S, S.pcs[pl][ui.t]), x, y);
     if (e >= 0 && d < U * 0.22) {
       ui.b = ui.b === e ? -1 : e; render();
-      toast(ui.b >= 0 ? `Essa barreira será derrubada (usa o 🔨 do totem ${TNAME[ui.t]}).` : 'Barreira mantida.');
+      toast(ui.b >= 0 ? `Essa barreira será derrubada (restam ${S.brk[pl]} 🔨).` : 'Barreira mantida.');
       return;
     }
   }
   if (cell < 0) return;
   const o = occupied(S).get(cell);
   if (o && o[0] === pl) {
-    if (ui.t === o[1]) {                                    // tocou de novo no totem: ficar parado
-      if (!freeSides(S, cell, ui.b).length) { toast('Não há lado livre aqui. Escolha outro destino.'); return; }
+    if (ui.t === o[1]) {                                    // tocou de novo no peão: ficar parado
+      if (hasWalls(S, pl) && !freeSides(S, cell, ui.b).length) { toast('Não há lado livre aqui. Escolha outro destino.'); return; }
       ui.to = cell; ui.w = -1;
     } else {
       resetUi(); ui.t = o[1];
-      if (!totemHasAction(S, pl, o[1])) toast('Esse totem não tem jogada possível.');
+      if (!totemHasAction(S, pl, o[1])) toast('Esse peão não tem jogada possível.');
     }
     render(); return;
   }
-  if (ui.t === null) { toast(o ? 'Esse totem é de outro jogador. Toque num totem seu.' : 'Primeiro toque num totem seu.'); return; }
+  if (ui.t === null) { toast(o ? 'Esse peão é de outro jogador. Toque num peão seu.' : 'Primeiro toque num peão seu.'); return; }
   if (cell === ui.to) { toast('Toque perto de um dos lados destacados.'); return; }
   if (reach(S, S.pcs[pl][ui.t], ui.b).includes(cell)) {
-    if (!freeSides(S, cell, ui.b).length) { toast('Essa casa não tem lado livre para barreira.'); return; }
+    if (hasWalls(S, pl) && !freeSides(S, cell, ui.b).length) { toast('Essa casa não tem lado livre para barreira.'); return; }
     ui.to = cell; ui.w = -1; render();
-  } else toast('Fora do alcance: até 2 casas, sem atravessar barreiras nem totens.');
+  } else toast('Fora do alcance: até 2 casas, sem atravessar barreiras nem peões.');
 }
 $('btnUndo').onclick = () => { resetUi(); render(); };
 $('btnOk').onclick = () => {
-  if (ui.t === null || ui.to === null || ui.w < 0) return;
+  if (ui.t === null || ui.to === null || (ui.w < 0 && hasWalls(S, S.turn))) return;
   act({ k: 'move', t: ui.t, b: ui.b, to: ui.to, w: ui.w });
 };
 // executa uma ação: local/anfitrião aplicam direto; convidado envia ao anfitrião
@@ -786,7 +812,7 @@ function updateHostConnText() {
 function startHost(c, state) {
   mode = 'host'; me = 0; code = c || genCode();
   const pf = loadPrefs();
-  S = state || lobbyState([{ ...profile(), uid: myUid(), cid: CID }], { opt: { brk: pf.brk, tlimit: pf.tlimit } });
+  S = state || lobbyState([{ ...profile(), uid: myUid(), cid: CID }], { opt: { brk: pf.brk, tlimit: pf.tlimit, walls: pf.walls } });
   refreshOnline();
   $('lobbyStatus').textContent = 'Conectando ao servidor…';
   $('lobbySpin').classList.remove('hidden');
@@ -909,6 +935,7 @@ function scheduleGuestRetry() {
 /* ================= SALA (anfitrião) ================= */
 $('optSize').onchange = () => { S.N = +$('optSize').value; S.seq++; changed(); };
 $('optBrk').onchange = () => { S.opt = { ...S.opt, brk: $('optBrk').checked }; savePrefs({ brk: S.opt.brk }); S.seq++; changed(); };
+$('optWalls').onchange = () => { S.opt = { ...S.opt, walls: +$('optWalls').value }; savePrefs({ walls: S.opt.walls }); S.seq++; changed(); };
 $('optTime').onchange = () => { S.opt = { ...S.opt, tlimit: +$('optTime').value }; savePrefs({ tlimit: S.opt.tlimit }); S.seq++; changed(); };
 $('btnStart').onclick = () => {
   if (mode !== 'host' || S.players.length < 2) return;
@@ -956,6 +983,7 @@ function buildLocalPlayers() {
 $('locN').onchange = () => { savePrefs({ locN: +$('locN').value }); buildLocalPlayers(); };
 $('locSize').onchange = () => savePrefs({ locSize: +$('locSize').value });
 $('locBrk').onchange = () => savePrefs({ brk: $('locBrk').checked });
+$('locWalls').onchange = () => savePrefs({ walls: +$('locWalls').value });
 $('locTime').onchange = () => savePrefs({ tlimit: +$('locTime').value });
 $('btnLocal').onclick = () => {
   const players = [{ ...profile(), cid: 'L0' }], loc = [null];
@@ -966,7 +994,7 @@ $('btnLocal').onclick = () => {
   });
   savePrefs({ loc });
   mode = 'local'; me = 0; code = null; resetUi();
-  S = startGame(lobbyState(players, { N: +$('locSize').value, opt: { brk: $('locBrk').checked, tlimit: +$('locTime').value } }));
+  S = startGame(lobbyState(players, { N: +$('locSize').value, opt: { brk: $('locBrk').checked, tlimit: +$('locTime').value, walls: +$('locWalls').value } }));
   setConn(''); save(); render();
 };
 
@@ -1007,7 +1035,7 @@ async function fbSafe(fn) {
 }
 const inDays = d => new Date(Date.now() + d * 864e5);
 const pubPlayers = pl => pl.map((p, i) => ({ uid: p.uid || null, apelido: p.name, avatar: p.avatar, cor: COLORS[i].n }));
-const rules = s => ({ derrubar: !!s.opt.brk, tempo: s.opt.tlimit || 0 });
+const rules = s => ({ derrubar: s.opt.brk ? breaksFor(s.np) : 0, tempo: s.opt.tlimit || 0, barreiras: s.opt.walls || 0, peoes: pawnsFor(s.np) });
 
 function saveRoom() {
   if (mode !== 'host') return;
@@ -1166,11 +1194,13 @@ document.addEventListener('visibilitychange', clockTick);
   });
   $('inNick').addEventListener('change', profile);
   [$('optTime'), $('locTime')].forEach(fillTimes);
+  [$('optWalls'), $('locWalls')].forEach(sel => { sel.innerHTML = WALLS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); });
   const pf = loadPrefs();
-  $('locN').value = pf.locN; $('locBrk').checked = pf.brk; $('locTime').value = pf.tlimit;
+  $('locN').value = pf.locN; $('locBrk').checked = pf.brk; $('locTime').value = pf.tlimit; $('locWalls').value = pf.walls;
   buildLocalPlayers();
 
   const saved = JSON.parse(sessionStorage.getItem('wallgo') || 'null');
+  if (saved && saved.S && saved.S.phase !== 'lobby' && !saved.S.wl) saved.S = null;   // partida salva por versão antiga
   const param = new URLSearchParams(location.search).get('sala');
   if (saved && saved.mode === 'local' && saved.S) { mode = 'local'; S = saved.S; render(); return; }
   if (saved && saved.mode === 'host' && saved.S && saved.code) { startHost(saved.code, saved.S); return; }

@@ -45,7 +45,9 @@ function start(G) {
     <button id="btnCreate">Criar sala</button><div class="gap"></div>
     <input type="text" id="inCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="btnJoin" class="sec">Entrar na sala</button></div>
-  ${CPU ? `<div class="card"><h2>Jogar contra o computador</h2><div class="row" id="cpuBtns"></div></div>` : ''}
+  ${CPU ? `<div class="card"><h2>Jogar contra o computador</h2>
+    ${(CPU.opponents || 1) > 1 ? `<label class="chk">Adversários: <select id="cpuN">${Array.from({ length: CPU.opponents }, (_, i) => `<option>${i + 1}</option>`).join('')}</select></label>` : ''}
+    <div class="row" id="cpuBtns"></div></div>` : ''}
   <div class="card"><h2>Jogar no mesmo celular</h2>
     ${MAX > 2 ? `<label class="chk">Jogadores: <select id="locN">${Array.from({ length: MAX - MIN + 1 }, (_, i) => `<option>${MIN + i}</option>`).join('')}</select></label>` : ''}
     <div id="locPlayers"></div><div class="gap"></div>
@@ -233,7 +235,7 @@ function start(G) {
     S.players.forEach((p, i) => {
       const tags = (i === 0 ? ' · anfitrião' : '') + (i === me ? ' (você)' : '') + (S.on && !S.on[i] ? ' · 📴 desconectado' : '');
       li(ul, i === me ? 'me' : '', [['chip', ''], ['av', p.avatar], ['grow', p.name + tags], ['meta', S.wins[p.cid] ? '🏆 ' + S.wins[p.cid] : '']]);
-      if (G.lobbyColor) ul.lastChild.firstChild.style.background = G.lobbyColor(i); else ul.lastChild.firstChild.style.display = 'none';
+      if (G.lobbyColor) ul.lastChild.firstChild.style.background = G.lobbyColor(i, np); else ul.lastChild.firstChild.style.display = 'none';
     });
     $('lobbyOpts').classList.toggle('hidden', !host);
     $('lobbyOptsRO').classList.toggle('hidden', host);
@@ -464,7 +466,7 @@ function start(G) {
     box.innerHTML = `<p class="field" style="margin:4px 0 0">Jogador 1 usa o seu perfil acima.</p>`;
     for (let i = 1; i < n; i++) {
       const d = pf.loc[i] || {}, row = document.createElement('div'); row.className = 'lp';
-      row.innerHTML = `<span class="chip" style="${G.lobbyColor ? 'background:' + G.lobbyColor(i) : 'display:none'}"></span>
+      row.innerHTML = `<span class="chip" style="${G.lobbyColor ? 'background:' + G.lobbyColor(i, n) : 'display:none'}"></span>
         <input type="text" maxlength="14" placeholder="Jogador ${i + 1}"><select>${AVATARS.map(a => `<option>${a}</option>`).join('')}</select>`;
       row.querySelector('input').value = d.name || '';
       row.querySelector('select').value = AVATARS.includes(d.avatar) ? d.avatar : AVATARS[(i * 7) % AVATARS.length];
@@ -489,7 +491,10 @@ function start(G) {
     const b = document.createElement('button'); b.className = 'sec small'; b.style.flex = 1; b.textContent = L.icone + ' ' + L.nome;
     b.onclick = () => {
       mode = 'cpu'; me = 0; code = null; G.view.reset && G.view.reset();
-      const players = [{ ...profile(), cid: 'H' }, { name: 'CPU ' + L.nome, avatar: '🤖', cid: 'CPU', cpu: lv }];
+      const k = $('cpuN') ? +$('cpuN').value : 1, bots = ['🤖', '👾', '🦾'];
+      if ($('cpuN')) savePrefs({ cpuN: k });
+      const players = [{ ...profile(), cid: 'H' }].concat(Array.from({ length: k }, (_, j) =>
+        ({ name: 'CPU ' + (k > 1 ? j + 1 + ' ' : '') + L.nome, avatar: bots[j], cid: 'CPU' + j, cpu: lv })));
       S = startGame(lobbyState(players, { opt: loadPrefs().opt }));
       touchProfile(); setConn(''); save(); render();
     };
@@ -667,6 +672,7 @@ function start(G) {
   });
   $('inNick').addEventListener('change', profile);
   if ($('locN')) $('locN').value = Math.min(MAX, Math.max(MIN, loadPrefs().locN));
+  if ($('cpuN')) $('cpuN').value = Math.min(CPU.opponents, Math.max(1, loadPrefs().cpuN || 1));
   buildLocalPlayers();
   const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
   const param = new URLSearchParams(location.search).get('sala');

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Jogo da Velha online – clássico e Ultimate (9 em 1)</title>
+<meta name="description" content="Jogo da Velha online: o clássico 3×3 e o Ultimate, com 9 jogos da velha dentro de um maior. Com um amigo ou contra o computador.">
+<meta name="theme-color" content="#37474f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#eef1f3; --pri:#37474f; --line:#d5dbe0; --soft:#e1e6ea; }
+#boardWrap{max-height:calc(100vh - 270px);max-width:calc(100vh - 270px)}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   Marca 0 = ✕ (começa), 1 = ◯. S.xs = lugar (jogador) que joga de ✕.
+   Clássico: b[9]. Ultimate: b[81], casa = tabuleiro*9 + posição; w[9] = dono de cada tabuleiro pequeno
+   (-1 aberto, 0/1 ganho, 2 empatado); nx = tabuleiro obrigatório (-1 = qualquer aberto). */
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const MARK = ['✕', '◯'], MCOL = ['#e53935', '#1e6fd9'];
+const markOf = (S, seat) => seat === S.xs ? 0 : 1;
+const seatOfMark = (S, m) => m === 0 ? S.xs : 1 - S.xs;
+const lineWin = (get, m) => LINES.find(l => l.every(i => get(i) === m));
+const ult = S => S.opt.modo === 'ultimate';
+
+function moves(st) {                       // st: { u, b, w, nx }
+  const out = [];
+  if (!st.u) { for (let i = 0; i < 9; i++) if (st.b[i] < 0) out.push(i); return out; }
+  for (let k = 0; k < 9; k++) {
+    if (st.w[k] !== -1 || (st.nx >= 0 && st.nx !== k)) continue;
+    for (let i = 0; i < 9; i++) if (st.b[k * 9 + i] < 0) out.push(k * 9 + i);
+  }
+  return out;
+}
+// joga a marca m na casa c; devolve { win: true | false, draw: true | false }
+function place(st, c, m) {
+  st.b[c] = m;
+  if (!st.u) {
+    if (lineWin(i => st.b[i], m)) return { win: true };
+    return { draw: st.b.every(v => v >= 0) };
+  }
+  const k = Math.floor(c / 9), i = c % 9;
+  if (lineWin(j => st.b[k * 9 + j], m)) st.w[k] = m;
+  else if ([0, 1, 2, 3, 4, 5, 6, 7, 8].every(j => st.b[k * 9 + j] >= 0)) st.w[k] = 2;
+  if (st.w[k] === m && lineWin(j => st.w[j], m)) return { win: true };
+  st.nx = st.w[i] === -1 ? i : -1;
+  return { draw: st.w.every(v => v !== -1) };
+}
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const WIN = 100000;
+const cloneSt = st => ({ u: st.u, b: st.b.slice(), w: st.w ? st.w.slice() : null, nx: st.nx });
+function lineScore(get, m) {               // linhas com 2 próprias e 1 livre, ou 1 própria e 2 livres
+  let s = 0;
+  for (const l of LINES) {
+    let p = 0, o = 0;
+    for (const i of l) { const v = get(i); if (v === m) p++; else if (v === 1 - m) o++; else if (v === 2) o += 9; }
+    if (!o) s += p === 2 ? 6 : p === 1 ? 1 : 0;
+    if (!p) s -= o === 2 ? 6 : o === 1 ? 1 : 0;
+  }
+  return s;
+}
+function evalSt(st, m) {
+  if (!st.u) return 0;
+  let s = 0;
+  const W = [3, 2, 3, 2, 4, 2, 3, 2, 3];
+  for (let k = 0; k < 9; k++) {
+    if (st.w[k] === m) s += 30 * W[k]; else if (st.w[k] === 1 - m) s -= 30 * W[k];
+    else if (st.w[k] === -1) s += lineScore(j => st.b[k * 9 + j], m) * W[k] / 3;
+  }
+  s += 25 * lineScore(j => st.w[j] === -1 ? -1 : st.w[j], m);
+  if (st.nx === -1) s -= 15;                // dar jogada livre ao adversário costuma ser ruim
+  return s;
+}
+function negamax(st, m, d, a, beta, deadline, ply) {
+  const ms = moves(st);
+  if (!ms.length) return 0;
+  if (d === 0) return evalSt(st, m);
+  if (deadline && Date.now() > deadline) throw 'tempo';
+  let best = -Infinity;
+  for (const c of ms) {
+    const n = cloneSt(st), r = place(n, c, m);
+    const v = r.win ? WIN - ply : r.draw ? 0 : -negamax(n, 1 - m, d - 1, -beta, -a, deadline, ply + 1);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best;
+}
+function cpuChoose(S, lv) {
+  const m = markOf(S, S.turn), st = { u: ult(S), b: S.b, w: S.w, nx: S.nx };
+  const ms = moves(st);
+  if (!ms.length) return null;
+  const rnd = { facil: st.u ? 0.5 : 0.6, medio: st.u ? 0.1 : 0.25, dificil: 0 }[lv] ?? 0.2;
+  // sempre aproveita uma vitória imediata (menos no fácil, às vezes)
+  for (const c of ms) { const n = cloneSt(st); if (place(n, c, m).win && (lv !== 'facil' || Math.random() < .6)) return { cell: c }; }
+  if (Math.random() < rnd) return { cell: Kit.pick(ms) };
+  const maxD = st.u ? { facil: 1, medio: 3, dificil: 12 }[lv] : 9, deadline = st.u && lv === 'dificil' ? Date.now() + 1200 : 0;
+  let order = ms.slice(), best = ms[0];
+  for (let d = deadline ? 1 : maxD; d <= maxD; d++) {
+    try {
+      // o sorteio (noise) só entra em valores exatos: a janela fica NOISE abaixo do melhor valor até agora
+      const NOISE = st.u ? 4 : 0.5;
+      let a = -Infinity, bestSc = -Infinity, cand = null;
+      const scored = order.map(c => {
+        const n = cloneSt(st), r = place(n, c, m);
+        const raw = r.win ? WIN : r.draw ? 0 : -negamax(n, 1 - m, d - 1, -Infinity, -(a - NOISE), deadline, 1);
+        if (raw > a) a = raw;
+        const sc = raw + Math.random() * NOISE;
+        if (sc > bestSc) { bestSc = sc; cand = c; }
+        return [sc, c];
+      });
+      best = cand ?? best;
+      order = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+      if (a > WIN / 2) break;
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return { cell: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', SIZE = 900, M = 14;
+let svg, lastS = null, lastCtx = null, api = null, pend = -1;   // pend: casa escolhida no Ultimate, esperando confirmação
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function drawMark(g, m, cx, cy, s, opacity = 1, wide = 0.12) {
+  const sw = s * wide;
+  if (m === 0) el('path', { d: `M${cx - s / 2} ${cy - s / 2}L${cx + s / 2} ${cy + s / 2}M${cx + s / 2} ${cy - s / 2}L${cx - s / 2} ${cy + s / 2}`,
+    stroke: MCOL[0], 'stroke-width': sw, 'stroke-linecap': 'round', opacity }, g);
+  else el('circle', { cx, cy, r: s / 2, fill: 'none', stroke: MCOL[1], 'stroke-width': sw, opacity }, g);
+}
+// geometria: casa -> retângulo
+function cellRect(S, c) {
+  const inner = SIZE - 2 * M;
+  if (!ult(S)) { const u = inner / 3; return [M + (c % 3) * u, M + Math.floor(c / 3) * u, u]; }
+  const k = Math.floor(c / 9), i = c % 9, big = inner / 3, gap = 8, u = (big - 2 * gap) / 3;
+  return [M + (k % 3) * big + gap + (i % 3) * u, M + Math.floor(k / 3) * big + gap + Math.floor(i / 3) * u, u];
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-label': 'Tabuleiro do jogo da velha' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  reset() { pend = -1; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    svg.innerHTML = '';
+    el('rect', { x: 0, y: 0, width: SIZE, height: SIZE, rx: 22, fill: '#fff' }, svg);
+    const U = ult(S), inner = SIZE - 2 * M, st = { u: U, b: S.b, w: S.w, nx: S.nx };
+    const legal = ctx.canAct ? new Set(moves(st)) : new Set();
+    if (U) {
+      const big = inner / 3;
+      for (let k = 0; k < 9; k++) {           // tabuleiros pequenos
+        const x = M + (k % 3) * big, y = M + Math.floor(k / 3) * big;
+        const allowed = S.phase === 'play' && S.w[k] === -1 && (S.nx === -1 || S.nx === k);
+        el('rect', { x: x + 5, y: y + 5, width: big - 10, height: big - 10, rx: 14,
+          fill: allowed ? (ctx.canAct ? '#fff4c2' : '#f4f1e6') : S.w[k] === 0 ? '#fdecec' : S.w[k] === 1 ? '#e6effc' : '#f5f6f7',
+          stroke: allowed && ctx.canAct ? '#f0b400' : 'none', 'stroke-width': 5, class: allowed && ctx.canAct ? 'pulse' : '' }, svg);
+        const [cx0, cy0, u] = cellRect(S, k * 9);
+        const g = el('g', { stroke: '#9aa5ad', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+        for (let j = 1; j < 3; j++) {
+          el('line', { x1: cx0 + j * u, y1: cy0 + 4, x2: cx0 + j * u, y2: cy0 + 3 * u - 4 }, g);
+          el('line', { x1: cx0 + 4, y1: cy0 + j * u, x2: cx0 + 3 * u - 4, y2: cy0 + j * u }, g);
+        }
+      }
+      const g = el('g', { stroke: '#37474f', 'stroke-width': 8, 'stroke-linecap': 'round' }, svg);
+      for (let j = 1; j < 3; j++) {
+        el('line', { x1: M + j * big, y1: M + 6, x2: M + j * big, y2: SIZE - M - 6 }, g);
+        el('line', { x1: M + 6, y1: M + j * big, x2: SIZE - M - 6, y2: M + j * big }, g);
+      }
+    } else {
+      const u = inner / 3, g = el('g', { stroke: '#37474f', 'stroke-width': 10, 'stroke-linecap': 'round' }, svg);
+      for (let j = 1; j < 3; j++) {
+        el('line', { x1: M + j * u, y1: M + 20, x2: M + j * u, y2: SIZE - M - 20 }, g);
+        el('line', { x1: M + 20, y1: M + j * u, x2: SIZE - M - 20, y2: M + j * u }, g);
+      }
+    }
+    // último lance
+    if (S.last !== null && S.last !== undefined) { const [x, y, u] = cellRect(S, S.last);
+      el('rect', { x: x + 4, y: y + 4, width: u - 8, height: u - 8, rx: 8, fill: '#fff1b8' }, svg); }
+    // marcas
+    S.b.forEach((m, c) => { if (m < 0) return; const [x, y, u] = cellRect(S, c);
+      const faded = U && S.w[Math.floor(c / 9)] !== -1;
+      drawMark(svg, m, x + u / 2, y + u / 2, u * .56, faded ? .35 : 1); });
+    // Ultimate: marca escolhida esperando o segundo toque
+    if (U && pend >= 0 && ctx.canAct) { const [x, y, u] = cellRect(S, pend);
+      el('rect', { x: x + 2, y: y + 2, width: u - 4, height: u - 4, rx: 8, fill: '#c8e6c9', stroke: '#2e7d32', 'stroke-width': 4 }, svg);
+      drawMark(svg, markOf(S, S.turn), x + u / 2, y + u / 2, u * .56, .45); }
+    // casas onde dá para jogar (só no clássico, um ponto discreto)
+    if (!U && ctx.canAct) legal.forEach(c => { const [x, y, u] = cellRect(S, c);
+      el('circle', { cx: x + u / 2, cy: y + u / 2, r: 8, fill: '#b0bec5' }, svg); });
+    // tabuleiros ganhos: marca grande
+    if (U) S.w.forEach((w, k) => { if (w < 0 || w > 1) return; const big = inner / 3;
+      drawMark(svg, w, M + (k % 3) * big + big / 2, M + Math.floor(k / 3) * big + big / 2, big * .62, .9, .1); });
+    // linha da vitória
+    if (S.phase === 'end' && S.winner.length === 1) {
+      const m = markOf(S, S.winner[0]);
+      const l = U ? lineWin(j => S.w[j], m) : lineWin(i => S.b[i], m);
+      if (l) {
+        const ctr = i => { if (U) { const big = inner / 3; return [M + (i % 3) * big + big / 2, M + Math.floor(i / 3) * big + big / 2]; }
+          const [x, y, u] = cellRect(S, i); return [x + u / 2, y + u / 2]; };
+        const [x1, y1] = ctr(l[0]), [x2, y2] = ctr(l[2]);
+        el('line', { x1, y1, x2, y2, stroke: '#2e7d32', 'stroke-width': 16, 'stroke-linecap': 'round', opacity: .8 }, svg);
+      }
+    }
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const n = S.b.length;
+  let hit = -1;
+  for (let c = 0; c < n; c++) { const [cx, cy, u] = cellRect(S, c); if (x >= cx && x < cx + u && y >= cy && y < cy + u) { hit = c; break; } }
+  if (hit < 0) { if (ult(S)) api.toast('Toque numa casa de um tabuleiro destacado.'); return; }
+  const legal = moves({ u: ult(S), b: S.b, w: S.w, nx: S.nx });
+  if (legal.includes(hit)) {
+    if (!ult(S) || hit === pend) { pend = -1; ctx.act({ cell: hit }); return; }
+    pend = hit; view.render(S, ctx);                  // Ultimate: casas pequenas, confirma com um segundo toque
+    document.getElementById('msg').textContent = 'Toque de novo na mesma casa para confirmar.';
+    return;
+  }
+  if (S.b[hit] >= 0) api.toast('Essa casa já está marcada.');
+  else api.toast(S.nx >= 0 ? 'Você precisa jogar no tabuleiro destacado.' : 'Esse tabuleiro já terminou. Escolha um destacado.');
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'velha', nome: 'Jogo da Velha', sub: 'Clássico 3×3 ou Ultimate (9 em 1) · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  options: [{ id: 'modo', label: 'Modo', type: 'select', def: 'classico',
+    values: [['classico', 'Clássico 3×3'], ['ultimate', 'Ultimate (9 em 1)']] }],
+  howto: `<ul>
+    <li><b>Clássico:</b> cada um marca ✕ ou ◯ numa casa vazia. Vence quem fizer 3 em linha (horizontal, vertical ou diagonal).</li>
+    <li><b>Ultimate:</b> o tabuleiro tem 9 jogos da velha pequenos. A <b>posição da casa</b> em que você joga define <b>em qual tabuleiro pequeno o adversário joga</b> (ex.: jogou no canto direito de cima → o outro joga no tabuleiro do canto direito de cima).</li>
+    <li>Fazer 3 em linha num tabuleiro pequeno ganha esse tabuleiro. Vence quem ganhar 3 tabuleiros pequenos em linha.</li>
+    <li>Se você for mandado para um tabuleiro já terminado, pode jogar em qualquer tabuleiro aberto (destacados em amarelo).</li>
+    <li>Escolha o modo em <b>Regras da partida</b> (ou na sala online). A cada nova partida, quem começa troca.</li></ul>`,
+  color: (S, i) => MCOL[markOf(S, i)],
+  colorName: (S, i) => markOf(S, i) === 0 ? 'xis' : 'bola',
+  newGame(S) {
+    const u = S.opt.modo === 'ultimate', xs = S.starter % 2;
+    return { xs, turn: xs, b: Array(u ? 81 : 9).fill(-1), w: u ? Array(9).fill(-1) : null, nx: -1, last: null, hist: [] };
+  },
+  apply(S, a, actor) {
+    const st = { u: ult(S), b: S.b, w: S.w, nx: S.nx };
+    if (!Number.isInteger(a.cell) || !moves(st).includes(a.cell)) return false;
+    const m = markOf(S, actor), r = place(st, a.cell, m);
+    S.nx = st.nx; S.last = a.cell; S.hist.push(a.cell);
+    if (r.win) S.winner = [actor];
+    else if (r.draw) S.winner = [];
+    else S.turn = 1 - actor;
+    return true;
+  },
+  randomAction(S) { const ms = moves({ u: ult(S), b: S.b, w: S.w, nx: S.nx }); return ms.length ? { cell: Kit.pick(ms) } : null; },
+  prompt(S) {
+    const mk = MARK[markOf(S, S.turn)];
+    if (!ult(S)) return `Sua vez (${mk}): toque numa casa vazia.`;
+    return S.nx >= 0 ? `Sua vez (${mk}): jogue no tabuleiro destacado.` : `Sua vez (${mk}): jogue em qualquer tabuleiro destacado.`;
+  },
+  playerInfo(S, i) {
+    const m = markOf(S, i);
+    return `<span style="color:${MCOL[m]};font-weight:800">${MARK[m]}</span>` + (ult(S) ? `<span>🔲 ${S.w.filter(v => v === m).length}</span>` : '');
+  },
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 450 },
+  view,
+  record(S) { return { hist: S.hist, xis: S.xs, modo: S.opt.modo }; }
+});
+</script>
+</body>
+</html>

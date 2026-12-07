@@ -148,11 +148,14 @@ function cpuChoose(S, lv) {
   let best = moves[0];
   for (let d = L.ms ? 2 : L.depth; d <= L.depth; d++) {
     try {
-      let a = -Infinity, cand = null;
+      // o sorteio (noise) só entra em valores exatos: a janela fica noise abaixo do melhor valor até agora
+      let a = -Infinity, bestSc = -Infinity, cand = null;
       const scored = moves.map(m => {
-        const v = -negamax(play(S.b, m, col), 1 - col, d - 1, -Infinity, -a, deadline, 1) + Math.random() * L.noise;
-        if (v > a) { a = v; cand = m; }
-        return [v, m];
+        const raw = -negamax(play(S.b, m, col), 1 - col, d - 1, -Infinity, -(a - L.noise), deadline, 1);
+        if (raw > a) a = raw;
+        const sc = raw + Math.random() * L.noise;
+        if (sc > bestSc) { bestSc = sc; cand = m; }
+        return [sc, m];
       });
       best = cand || best;
       moves = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);

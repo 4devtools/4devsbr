@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Jogo da Velha de Totens online – empilhe e bloqueie</title>
-<meta name="description" content="Jogo da velha com totens que se empilham: cubra o totem do adversário, mova suas pilhas e faça a linha com a cor do topo. 3×3, 4×4 ou 5×5, com um amigo ou contra o computador.">
+<meta name="description" content="Jogo da velha com totens que se empilham: coloque até 3 de uma vez, cubra o adversário, mova seus totens e faça a linha com a cor do topo. 3×3, 4×4 ou 5×5, com um amigo ou contra o computador.">
 <meta name="theme-color" content="#4a3f6b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -20,15 +20,17 @@
 <script>
 'use strict';
 /* ================= REGRAS =================
-   Tabuleiro N×N (3, 4 ou 5); altura máxima da pilha H = N; cada jogador tem N+(N-1)+…+1 totens.
+   Tabuleiro N×N (3, 4 ou 5); pilha de no máximo 3 totens; cada jogador tem N+2 totens (opção: ±1).
    S.c[casa] = pilha (de baixo para cima) com o lugar (0 ou 1) dono de cada totem; S.r = totens na reserva.
-   Na vez: colocar um totem da reserva em qualquer casa com pilha < H, ou mover k totens do topo de uma
-   pilha cujo topo é seu (só os da sua cor seguidos no topo, e a casa nunca fica vazia: k ≤ altura − 1)
-   para outra casa, sem passar de H. Vale a cor do topo: L tops iguais em linha ganham.
-   Se o lance deixar linha para os dois, ganha quem jogou; se só o adversário (descobriu), ganha o adversário. */
-const COL = ['#1e6fd9', '#e53935'], CNAME = ['azul', 'vermelho'];
-const N_ = S => S.opt.tab, H_ = S => S.opt.tab, L_ = S => (S.opt.seq && S.opt.seq < S.opt.tab ? S.opt.seq : S.opt.tab);
-const total = n => n * (n + 1) / 2;
+   Na vez, uma das ações:
+   - colocar 1, 2 ou 3 totens da reserva, todos empilhados na mesma casa (sem passar de 3);
+   - mover o totem do topo de uma pilha, se for seu, para uma casa vizinha (inclusive diagonal) com pilha < 3.
+     A casa de origem pode ficar vazia.
+   Vale a cor do topo: L tops iguais em linha ganham (L = 3; 4 no 5×5). Se o lance formar linha para os dois, empate;
+   se só a do adversário (descobriu), ganha o adversário. Sem lance, passa a vez. */
+const COL = ['#1e6fd9', '#e53935'], CNAME = ['azul', 'vermelho'], H = 3;
+const N_ = S => S.opt.tab, L_ = S => Math.min(S.opt.seq || (S.opt.tab === 5 ? 4 : 3), S.opt.tab);
+const total = (n, d) => n + 2 + (d || 0), Q_ = S => S.opt.col || 3;
 const LINES = {};
 function lines(n, l) {
   const k = n + ':' + l;
@@ -43,41 +45,39 @@ function lines(n, l) {
     }
   return (LINES[k] = out);
 }
-const stOf = S => ({ n: N_(S), h: H_(S), l: L_(S), c: S.c, r: S.r });
-const cloneSt = st => ({ n: st.n, h: st.h, l: st.l, c: st.c.map(a => a.slice()), r: st.r.slice() });
+const stOf = S => ({ n: N_(S), l: L_(S), q: Q_(S), c: S.c, r: S.r });
+const cloneSt = st => ({ n: st.n, l: st.l, q: st.q, c: st.c.map(a => a.slice()), r: st.r.slice() });
 const topOf = a => a.length ? a[a.length - 1] : -1;
-function runOf(a, s) { let k = 0; for (let i = a.length - 1; i >= 0 && a[i] === s; i--) k++; return k; }
-const maxTake = (a, s) => Math.min(runOf(a, s), a.length - 1);     // a casa nunca fica vazia
+const adj = (n, f, t) => f !== t && Math.abs(f % n - t % n) <= 1 && Math.abs(Math.floor(f / n) - Math.floor(t / n)) <= 1;
+const maxPut = (st, c, s) => Math.min(st.q, st.r[s], H - st.c[c].length);
+const dests = (st, f) => { const out = []; for (let t = 0; t < st.c.length; t++) if (adj(st.n, f, t) && st.c[t].length < H) out.push(t); return out; };
 function acts(st, s) {
   const out = [], nn = st.n * st.n;
-  if (st.r[s] > 0) for (let c = 0; c < nn; c++) if (st.c[c].length < st.h) out.push({ p: c });
-  for (let f = 0; f < nn; f++) {
-    const mk = maxTake(st.c[f], s);
-    for (let k = 1; k <= mk; k++) for (let t = 0; t < nn; t++)
-      if (t !== f && st.c[t].length + k <= st.h) out.push({ f, t, k });
-  }
+  for (let c = 0; c < nn; c++) for (let q = 1, m = maxPut(st, c, s); q <= m; q++) out.push({ p: c, q });
+  for (let f = 0; f < nn; f++) if (topOf(st.c[f]) === s) for (const t of dests(st, f)) out.push({ f, t });
   return out;
 }
 function legal(st, a, s) {
   const nn = st.n * st.n, ok = c => Number.isInteger(c) && c >= 0 && c < nn;
-  if (a.p !== undefined) return ok(a.p) && st.r[s] > 0 && st.c[a.p].length < st.h;
-  return ok(a.f) && ok(a.t) && a.f !== a.t && Number.isInteger(a.k) && a.k >= 1 &&
-    a.k <= maxTake(st.c[a.f], s) && st.c[a.t].length + a.k <= st.h;
+  if (a.p !== undefined) return ok(a.p) && Number.isInteger(a.q) && a.q >= 1 && a.q <= maxPut(st, a.p, s);
+  return ok(a.f) && ok(a.t) && adj(st.n, a.f, a.t) && topOf(st.c[a.f]) === s && st.c[a.t].length < H;
 }
 function doAct(st, a, s) {
-  if (a.p !== undefined) { st.c[a.p].push(s); st.r[s]--; return; }
-  const src = st.c[a.f]; st.c[a.t].push(...src.splice(src.length - a.k, a.k));
+  if (a.p !== undefined) { for (let i = 0; i < a.q; i++) st.c[a.p].push(s); st.r[s] -= a.q; return; }
+  st.c[a.t].push(st.c[a.f].pop());
 }
-// linhas completas: devolve { s: vencedor ou -1, line }
+// linhas completas depois do lance de 'mover': { s: vencedor, -1 (ninguém) ou -2 (empate: os dois), lines }
 function winnerOf(st, mover) {
-  let other = null;
+  const mine = [], other = [];
   for (const ln of lines(st.n, st.l)) {
     const t = topOf(st.c[ln[0]]);
     if (t < 0 || !ln.every(i => topOf(st.c[i]) === t)) continue;
-    if (t === mover) return { s: mover, line: ln };
-    other = other || { s: t, line: ln };
+    (t === mover ? mine : other).push(ln);
   }
-  return other || { s: -1 };
+  if (mine.length && other.length) return { s: -2, lines: [mine[0], other[0]] };
+  if (mine.length) return { s: mover, lines: [mine[0]] };
+  if (other.length) return { s: 1 - mover, lines: [other[0]] };
+  return { s: -1 };
 }
 const keyOf = (st, turn) => turn + '|' + st.r.join(',') + '|' + st.c.map(a => a.join('')).join('/');
 
@@ -99,22 +99,23 @@ function evalSt(st, s) {
   }
   for (const a of st.c) {
     if (!a.length) continue;
-    const t = a[a.length - 1];
-    sc += t === s ? 3 : -3;                       // casas no seu controle
-    for (let i = 0; i < a.length - 1; i++) if (a[i] !== t) sc += t === s ? 1 : -1;   // totens presos sob o topo
+    const t = a[a.length - 1], sg = t === s ? 1 : -1;
+    sc += 3 * sg;                                       // casa no seu controle
+    if (a.length === H) sc += 4 * sg;                    // pilha cheia: ninguém mais cobre
+    for (let i = 0; i < a.length - 1; i++) if (a[i] !== t) sc += sg;   // totens presos sob o topo
   }
-  return sc + (st.r[s] - st.r[1 - s]) * 0.5;
+  return sc + (st.r[s] - st.r[1 - s]) * 1.5;
 }
+const score = (w, s, ply) => w === s ? WIN - ply : w === 1 - s ? -(WIN - ply) : w === -2 ? 0 : null;
 function negamax(st, s, d, a, b, deadline, ply) {
   if (d === 0) return evalSt(st, s);
   if (deadline && Date.now() > deadline) throw 'tempo';
   const as = acts(st, s);
-  if (!as.length) return evalSt(st, s);
+  if (!as.length) return -negamax(st, 1 - s, d - 1, -b, -a, deadline, ply + 1);   // passa a vez
   let best = -Infinity;
   for (const x of as) {
     const n = cloneSt(st); doAct(n, x, s);
-    const w = winnerOf(n, s).s;
-    const v = w === s ? WIN - ply : w === 1 - s ? -(WIN - ply) : -negamax(n, 1 - s, d - 1, -b, -a, deadline, ply + 1);
+    const v = score(winnerOf(n, s).s, s, ply) ?? -negamax(n, 1 - s, d - 1, -b, -a, deadline, ply + 1);
     if (v > best) best = v;
     if (v > a) a = v;
     if (a >= b) break;
@@ -134,8 +135,7 @@ function cpuChoose(S, lv) {
       let a = -Infinity, bestSc = -Infinity, cand = null;
       const scored = order.map(x => {
         const n = cloneSt(st); doAct(n, x, s);
-        const w = winnerOf(n, s).s;
-        const raw = w === s ? WIN : w === 1 - s ? -WIN : -negamax(n, 1 - s, d - 1, -Infinity, -(a - NOISE), d > 1 ? deadline : 0, 1);
+        const raw = score(winnerOf(n, s).s, s, 0) ?? -negamax(n, 1 - s, d - 1, -Infinity, -(a - NOISE), d > 1 ? deadline : 0, 1);
         if (raw > a) a = raw;
         const sc = raw + Math.random() * NOISE;
         if (sc > bestSc) { bestSc = sc; cand = x; }
@@ -151,7 +151,9 @@ function cpuChoose(S, lv) {
 
 /* ================= TABULEIRO (SVG) ================= */
 const NS = 'http://www.w3.org/2000/svg', W = 900, HT = 1040, M = 14, TY = 918;
-let svg, lastS = null, lastCtx = null, api = null, sel = null;   // sel: 'r' (reserva) ou { f, k }
+let svg, lastS = null, lastCtx = null, api = null;
+// ui: null | { p, q } (colocando q totens na casa p) | { f } (pegou o topo de f) | { f, t } (vai mover de f para t)
+let ui = null;
 function el(tag, attrs, parent, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -161,29 +163,43 @@ function el(tag, attrs, parent, text) {
 }
 function cellRect(S, c) { const n = N_(S), u = (W - 2 * M) / n; return [M + (c % n) * u, M + Math.floor(c / n) * u, u]; }
 const trayRect = i => [M + i * (W - 2 * M) / 2 + 6, TY, (W - 2 * M) / 2 - 12, HT - TY - 10];
-function totem(g, S, seat, cx, cy, s, hl) {
+function totem(g, S, seat, cx, cy, s, hl, op) {
+  const gg = op ? el('g', { opacity: op }, g) : g;
   el('rect', { x: cx - s / 2, y: cy - s / 2, width: s, height: s, rx: s * .2, fill: COL[seat],
-    stroke: hl ? '#2e7d32' : 'rgba(0,0,0,.35)', 'stroke-width': hl ? 9 : 3 }, g);
-  el('rect', { x: cx - s * .36, y: cy - s * .36, width: s * .72, height: s * .72, rx: s * .16, fill: 'rgba(255,255,255,.88)' }, g);
-  el('text', { x: cx, y: cy + s * .03, 'font-size': s * .5, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g,
+    stroke: hl ? '#2e7d32' : 'rgba(0,0,0,.35)', 'stroke-width': hl ? 9 : 3 }, gg);
+  el('rect', { x: cx - s * .36, y: cy - s * .36, width: s * .72, height: s * .72, rx: s * .16, fill: 'rgba(255,255,255,.88)' }, gg);
+  el('text', { x: cx, y: cy + s * .03, 'font-size': s * .5, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, gg,
     (S.players[seat] && S.players[seat].avatar) || '');
 }
-function drawStack(g, S, a, x, y, u, nHl) {
-  const H = H_(S), s = u * .5, d = u * .3 / Math.max(1, H - 1), cx = x + u / 2, base = y + u / 2 + u * .15;
-  a.forEach((seat, j) => {
-    const cy = base - j * d, top = j === a.length - 1, hl = nHl && j >= a.length - nHl;
-    if (top) totem(g, S, seat, cx, cy, s, hl);
-    else el('rect', { x: cx - s / 2, y: cy - s / 2, width: s, height: s, rx: s * .2, fill: COL[seat],
+// pilha como fica na tela: com os totens que o jogador está colocando/movendo (marcados como "novos")
+function shown(S, c) {
+  const a = S.c[c].map(seat => ({ seat })), s = S.turn;
+  if (!ui) return a;
+  if (ui.p === c) for (let i = 0; i < ui.q; i++) a.push({ seat: s, ghost: 1 });
+  if (ui.f === c) { if (ui.t !== undefined) a.pop(); else a[a.length - 1].hl = 1; }
+  if (ui.t === c) a.push({ seat: s, ghost: 1 });
+  return a;
+}
+function drawStack(g, S, a, x, y, u) {
+  const s = u * .5, d = u * .3 / (H - 1), cx = x + u / 2, base = y + u / 2 + u * .15;
+  a.forEach((o, j) => {
+    const cy = base - j * d, op = o.ghost ? .7 : 0, hl = o.ghost || o.hl;
+    if (j === a.length - 1) totem(g, S, o.seat, cx, cy, s, hl, op);
+    else el('rect', { x: cx - s / 2, y: cy - s / 2, width: s, height: s, rx: s * .2, fill: COL[o.seat], opacity: op || 1,
       stroke: hl ? '#2e7d32' : 'rgba(0,0,0,.45)', 'stroke-width': hl ? 9 : 3 }, g);
   });
-  if (a.length > 1) el('text', { x: x + u - 12, y: y + u - 10, 'font-size': Math.min(36, u * .14), 'font-weight': 800, fill: '#5c5873',
-    'text-anchor': 'end' }, g, a.length + '/' + H);
+  if (a.length > 1) el('text', { x: x + u - 12, y: y + u - 10, 'font-size': Math.min(36, u * .14), 'font-weight': 800,
+    fill: a.length === H ? '#4a3f6b' : '#5c5873', 'text-anchor': 'end' }, g, a.length === H ? '🔒' : a.length + '/' + H);
 }
-function targets(S) {
-  const st = stOf(S), out = new Set();
-  if (sel === 'r') { if (st.r[S.turn] > 0) st.c.forEach((a, c) => { if (a.length < st.h) out.add(c); }); }
-  else if (sel) st.c.forEach((a, c) => { if (c !== sel.f && a.length + sel.k <= st.h) out.add(c); });
-  return out;
+const targets = S => new Set(ui && ui.f !== undefined ? dests(stOf(S), ui.f) : []);
+function setButtons(S, ctx) {
+  const row = document.getElementById('actRow'), ok = document.getElementById('btnOk');
+  if (!row) return;
+  const on = ctx.canAct && S.phase === 'play';
+  row.classList.toggle('hidden', !on);
+  ok.disabled = !ui || (ui.p === undefined && ui.t === undefined);
+  document.getElementById('btnUndo').disabled = !ui;
+  ok.textContent = '✔ ' + (!ui || ok.disabled ? 'Confirmar jogada' : ui.p !== undefined ? `Colocar ${ui.q} ${ui.q > 1 ? 'totens' : 'totem'}` : 'Mover totem');
 }
 const view = {
   mount(box, a) {
@@ -194,24 +210,34 @@ const view = {
       const pt = p.matrixTransform(svg.getScreenCTM().inverse());
       onTap(pt.x, pt.y);
     });
+    document.getElementById('gameTop').innerHTML = `<div class="row hidden" id="actRow">
+      <button class="sec small" style="flex:1" id="btnUndo">↩ Cancelar</button>
+      <button class="ok small" style="flex:2" id="btnOk" disabled>✔ Confirmar jogada</button></div>`;
+    document.getElementById('btnUndo').onclick = () => { ui = null; refresh(); };
+    document.getElementById('btnOk').onclick = () => {
+      if (!lastS || !ui || !lastCtx.canAct) return;
+      const a = ui.p !== undefined ? { p: ui.p, q: ui.q } : ui.t !== undefined ? { f: ui.f, t: ui.t } : null;
+      if (!a) return;
+      ui = null; lastCtx.act(a);
+    };
   },
-  reset() { sel = null; },
+  reset() { ui = null; },
   render(S, ctx) {
     lastS = S; lastCtx = ctx;
-    if (!ctx.canAct || S.phase !== 'play') sel = null;
+    if (!ctx.canAct || S.phase !== 'play') ui = null;
     svg.innerHTML = '';
     el('rect', { x: 0, y: 0, width: W, height: W, rx: 22, fill: '#fff' }, svg);
     const n = N_(S), tg = targets(S), last = S.last || {};
     for (let c = 0; c < n * n; c++) {
       const [x, y, u] = cellRect(S, c);
-      const isLast = c === last.p || c === last.t || c === last.f;
+      const isLast = c === last.p || c === last.t || c === last.f, isSel = ui && (ui.f === c || ui.p === c);
       el('rect', { x: x + 4, y: y + 4, width: u - 8, height: u - 8, rx: 12,
-        fill: sel && sel !== 'r' && sel.f === c ? '#dff3e6' : isLast ? '#fff1b8' : (c + Math.floor(c / n)) % 2 ? '#f1f0f6' : '#f7f6fa', stroke: '#d7d4e2', 'stroke-width': 2 }, svg);
+        fill: isSel ? '#dff3e6' : isLast ? '#fff1b8' : (c + Math.floor(c / n)) % 2 ? '#f1f0f6' : '#f7f6fa', stroke: '#d7d4e2', 'stroke-width': 2 }, svg);
     }
     for (let c = 0; c < n * n; c++) {
       const [x, y, u] = cellRect(S, c);
-      drawStack(svg, S, S.c[c], x, y, u, sel && sel !== 'r' && sel.f === c ? sel.k : 0);
-      if (tg.has(c)) {
+      drawStack(svg, S, shown(S, c), x, y, u);
+      if (tg.has(c) && ui.t !== c) {
         el('rect', { x: x + 6, y: y + 6, width: u - 12, height: u - 12, rx: 12, fill: 'none', stroke: '#2e7d32', 'stroke-width': 5,
           'stroke-dasharray': '14 10', class: 'pulse' }, svg);
         if (!S.c[c].length) el('circle', { cx: x + u / 2, cy: y + u / 2, r: u * .07, fill: '#2e7d32', opacity: .55 }, svg);
@@ -219,63 +245,76 @@ const view = {
     }
     // reservas
     for (let i = 0; i < 2; i++) {
-      const [x, y, w, h] = trayRect(i), mine = ctx.canAct && S.turn === i;
-      el('rect', { x, y, width: w, height: h, rx: 16, fill: sel === 'r' && mine ? '#dff3e6' : '#fff',
-        stroke: sel === 'r' && mine ? '#2e7d32' : S.turn === i && S.phase === 'play' ? COL[i] : '#d7d4e2', 'stroke-width': sel === 'r' && mine ? 6 : 4 }, svg);
-      if (S.r[i] > 0) totem(svg, S, i, x + h / 2 + 8, y + h / 2, h * .72, sel === 'r' && mine);
-      el('text', { x: x + h + 22, y: y + h / 2, 'font-size': 40, 'font-weight': 800, fill: S.r[i] ? '#2b2840' : '#9a97ab',
-        'dominant-baseline': 'central' }, svg, S.r[i] ? '× ' + S.r[i] : 'sem totens');
+      const [x, y, w, h] = trayRect(i), left = S.r[i] - (ui && ui.p !== undefined && S.turn === i ? ui.q : 0);
+      el('rect', { x, y, width: w, height: h, rx: 16, fill: '#fff',
+        stroke: S.turn === i && S.phase === 'play' ? COL[i] : '#d7d4e2', 'stroke-width': 4 }, svg);
+      if (left > 0) totem(svg, S, i, x + h / 2 + 8, y + h / 2, h * .72);
+      el('text', { x: x + h + 22, y: y + h / 2, 'font-size': 40, 'font-weight': 800, fill: left ? '#2b2840' : '#9a97ab',
+        'dominant-baseline': 'central' }, svg, left ? '× ' + left : 'sem totens');
     }
-    // linha da vitória
-    if (S.phase === 'end' && S.wl) {
-      const ctr = c => { const [x, y, u] = cellRect(S, c), H = H_(S); return [x + u / 2, y + u / 2 + u * .15 - (S.c[c].length - 1) * u * .3 / Math.max(1, H - 1)]; };
-      const [x1, y1] = ctr(S.wl[0]), [x2, y2] = ctr(S.wl[S.wl.length - 1]);
+    // linha(s) da vitória (ou do empate)
+    const wls = S.phase === 'end' ? (S.wls || (S.wl ? [S.wl] : [])) : [];
+    wls.forEach(ln => {
+      const ctr = c => { const [x, y, u] = cellRect(S, c); return [x + u / 2, y + u / 2 + u * .15 - (S.c[c].length - 1) * u * .3 / (H - 1)]; };
+      const [x1, y1] = ctr(ln[0]), [x2, y2] = ctr(ln[ln.length - 1]);
       el('line', { x1, y1, x2, y2, stroke: '#2e7d32', 'stroke-width': 18, 'stroke-linecap': 'round', opacity: .75 }, svg);
-    }
+    });
+    setButtons(S, ctx);
   }
 };
 function msg(t) { const m = document.getElementById('msg'); if (m) m.textContent = t; }
+function refresh() {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  view.render(S, ctx);
+  if (ctx.canAct && S.phase === 'play') msg((ctx.mode === 'local' ? ctx.who(S.turn) + ': ' : '') + promptOf(S));
+}
 function onTap(x, y) {
   const S = lastS, ctx = lastCtx;
   if (!S) return;
   if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
   if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
-  const s = S.turn, st = stOf(S), redraw = t => { view.render(S, ctx); if (t) msg(t); };
-  if (y >= TY) {                                      // reserva
-    const [tx, , tw] = trayRect(s);
-    if (x < tx || x > tx + tw) { api.toast('Essa é a reserva do adversário.'); return; }
-    if (!st.r[s]) { api.toast('Seus totens da reserva acabaram: mova uma pilha.'); return; }
-    sel = sel === 'r' ? null : 'r';
-    return redraw(sel ? 'Toque na casa onde quer colocar o totem.' : '');
-  }
-  const n = st.n, u = (W - 2 * M) / n, cx = Math.floor((x - M) / u), cy = Math.floor((y - M) / u);
+  if (y >= TY) { api.toast('Toque numa casa do tabuleiro para colocar totens da reserva.'); return; }
+  const s = S.turn, st = stOf(S), n = st.n, u = (W - 2 * M) / n, cx = Math.floor((x - M) / u), cy = Math.floor((y - M) / u);
   if (cx < 0 || cy < 0 || cx >= n || cy >= n) return;
-  const c = cy * n + cx;
-  if (sel && targets(S).has(c)) {
-    const a = sel === 'r' ? { p: c } : { f: sel.f, t: c, k: sel.k };
-    sel = null; ctx.act(a); return;
+  const c = cy * n + cx, mp = maxPut(st, c, s);
+  // pegou um totem: toque numa vizinha escolhe o destino (ou troca de destino)
+  if (ui && ui.f !== undefined && c !== ui.f && targets(S).has(c)) { ui = { f: ui.f, t: c }; return refresh(); }
+  // colocando nesta casa: mais um totem
+  if (ui && ui.p === c) {
+    if (ui.q < mp) ui = { p: c, q: ui.q + 1 };
+    else api.toast(mp < st.q && st.r[s] < st.q ? `Você só tem ${st.r[s]} na reserva.` : mp < st.q ? 'A pilha não pode passar de 3 totens.' : `No máximo ${st.q} totens por vez.`);
+    return refresh();
   }
-  const mk = maxTake(st.c[c], s);
-  if (sel && sel !== 'r' && sel.f === c) {           // mesma pilha: leva mais um totem (ou cancela)
-    sel = sel.k < mk ? { f: c, k: sel.k + 1 } : null;
-    return redraw(sel ? `Levando ${sel.k} totens. Toque no destino.` : 'Seleção cancelada.');
+  // tocou de novo no totem que pegou: passa a colocar da reserva nessa casa
+  if (ui && ui.f === c) {
+    if (mp > 0) ui = { p: c, q: 1 };
+    else { ui = null; api.toast(st.r[s] ? 'A pilha não pode passar de 3 totens.' : 'Seus totens da reserva acabaram.'); }
+    return refresh();
   }
-  if (mk > 0) {
-    sel = { f: c, k: 1 };
-    return redraw(mk > 1 ? `Toque no destino. Toque de novo na pilha para levar mais totens (até ${mk}).` : 'Toque na casa de destino.');
-  }
-  if (st.r[s] > 0 && st.c[c].length < st.h) { sel = null; ctx.act({ p: c }); return; }
-  if (st.c[c].length >= st.h) api.toast('Essa pilha já está na altura máxima.');
-  else if (topOf(st.c[c]) === s) api.toast('Um totem sozinho não pode sair: a casa não pode ficar vazia.');
-  else if (st.c[c].length) api.toast('Você só pode mover totens da sua cor que estejam no topo.');
-  else api.toast('Seus totens da reserva acabaram: mova uma pilha.');
+  // novo toque: totem seu no topo e que pode andar → pega; senão coloca da reserva
+  if (topOf(st.c[c]) === s && dests(st, c).length) { ui = { f: c }; return refresh(); }
+  if (mp > 0) { ui = { p: c, q: 1 }; return refresh(); }
+  ui = null; refresh();
+  if (st.c[c].length >= H) api.toast('Essa pilha já tem 3 totens: está travada.');
+  else if (!st.r[s]) api.toast(topOf(st.c[c]) === s ? 'Esse totem não tem casa vizinha livre.' : 'Seus totens da reserva acabaram: mova um totem seu do topo.');
+}
+function promptOf(S) {
+  const pre = S.pass === S.turn ? 'O adversário ficou sem lance. ' : '', st = stOf(S);
+  if (ui && ui.p !== undefined) return pre + (ui.q < maxPut(st, ui.p, S.turn)
+    ? `Colocando ${ui.q}. Toque de novo na casa para pôr mais um, ou confirme.` : `Colocando ${ui.q}. Confirme a jogada.`);
+  if (ui && ui.t !== undefined) return pre + 'Confirme o movimento (ou toque em outra casa vizinha).';
+  if (ui) return pre + (maxPut(st, ui.f, S.turn) ? 'Toque numa casa vizinha para mover este totem, ou de novo nele para colocar da reserva aqui.'
+    : 'Toque numa casa vizinha para mover este totem.');
+  return pre + (S.r[S.turn] > 0 ? 'Toque numa casa para colocar totens, ou num totem seu do topo para movê-lo.' : 'Reserva vazia: toque num totem seu do topo para movê-lo.');
 }
 
 /* ================= JOGO ================= */
-const actText = a => a.p !== undefined ? 'p' + a.p : `m${a.f}>${a.t}x${a.k}`;
+const actText = a => a.p !== undefined ? `p${a.p}x${a.q}` : `m${a.f}>${a.t}`;
 function finish(S, actor) {
   const st = stOf(S), w = winnerOf(st, actor);
-  if (w.s >= 0) { S.winner = [w.s]; S.wl = w.line; return; }
+  if (w.s === -2) { S.winner = []; S.empate = 'duas'; S.wls = w.lines; return; }
+  if (w.s >= 0) { S.winner = [w.s]; S.wls = w.lines; return; }
   const key = keyOf(st, 1 - actor);
   S.seen[key] = (S.seen[key] || 0) + 1;
   if (S.seen[key] >= 3 || S.hist.length >= 300) { S.winner = []; S.empate = S.seen[key] >= 3 ? 'repeticao' : 'limite'; return; }
@@ -287,28 +326,30 @@ Kit.start({
   id: 'totens', nome: 'Velha de Totens', sub: 'Jogo da velha com totens que se empilham · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   options: [
-    { id: 'tab', label: 'Tabuleiro', type: 'select', def: 3,
-      values: [[3, '3×3 · 6 totens cada'], [4, '4×4 · 10 totens cada'], [5, '5×5 · 15 totens cada']] },
+    { id: 'tab', label: 'Tabuleiro', type: 'select', def: 3, values: [[3, '3×3'], [4, '4×4'], [5, '5×5']] },
+    { id: 'tot', label: 'Totens por jogador', type: 'select', def: 0,
+      values: [[0, 'normal (5 · 6 · 7)'], [-1, 'poucos (4 · 5 · 6)'], [1, 'muitos (6 · 7 · 8)']] },
+    { id: 'col', label: 'Colocar de uma vez', type: 'select', def: 3, values: [[3, 'até 3 totens'], [2, 'até 2 totens']] },
     { id: 'seq', label: 'Sequência', type: 'select', def: 0,
-      values: [[0, 'linha inteira'], [4, '4 em linha (no 5×5)'], [3, '3 em linha (no 4×4 e 5×5)']] }],
+      values: [[0, 'padrão (3; 4 no 5×5)'], [3, '3 em linha'], [4, '4 em linha (4×4 e 5×5)']] }],
   howto: `<ul>
-    <li>Cada jogador tem uma reserva de totens: <b>6</b> no 3×3, <b>10</b> no 4×4 e <b>15</b> no 5×5. A pilha pode ter até <b>3</b>, <b>4</b> ou <b>5</b> totens.</li>
-    <li>Na sua vez, <b>coloque</b> um totem da reserva em qualquer casa (vazia ou em cima de qualquer pilha), <b>ou mova</b> totens seus que estejam no topo de uma pilha para outra casa.</li>
-    <li>Só se movem os totens da sua cor que estão seguidos no topo. Quem tem totem no meio da pilha fica preso até descobrirem.</li>
-    <li>A casa nunca fica vazia: um totem sozinho não sai, e de uma pilha toda sua você leva no máximo a altura − 1.</li>
-    <li>Vale a <b>cor do topo</b>. Vence quem fizer a linha (horizontal, vertical ou diagonal) com a sua cor no topo. Se um movimento descobrir a linha do adversário, ele vence (a não ser que você também complete a sua).</li>
-    <li><b>Como jogar:</b> toque numa casa para colocar um totem; toque numa pilha sua para pegá-la (toque de novo para levar mais totens) e depois no destino. Para colocar em cima de uma pilha sua, toque primeiro na sua reserva.</li>
-    <li>Empate se a mesma posição se repetir 3 vezes ou após 300 lances.</li></ul>`,
+    <li>Cada jogador tem uma reserva de totens: <b>5</b> no 3×3, <b>6</b> no 4×4 e <b>7</b> no 5×5 (dá para jogar com um a menos ou a mais). Uma pilha tem no máximo <b>3</b> totens; cheia, fica travada.</li>
+    <li>Na sua vez, faça uma coisa só: <b>coloque</b> 1, 2 ou 3 totens da reserva, todos empilhados na mesma casa (vazia ou em cima de qualquer pilha), <b>ou mova</b> o totem do topo de uma pilha, se for seu, para uma casa vizinha (também na diagonal). A casa de onde ele saiu pode ficar vazia.</li>
+    <li>Totem coberto fica preso até alguém descobri-lo.</li>
+    <li>Vale a <b>cor do topo</b>. Vence quem fizer <b>3 em linha</b> (<b>4</b> no 5×5) com a sua cor no topo, na horizontal, vertical ou diagonal.</li>
+    <li>Se o seu movimento descobrir a linha do adversário, ele vence. Se o lance formar a linha dos dois ao mesmo tempo, é empate.</li>
+    <li><b>Como jogar:</b> toque numa casa para pôr um totem; toque de novo nela para pôr mais um. Para mover, toque num totem seu do topo e depois na casa vizinha. Confira e toque em <b>Confirmar</b> (ou <b>Cancelar</b>).</li>
+    <li>Quem não tiver lance passa a vez. Empate se a mesma posição se repetir 3 vezes ou após 300 lances.</li></ul>`,
   color: (S, i) => COL[i],
   colorName: (S, i) => CNAME[i],
   lobbyColor: i => COL[i],
   newGame(S) {
-    const n = S.opt.tab;
-    return { turn: S.starter % 2, c: Array.from({ length: n * n }, () => []), r: [total(n), total(n)], last: null, hist: [], seen: {}, wl: null, pass: -1 };
+    const n = S.opt.tab, t = total(n, S.opt.tot);
+    return { turn: S.starter % 2, c: Array.from({ length: n * n }, () => []), r: [t, t], last: null, hist: [], seen: {}, wls: null, pass: -1 };
   },
   apply(S, a, actor) {
     const st = stOf(S);
-    const x = a.p !== undefined ? { p: a.p } : { f: a.f, t: a.t, k: a.k };
+    const x = a.p !== undefined ? { p: a.p, q: a.q === undefined ? 1 : a.q } : { f: a.f, t: a.t };
     if (!legal(st, x, actor)) return false;
     doAct(st, x, actor);
     S.pass = -1; S.last = x; S.hist.push(actText(x));
@@ -316,20 +357,16 @@ Kit.start({
     return true;
   },
   randomAction(S) { const as = acts(stOf(S), S.turn); return as.length ? Kit.pick(as) : null; },
-  prompt(S) {
-    const pre = S.pass === S.turn ? 'O adversário ficou sem lance. ' : '';
-    if (sel === 'r') return pre + 'Toque na casa onde quer colocar o totem.';
-    if (sel) return pre + 'Toque na casa de destino.';
-    return pre + (S.r[S.turn] > 0 ? 'Toque numa casa para colocar um totem, ou numa pilha sua para mover.' : 'Reserva vazia: toque numa pilha sua para mover.');
-  },
+  prompt: S => promptOf(S),
   playerInfo(S, i) {
     const tops = S.c.filter(a => topOf(a) === i).length;
     return `<span>reserva ${S.r[i]}</span><span>topo ${tops}</span>`;
   },
-  endNote: S => S.empate === 'repeticao' ? '(posição repetida 3 vezes)' : S.empate === 'limite' ? '(limite de lances)' : S.empate === 'travado' ? '(ninguém tem lance)' : '',
+  endNote: S => S.empate === 'duas' ? '(as duas linhas se formaram no mesmo lance)' : S.empate === 'repeticao' ? '(posição repetida 3 vezes)'
+    : S.empate === 'limite' ? '(limite de lances)' : S.empate === 'travado' ? '(ninguém tem lance)' : '',
   cpu: { levels: LEVELS, choose: cpuChoose, delay: 500 },
   view,
-  record(S) { return { hist: S.hist, tabuleiro: S.opt.tab, sequencia: L_(S) }; }
+  record(S) { return { hist: S.hist, tabuleiro: S.opt.tab, sequencia: L_(S), totens: total(N_(S), S.opt.tot), colocar: Q_(S) }; }
 });
 </script>
 </body>

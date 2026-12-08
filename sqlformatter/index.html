@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="sqlformatter.css">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
 </head>
-<body>
+<body class="tema-sql">
     <header class="topbar">
         <div class="wrap">
             <a class="brand" href="/">4Devs<span>BR</span></a>
@@ -79,6 +79,17 @@
                         <option value="160">160 colunas</option>
                     </select></div>
 
+                <details class="sqlf-mais" id="maisOpcoes">
+                <summary>Mais opções</summary>
+                <div class="sqlf-mais-corpo">
+                <div class="grp"><label for="optLines">Linhas em branco entre comandos</label>
+                    <select id="optLines">
+                        <option value="0">Nenhuma</option>
+                        <option value="1">1 linha</option>
+                        <option value="2">2 linhas</option>
+                        <option value="3">3 linhas</option>
+                    </select></div>
+
                 <div class="grp"><label for="optDialect">Dialeto</label>
                     <select id="optDialect">
                         <option value="padrao">PostgreSQL, SQL Server, Oracle, SQLite...</option>
@@ -90,7 +101,6 @@
                     <label class="chk"><input type="checkbox" id="optRemoveComments"> Remover comentários</label>
                 </div>
 
-                <hr>
                 <button type="button" class="tb" id="btnMinificar" title="Um comando por linha, sem quebras">Uma linha</button>
                 <button type="button" class="tb" id="btnCopiar">Copiar resultado</button>
                 <button type="button" class="tb" id="btnBaixar">Baixar .sql</button>
@@ -98,6 +108,8 @@
                 <button type="button" class="tb" id="btnExemplo">Exemplo</button>
                 <button type="button" class="tb" id="btnLimpar">Limpar</button>
                 <input type="file" id="arquivo" accept=".sql,.txt,text/plain,application/sql" hidden>
+                </div>
+                </details>
             </aside>
 
             <section class="panel" aria-label="Resultado">
@@ -141,6 +153,7 @@
                     <li><strong>Comentários são preservados.</strong> Comentários de linha (<code>-- ...</code>) e de bloco (<code>/* ... */</code>) continuam no lugar: o que estava no fim de uma linha continua no fim da linha, e o que estava numa linha própria continua sozinho. Um comentário de linha nunca fica com código depois dele, o que mudaria o significado do SQL. No MySQL, <code>#</code> também é reconhecido como comentário.</li>
                     <li><strong>Strings com quebra de linha</strong> são mantidas exatamente como estão, assim como identificadores entre aspas (<code>"Nome"</code>, <code>`nome`</code>, <code>[Nome]</code>) e blocos <code>$$ ... $$</code> do PostgreSQL.</li>
                     <li><strong>Linhas longas:</strong> listas e parênteses que não cabem na largura escolhida são quebrados em várias linhas. Listas de valores, como <code>IN (1, 2, 3, ...)</code>, são preenchidas até a largura. Para o que não dá para quebrar, como uma string comprida, ative a <strong>Quebra automática de linha</strong>: a linha continua uma só no SQL, mas é exibida quebrada e com recuo, sem barra de rolagem.</li>
+                    <li><strong>Vários comandos de uma vez:</strong> cole quantos comandos quiser. Eles são separados por linhas em branco (2 por padrão, ajustável em <em>Mais opções</em>), mesmo quando não há <code>;</code> entre eles. Consultas ligadas por <code>UNION</code>, <code>INTERSECT</code> ou <code>EXCEPT</code> continuam juntas, assim como <code>INSERT INTO ... SELECT</code>.</li>
                     <li><strong>Sempre espaços, nunca tabulações.</strong> Com espaços, o alinhamento das colunas e das condições fica igual em qualquer editor, terminal ou ferramenta de revisão de código. Tabulações no SQL de entrada são convertidas; tecle <kbd>Tab</kbd> no quadro de entrada e ele insere espaços.</li>
                 </ul>
             </article>

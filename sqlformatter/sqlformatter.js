@@ -49,6 +49,7 @@
         var p = {}, d = SqlFormat.DEFAULTS, saved = storageGet(PREFS_KEY) || {};
         for (var k in d) p[k] = d[k];
         p.wrap = false;
+        p.painel = false;   // painel "Mais opções" aberto
         for (var k2 in saved) if (k2 in p && saved[k2] !== null) p[k2] = saved[k2];
         if (!SqlFormat.TEMPLATES.some(function (t) { return t.id === p.template; })) p.template = d.template;
         return p;
@@ -56,7 +57,7 @@
 
     var sel = {
         template: $("optTemplate"), keywordCase: $("optCase"), indent: $("optIndent"),
-        width: $("optWidth"), dialect: $("optDialect")
+        width: $("optWidth"), dialect: $("optDialect"), linesBetween: $("optLines")
     };
 
     SqlFormat.TEMPLATES.forEach(function (t) {
@@ -70,6 +71,7 @@
         for (var k in sel) sel[k].value = String(prefs[k]);
         if (sel.width.value !== String(prefs.width)) sel.width.value = "100";
         $("optWrap").checked = !!prefs.wrap;
+        $("maisOpcoes").open = !!prefs.painel;
         $("optRemoveComments").checked = !!prefs.removeComments;
         var t = template(prefs.template);
         $("descTemplate").textContent = t.desc;
@@ -84,6 +86,7 @@
         prefs.indent = +sel.indent.value;
         prefs.width = +sel.width.value;
         prefs.dialect = sel.dialect.value;
+        prefs.linesBetween = +sel.linesBetween.value;
         prefs.wrap = $("optWrap").checked;
         prefs.removeComments = $("optRemoveComments").checked;
         storageSet(PREFS_KEY, prefs);
@@ -97,7 +100,8 @@
     function options() {
         return {
             template: prefs.template, keywordCase: prefs.keywordCase, indent: prefs.indent,
-            width: prefs.width, dialect: prefs.dialect, removeComments: prefs.removeComments
+            width: prefs.width, dialect: prefs.dialect, removeComments: prefs.removeComments,
+            linesBetween: prefs.linesBetween
         };
     }
 
@@ -559,6 +563,10 @@
 
     for (var k in sel) sel[k].addEventListener("change", onOptionChange);
     $("optWrap").addEventListener("change", onOptionChange);
+    $("maisOpcoes").addEventListener("toggle", function () {
+        prefs.painel = this.open;
+        storageSet(PREFS_KEY, prefs);
+    });
     $("optRemoveComments").addEventListener("change", onOptionChange);
 
     entrada.addEventListener("keydown", function (e) {

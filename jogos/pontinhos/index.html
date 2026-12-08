@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Pontinhos online – ligue os pontos e feche quadrados</title>
+<meta name="description" content="Pontinhos (jogo dos quadradinhos) online: ligue os pontos, feche quadrados e jogue de novo. De 2 a 4 jogadores, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#5b3f8f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#efecf5; --pri:#5b3f8f; --line:#d9d3e6; --soft:#e4dfee; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   T×T quadrados ((T+1)×(T+1) pontos). Traços: horizontais h(r,c) = r*T + c (r 0..T, c 0..T-1), depois
+   verticais v(r,c) = HN + r*(T+1) + c (r 0..T-1, c 0..T). e[traço] = -1 livre ou lugar de quem traçou;
+   q[quadrado] = -1 ou dono. Fechou quadrado, joga de novo. Acabaram os traços: mais quadrados vence. */
+const COL = ['#e53935', '#1e6fd9', '#2e9d4f', '#f39c12'], CNAME = ['vermelho', 'azul', 'verde', 'laranja'];
+const LIGHT = ['#fbd5d4', '#d4e4fb', '#d3efdc', '#fde5c0'];
+const GEO = {};
+function geo(T) {                    // traços de cada quadrado e quadrados de cada traço
+  if (GEO[T]) return GEO[T];
+  const HN = (T + 1) * T, E = HN + T * (T + 1), box = [], of = Array.from({ length: E }, () => []);
+  for (let r = 0; r < T; r++) for (let c = 0; c < T; c++) {
+    const b = r * T + c, es = [r * T + c, (r + 1) * T + c, HN + r * (T + 1) + c, HN + r * (T + 1) + c + 1];
+    box.push(es); es.forEach(x => of[x].push(b));
+  }
+  return (GEO[T] = { T, HN, E, box, of });
+}
+const sides = (g, e, b) => g.box[b].reduce((n, x) => n + (e[x] >= 0), 0);
+function draw(g, e, q, x, s) {        // devolve quantos quadrados fechou
+  e[x] = s; let k = 0;
+  for (const b of g.of[x]) if (sides(g, e, b) === 4) { q[b] = s; k++; }
+  return k;
+}
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const free = (g, e) => { const o = []; for (let x = 0; x < g.E; x++) if (e[x] < 0) o.push(x); return o; };
+const closes = (g, e, x) => g.of[x].some(b => sides(g, e, b) === 3);
+const safe = (g, e, x) => !closes(g, e, x) && g.of[x].every(b => sides(g, e, b) < 2);
+// quantos quadrados o adversário leva (guloso) se eu traçar x
+function giveaway(g, e0, x) {
+  const e = e0.slice(), q = Array(g.T * g.T).fill(-1);
+  e[x] = 9; let n = 0, again = true;
+  while (again) { again = false;
+    for (let b = 0; b < g.box.length; b++) if (q[b] < 0 && sides(g, e, b) === 3) {
+      const y = g.box[b].find(z => e[z] < 0); n += draw(g, e, q, y, 8); again = true; } }
+  return n;
+}
+function cpuChoose(S, lv) {
+  const g = geo(S.opt.tam), e = S.e, fr = free(g, e);
+  if (!fr.length) return null;
+  const cap = fr.filter(x => closes(g, e, x)), sf = fr.filter(x => safe(g, e, x));
+  if (lv === 'facil') {
+    if (cap.length && Math.random() < .75) return { edge: Kit.pick(cap) };
+    if (sf.length && Math.random() < .6) return { edge: Kit.pick(sf) };
+    return { edge: Kit.pick(fr) };
+  }
+  if (cap.length) {
+    // difícil, 2 jogadores, sem lances seguros: "deixa dois" para manter o controle das correntes
+    if (lv === 'dificil' && S.np === 2 && !sf.length) {
+      const dd = doubleDeal(g, e, S.q);
+      if (dd !== null) return { edge: dd };
+    }
+    // prefere o fechamento que não abre outro quadrado com 3 lados fora da corrente
+    return { edge: cap.find(x => g.of[x].filter(b => S.q[b] < 0 && sides(g, e, b) === 3).length === 2) ?? Kit.pick(cap) };
+  }
+  if (sf.length) return { edge: Kit.pick(sf) };
+  // sem lance seguro: entrega o mínimo possível
+  let best = fr[0], bn = Infinity;
+  for (const x of fr) { const n = giveaway(g, e, x) + Math.random() * .1; if (n < bn) { bn = n; best = x; } }
+  return { edge: best };
+}
+// se só restam dois quadrados a fechar nesta corrente e ainda há bastante tabuleiro, traça a ponta de fora
+function doubleDeal(g, e, q) {
+  const three = []; for (let b = 0; b < g.box.length; b++) if (q[b] < 0 && sides(g, e, b) === 3) three.push(b);
+  if (three.length !== 1) return null;
+  const A = three[0], ea = g.box[A].find(z => e[z] < 0), B = g.of[ea].find(b => b !== A);
+  if (B === undefined || q[B] >= 0 || sides(g, e, B) !== 2) return null;
+  const f = g.box[B].find(z => e[z] < 0 && z !== ea);
+  if (f === undefined || g.of[f].some(b => b !== B && q[b] < 0 && sides(g, e, b) >= 2)) return null;
+  const left = q.filter(v => v < 0).length - 2;
+  if (left < 4) return null;
+  // vale a pena se o resto do tabuleiro (que o adversário vai ter de abrir) vale mais que 2 quadrados
+  const e2 = e.slice(); e2[f] = 9;
+  return left >= 6 || giveaway(g, e2, f) <= 2 ? f : null;
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', SIZE = 900, M = 50;
+let svg, lastS = null, lastCtx = null, api = null;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function seg(g, x) {                 // extremos do traço x
+  const T = g.T, u = (SIZE - 2 * M) / T;
+  if (x < g.HN) { const r = Math.floor(x / T), c = x % T; return [M + c * u, M + r * u, M + (c + 1) * u, M + r * u]; }
+  const y = x - g.HN, r = Math.floor(y / (T + 1)), c = y % (T + 1);
+  return [M + c * u, M + r * u, M + c * u, M + (r + 1) * u];
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-label': 'Tabuleiro de Pontinhos' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    svg.innerHTML = '';
+    const g = geo(S.opt.tam), T = g.T, u = (SIZE - 2 * M) / T;
+    el('rect', { x: 0, y: 0, width: SIZE, height: SIZE, rx: 22, fill: '#fff' }, svg);
+    S.q.forEach((o, b) => {
+      if (o < 0) return;
+      const r = Math.floor(b / T), c = b % T;
+      el('rect', { x: M + c * u + 4, y: M + r * u + 4, width: u - 8, height: u - 8, rx: 10, fill: LIGHT[o] }, svg);
+      el('text', { x: M + c * u + u / 2, y: M + r * u + u / 2 + 2, 'font-size': u * .45, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, svg,
+        S.players[o].avatar);
+    });
+    const can = ctx.canAct && S.phase === 'play';
+    for (let x = 0; x < g.E; x++) {
+      const [x1, y1, x2, y2] = seg(g, x);
+      if (S.e[x] >= 0) {
+        if (x === S.last) el('line', { x1, y1, x2, y2, stroke: '#fff1b8', 'stroke-width': 26, 'stroke-linecap': 'round' }, svg);
+        el('line', { x1, y1, x2, y2, stroke: COL[S.e[x]], 'stroke-width': 12, 'stroke-linecap': 'round' }, svg);
+      } else if (can) el('line', { x1, y1, x2, y2, stroke: '#e4dfee', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '2 16' }, svg);
+    }
+    for (let r = 0; r <= T; r++) for (let c = 0; c <= T; c++)
+      el('circle', { cx: M + c * u, cy: M + r * u, r: Math.max(9, 60 / T), fill: '#3b2f52' }, svg);
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const g = geo(S.opt.tam), u = (SIZE - 2 * M) / g.T;
+  let best = -1, bd = Infinity, second = Infinity;
+  for (let k = 0; k < g.E; k++) {
+    if (S.e[k] >= 0) continue;
+    const [x1, y1, x2, y2] = seg(g, k);
+    const px = Math.max(Math.min(x, Math.max(x1, x2)), Math.min(x1, x2)), py = Math.max(Math.min(y, Math.max(y1, y2)), Math.min(y1, y2));
+    const d = Math.hypot(x - px, y - py);
+    if (d < bd) { second = bd; bd = d; best = k; } else if (d < second) second = d;
+  }
+  if (best < 0 || bd > u * .34 || second - bd < u * .06) { api.toast('Toque bem em cima do traço que quer fazer.'); return; }
+  ctx.act({ edge: best });
+}
+
+/* ================= JOGO ================= */
+const score = (S, i) => S.q.filter(o => o === i).length;
+Kit.start({
+  id: 'pontinhos', nome: 'Pontinhos', sub: 'Ligue os pontos e feche quadrados · de 2 a 4 jogadores',
+  players: { min: 2, max: 4 },
+  options: [{ id: 'tam', label: 'Tabuleiro', type: 'select', def: 4,
+    values: [[3, '3×3 quadrados'], [4, '4×4 quadrados'], [5, '5×5 quadrados'], [6, '6×6 quadrados']] }],
+  howto: `<ul>
+    <li>Na sua vez, ligue dois pontos vizinhos com um traço (toque em cima do traço pontilhado).</li>
+    <li>Quem faz o <b>quarto lado</b> de um quadrado fica com ele e <b>joga de novo</b>.</li>
+    <li>Quando todos os traços estiverem feitos, vence quem tiver mais quadrados.</li>
+    <li>Dica: evite fazer o terceiro lado de um quadrado, porque o próximo jogador fecha.</li></ul>`,
+  color: (S, i) => COL[i],
+  colorName: (S, i) => CNAME[i],
+  lobbyColor: i => COL[i],
+  newGame(S) {
+    const g = geo(S.opt.tam);
+    return { turn: S.starter % S.np, e: Array(g.E).fill(-1), q: Array(g.T * g.T).fill(-1), last: null, hist: [] };
+  },
+  apply(S, a, actor) {
+    const g = geo(S.opt.tam), x = a.edge;
+    if (!Number.isInteger(x) || x < 0 || x >= g.E || S.e[x] >= 0) return false;
+    const k = draw(g, S.e, S.q, x, actor);
+    S.last = x; S.hist.push(x);
+    if (S.q.every(o => o >= 0)) {
+      const pts = S.players.map((_, i) => score(S, i)), mx = Math.max(...pts);
+      S.winner = pts.map((p, i) => p === mx ? i : -1).filter(i => i >= 0);
+      if (S.winner.length === S.np) S.winner = [];
+    } else if (!k) S.turn = (actor + 1) % S.np;
+    return true;
+  },
+  randomAction(S) { const fr = free(geo(S.opt.tam), S.e); return fr.length ? { edge: Kit.pick(fr) } : null; },
+  prompt: S => S.hist.length && S.e[S.last] === S.turn && S.q.some((o, b) => o === S.turn && geo(S.opt.tam).box[b].includes(S.last))
+    ? 'Fechou! Jogue de novo.' : 'Sua vez: faça um traço.',
+  playerInfo: (S, i) => `<span style="font-weight:800;color:var(--text)">▣ ${score(S, i)}</span>`,
+  result: S => S.players.map((_, i) => [i, score(S, i)]).sort((a, b) => b[1] - a[1]).map(([i, n]) => [i, n + (n === 1 ? ' quadrado' : ' quadrados')]),
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 450, opponents: 3 },
+  view,
+  record(S) { return { hist: S.hist, tabuleiro: S.opt.tam, quadrados: S.players.map((_, i) => score(S, i)) }; }
+});
+</script>
+</body>
+</html>

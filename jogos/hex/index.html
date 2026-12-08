@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hex online – ligue os seus lados do tabuleiro</title>
+<meta name="description" content="Hex online: ligue os dois lados da sua cor com um caminho de casas hexagonais. Sem empate e de regras mínimas. Com um amigo, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#3a3f58">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#eceef4; --pri:#3a3f58; --line:#d5d8e3; --soft:#e1e3ec; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   Losango N×N de hexágonos; casa = linha*N + coluna; b = -1 vazio, 0 vermelho, 1 azul (cor = lugar).
+   Vermelho liga as bordas r = 0 e r = N−1; azul liga c = 0 e c = N−1. Não existe empate.
+   Regra da troca (opcional): no primeiro lance do segundo jogador, ele pode trocar, ficando com a pedra inicial
+   (espelhada na diagonal, para valer para o lado dele). */
+const COL = ['#e0413a', '#2f6fd6'], CNAME = ['vermelho', 'azul'], LIGHT = ['#f6c9c6', '#c9dafa'];
+const NB = {};
+function nbrs(n) {
+  if (NB[n]) return NB[n];
+  const out = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const l = [];
+    for (const [dr, dc] of [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]]) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < n && cc >= 0 && cc < n) l.push(rr * n + cc);
+    }
+    out.push(l);
+  }
+  return (NB[n] = out);
+}
+// caminho vencedor de p (lista de casas) ou null
+function winPath(b, n, p) {
+  const nb = nbrs(n), prev = new Map(), q = [];
+  for (let k = 0; k < n; k++) { const i = p === 0 ? k : k * n; if (b[i] === p) { q.push(i); prev.set(i, -1); } }
+  while (q.length) {
+    const i = q.shift(), r = Math.floor(i / n), c = i % n;
+    if (p === 0 ? r === n - 1 : c === n - 1) { const path = []; for (let j = i; j !== -1; j = prev.get(j)) path.push(j); return path; }
+    for (const j of nb[i]) if (b[j] === p && !prev.has(j)) { prev.set(j, i); q.push(j); }
+  }
+  return null;
+}
+const mirror = (i, n) => (i % n) * n + Math.floor(i / n);
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+// vence quem? (tabuleiro cheio: um dos dois sempre ligou)
+function fullWinner(b, n) { return winPath(b, n, 0) ? 0 : 1; }
+// distância (casas vazias que faltam) para p ligar seus lados
+function dist(b, n, p) {
+  const nb = nbrs(n), D = Array(n * n).fill(Infinity), dq = [];
+  for (let k = 0; k < n; k++) { const i = p === 0 ? k : k * n; if (b[i] === 1 - p) continue; D[i] = b[i] === p ? 0 : 1; dq.push(i); }
+  dq.sort((x, y) => D[x] - D[y]);
+  const done = new Set(); let best = Infinity;
+  while (dq.length) {
+    let bi = 0; for (let k = 1; k < dq.length; k++) if (D[dq[k]] < D[dq[bi]]) bi = k;
+    const i = dq.splice(bi, 1)[0]; if (done.has(i)) continue; done.add(i);
+    const r = Math.floor(i / n), c = i % n;
+    if (p === 0 ? r === n - 1 : c === n - 1) best = Math.min(best, D[i]);
+    for (const j of nb[i]) { if (b[j] === 1 - p) continue; const v = D[i] + (b[j] === p ? 0 : 1); if (v < D[j]) { D[j] = v; dq.push(j); } }
+  }
+  return best;
+}
+// distância dupla: cada casa vale 1 + o SEGUNDO menor valor entre as vizinhas (o adversário bloqueia a melhor);
+// pedras próprias ligam as vizinhas por dentro. dir 0 = a partir da primeira borda, 1 = a partir da segunda.
+function twoDist(b, n, p, dir) {
+  const nb = nbrs(n), N2 = n * n, INF = 99, d = Array(N2).fill(INF);
+  const atEdge = i => { const r = Math.floor(i / n), c = i % n, k = p === 0 ? r : c; return dir === 0 ? k === 0 : k === n - 1; };
+  // vizinhas "estendidas" de cada casa vazia (atravessando grupos próprios) e se encosta na borda
+  const ext = Array(N2), edge = Array(N2).fill(false);
+  for (let i = 0; i < N2; i++) {
+    if (b[i] !== -1) continue;
+    const set = new Set(), seen = new Set([i]), st = [i];
+    if (atEdge(i)) edge[i] = true;
+    while (st.length) { const x = st.pop();
+      for (const y of nb[x]) { if (seen.has(y)) continue; seen.add(y);
+        if (b[y] === -1) set.add(y); else if (b[y] === p) { st.push(y); if (atEdge(y)) edge[i] = true; } } }
+    ext[i] = [...set];
+  }
+  let frontier = [];
+  for (let i = 0; i < N2; i++) if (b[i] === -1 && edge[i]) { d[i] = 1; frontier.push(i); }
+  for (let lvl = 1; frontier.length && lvl < INF; lvl++) {
+    const next = [];
+    for (let i = 0; i < N2; i++) {
+      if (b[i] !== -1 || d[i] < INF) continue;
+      let m1 = INF, m2 = INF;
+      for (const j of ext[i]) { const v = d[j]; if (v < m1) { m2 = m1; m1 = v; } else if (v < m2) m2 = v; }
+      if (m2 <= lvl) { d[i] = m2 + 1; next.push(i); }
+    }
+    frontier = next;
+  }
+  return d;
+}
+function potentials(b, n, p) { const a = twoDist(b, n, p, 0), z = twoDist(b, n, p, 1); return a.map((v, i) => b[i] === -1 ? v + z[i] : 999); }
+function evalTD(b, n, p) {          // positivo = bom para p
+  if (winPath(b, n, p)) return 1000; if (winPath(b, n, 1 - p)) return -1000;
+  const mine = potentials(b, n, p), theirs = potentials(b, n, 1 - p);
+  const m = Math.min(...mine), o = Math.min(...theirs);
+  const cm = mine.filter(v => v === m).length, co = theirs.filter(v => v === o).length;
+  return (o - m) * 10 + (cm - co) * 0.5;
+}
+function cpuChoose(S, lv) {
+  const n = S.opt.tam, p = S.turn, b = S.b.slice(), empty = [];
+  for (let i = 0; i < n * n; i++) if (b[i] < 0) empty.push(i);
+  if (!empty.length) return null;
+  if (S.hist.length === 1 && S.opt.troca) {          // troca se a primeira pedra for central demais
+    const i = S.hist[0], r = Math.floor(i / n), c = i % n, m = (n - 1) / 2;
+    if (Math.abs(r - m) + Math.abs(c - m) <= n / 3 && lv !== 'facil') return { swap: 1 };
+  }
+  if (S.hist.length === 0) {                          // abertura: perto da diagonal curta, não no centro exato
+    const opts = []; for (const i of empty) { const r = Math.floor(i / n), c = i % n; if (r + c === n - 1 && Math.abs(r - c) >= 2 && Math.abs(r - c) <= n - 3) opts.push(i); }
+    return { cell: Kit.pick(opts.length ? opts : empty) };
+  }
+  // vitória imediata / bloqueio de vitória imediata
+  for (const i of empty) { b[i] = p; const w = winPath(b, n, p); b[i] = -1; if (w) return { cell: i }; }
+  for (const i of empty) { b[i] = 1 - p; const w = winPath(b, n, 1 - p); b[i] = -1; if (w) return { cell: i }; }
+  if (lv === 'facil' && Math.random() < .35) return { cell: Kit.pick(empty) };
+  // Monte Carlo "todas as jogadas como primeira": preenche o resto ao acaso e conta quem ganhou
+  const budget = { facil: 250, medio: 1500, dificil: 1e9 }[lv] ?? 1500, deadline = Date.now() + (lv === 'dificil' ? 600 : 800);
+  const winsAs = new Float64Array(n * n), playsAs = new Float64Array(n * n), cells = empty.slice(), fill = b.slice();
+  let sims = 0;
+  while (sims < budget && (sims & 31 || Date.now() < deadline)) {
+    for (let k = cells.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [cells[k], cells[j]] = [cells[j], cells[k]]; }
+    for (let k = 0; k < cells.length; k++) fill[cells[k]] = k % 2 === 0 ? p : 1 - p;
+    const w = fullWinner(fill, n);
+    for (let k = 0; k < cells.length; k += 2) { playsAs[cells[k]]++; if (w === p) winsAs[cells[k]]++; }
+    sims++;
+  }
+  let best = empty[0], bv = -1;
+  for (const i of empty) { const v = (winsAs[i] + 1) / (playsAs[i] + 2) + Math.random() * 0.005; if (v > bv) { bv = v; best = i; } }
+  // difícil: busca de 2 lances com a "distância dupla", entre as melhores do Monte Carlo
+  if (lv === 'dificil') {
+    const byMc = empty.map(i => [(winsAs[i] + 1) / (playsAs[i] + 2), i]).sort((x, y) => y[0] - x[0]);
+    const pot = potentials(b, n, p), cand = new Set(byMc.slice(0, 10).map(x => x[1]));
+    empty.filter(i => pot[i] <= Math.min(...empty.map(j => pot[j])) + 1).slice(0, 10).forEach(i => cand.add(i));
+    let bs = -Infinity; const dl = Date.now() + 1800;
+    for (const i of cand) {
+      if (Date.now() > dl) break;
+      b[i] = p;
+      const op = potentials(b, n, 1 - p), replies = empty.filter(j => j !== i).sort((x, y) => op[x] - op[y]).slice(0, 10);
+      let worst = Infinity;
+      for (const j of replies) { b[j] = 1 - p; const v = evalTD(b, n, p); b[j] = -1; if (v < worst) worst = v; }
+      b[i] = -1;
+      const sc = worst + ((winsAs[i] + 1) / (playsAs[i] + 2)) * 2;
+      if (sc > bs) { bs = sc; best = i; }
+    }
+  }
+  return { cell: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+// losango em pé: a casa (r, c) fica em x = (c − r)·w/2, y = (c + r)·1,5R. Bordas: r = 0 (direita de cima) e
+// r = N−1 (esquerda de baixo) são do vermelho; c = 0 (esquerda de cima) e c = N−1 (direita de baixo), do azul.
+const NS = 'http://www.w3.org/2000/svg', W = 900;
+let svg, box, lastS = null, lastCtx = null, api = null, geom = null, swapBtn = null, pend = -1;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function layout(n) {
+  const w = (W - 40) / n, R = w / Math.sqrt(3), y0 = 30 + R;
+  const HT = Math.round(y0 + (2 * n - 2) * 1.5 * R + R + 30);
+  return { w, R, HT, pos: i => { const r = Math.floor(i / n), c = i % n; return [W / 2 + (c - r) * w / 2, y0 + (c + r) * 1.5 * R]; } };
+}
+function hexPath(cx, cy, R) {
+  let d = ''; for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; d += (k ? 'L' : 'M') + (cx + R * Math.cos(a)).toFixed(1) + ' ' + (cy + R * Math.sin(a)).toFixed(1); }
+  return d + 'Z';
+}
+const cssCell = () => { const m = svg.getScreenCTM(); return m ? m.a * geom.w : 99; };
+const view = {
+  mount(b, a) {
+    api = a; box = b;
+    svg = el('svg', { viewBox: `0 0 ${W} 1500`, 'aria-label': 'Tabuleiro de Hex' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  reset() { pend = -1; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx; swapBtn = null;
+    svg.innerHTML = '';
+    const n = S.opt.tam, L = layout(n); geom = L;
+    svg.setAttribute('viewBox', `0 0 ${W} ${L.HT}`);
+    box.style.aspectRatio = `${W}/${L.HT}`;
+    box.style.maxWidth = `calc((100vh - 240px) * ${(W / L.HT).toFixed(3)})`;
+    box.style.maxHeight = 'calc(100vh - 240px)';
+    const P = L.pos, R = L.R;
+    const [tx, ty] = P(0), [rx, ry] = P(n - 1), [bx, by] = P(n * n - 1), [lx, ly] = P(n * n - n);
+    const T = [tx, ty - R - 10], Rt = [rx + L.w / 2 + 10, ry], B = [bx, by + R + 10], Lf = [lx - L.w / 2 - 10, ly];
+    el('path', { d: `M${T}L${Rt}L${B}L${Lf}Z`, fill: '#3a3f58', 'stroke-linejoin': 'round' }, svg);
+    const side = (a, b, c) => el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: c, 'stroke-width': 16, 'stroke-linecap': 'round' }, svg);
+    side(T, Rt, COL[0]); side(Lf, B, COL[0]); side(T, Lf, COL[1]); side(Rt, B, COL[1]);
+    const path = S.phase === 'end' && S.wp ? new Set(S.wp) : null;
+    if (!ctx.canAct || S.phase !== 'play' || (pend >= 0 && S.b[pend] >= 0)) pend = -1;
+    for (let i = 0; i < n * n; i++) {
+      const [x, y] = P(i), v = S.b[i];
+      el('path', { d: hexPath(x, y, R * .97), fill: v < 0 ? (i === pend ? LIGHT[S.cor[S.turn]] : '#f4f1e8') : COL[v],
+        stroke: i === pend ? '#2e7d32' : '#3a3f58', 'stroke-width': i === pend ? 6 : 2 }, svg);
+      if (v >= 0) el('path', { d: hexPath(x, y, R * .6), fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 3 }, svg);
+      if (i === S.last) el('circle', { cx: x, cy: y, r: R * .22, fill: '#fff' }, svg);
+      if (path && path.has(i)) el('circle', { cx: x, cy: y, r: R * .3, fill: '#ffe066', stroke: '#3a3f58', 'stroke-width': 2 }, svg);
+    }
+    if (ctx.canAct && S.phase === 'play' && S.opt.troca && S.hist.length === 1 && !S.trocou) {
+      swapBtn = { x: 14, y: 14, w: 300, h: 76 };
+      el('rect', { x: swapBtn.x, y: swapBtn.y, width: swapBtn.w, height: swapBtn.h, rx: 38, fill: '#1e7a46' }, svg);
+      el('text', { x: swapBtn.x + swapBtn.w / 2, y: swapBtn.y + swapBtn.h / 2, 'font-size': 36, 'font-weight': 700, fill: '#fff', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, svg, '⇄ Trocar');
+    }
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S || !geom) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  if (swapBtn && x >= swapBtn.x && x <= swapBtn.x + swapBtn.w && y >= swapBtn.y && y <= swapBtn.y + swapBtn.h) { pend = -1; ctx.act({ swap: 1 }); return; }
+  const n = S.opt.tam;
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < n * n; i++) { const [cx, cy] = geom.pos(i), d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = i; } }
+  if (bd > geom.R) return;
+  if (S.b[best] >= 0) { api.toast('Casa ocupada.'); return; }
+  if (cssCell() >= 34 || best === pend) { pend = -1; ctx.act({ cell: best }); return; }
+  pend = best; view.render(S, ctx);                     // casas pequenas: confirma com um segundo toque
+  document.getElementById('msg').textContent = 'Toque de novo na mesma casa para confirmar.';
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'hex', nome: 'Hex', sub: 'Ligue os dois lados da sua cor · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  options: [
+    { id: 'tam', label: 'Tabuleiro', type: 'select', def: 9, values: [[7, '7×7'], [9, '9×9'], [11, '11×11']] },
+    { id: 'troca', label: 'Regra da troca (equilibra a vantagem de quem começa)', type: 'check', def: true }],
+  howto: `<ul>
+    <li>Cada um, na sua vez, pinta uma casa vazia com a sua cor.</li>
+    <li>Cada jogador quer ligar as <b>duas bordas da sua cor</b> (as do vermelho ficam em lados opostos do losango, e as do azul nos outros dois) com um caminho contínuo de casas da sua cor.</li>
+    <li>Nos tabuleiros maiores, a casa é confirmada com um segundo toque.</li>
+    <li>Não existe empate: com o tabuleiro cheio, sempre alguém ligou.</li>
+    <li><b>Regra da troca</b> (opcional): depois do primeiro lance, o segundo jogador pode <b>trocar</b> e ficar com aquela pedra (ela é espelhada para valer para o lado dele). Assim quem começa não joga no centro de graça.</li>
+    <li>Quem começa é o vermelho; a cada nova partida as cores trocam de jogador.</li></ul>`,
+  color: (S, i) => COL[S.cor[i]],
+  colorName: (S, i) => CNAME[S.cor[i]],
+  newGame(S) {
+    const r = S.starter % 2;                            // quem começa joga de vermelho
+    return { turn: r, cor: r === 0 ? [0, 1] : [1, 0], b: Array(S.opt.tam * S.opt.tam).fill(-1), last: null, hist: [], wp: null, trocou: false };
+  },
+  apply(S, a, actor) {
+    const n = S.opt.tam, c = S.cor[actor];
+    if (a.swap) {
+      if (!S.opt.troca || S.hist.length !== 1 || S.trocou) return false;
+      const i = S.hist[0], j = mirror(i, n);
+      S.b[i] = -1; S.b[j] = c; S.last = j; S.trocou = true; S.hist.push('troca');
+      S.turn = 1 - actor;
+      return true;
+    }
+    const i = a.cell;
+    if (!Number.isInteger(i) || i < 0 || i >= n * n || S.b[i] >= 0) return false;
+    S.b[i] = c; S.last = i; S.hist.push(i);
+    const w = winPath(S.b, n, c);
+    if (w) { S.winner = [actor]; S.wp = w; } else S.turn = 1 - actor;
+    return true;
+  },
+  randomAction(S) { const e = []; S.b.forEach((v, i) => { if (v < 0) e.push(i); }); return e.length ? { cell: Kit.pick(e) } : null; },
+  prompt(S) {
+    const c = S.cor[S.turn], goal = c === 0 ? 'ligue as duas bordas vermelhas' : 'ligue as duas bordas azuis';
+    if (S.opt.troca && S.hist.length === 1) return `Sua vez (${CNAME[c]}): ${goal}. Pode também trocar e ficar com a pedra.`;
+    return `Sua vez (${CNAME[c]}): ${goal}.`;
+  },
+  playerInfo: (S, i) => `<span>bordas ${S.cor[i] === 0 ? "vermelhas" : "azuis"}</span>`,
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 400 },
+  view,
+  record(S) { return { hist: S.hist.map(String), tabuleiro: S.opt.tam, vermelho: S.cor.indexOf(0) }; }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "Gamão",
+  "short_name": "Gamão",
+  "description": "Gamão: com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1ebe2",
+  "theme_color": "#5d2e14",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

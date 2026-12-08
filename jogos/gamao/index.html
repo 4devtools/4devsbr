@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Gamão online – com um amigo ou contra o computador</title>
+<meta name="description" content="Gamão (backgammon) online: role os dados, mova suas 15 peças e retire todas antes do adversário. Com um amigo, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#5d2e14">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#f1ebe2; --pri:#5d2e14; --line:#e0d2bf; --soft:#e9dfd0; }
+#boardWrap{aspect-ratio:900/860;max-height:calc(100vh - 250px);max-width:calc((100vh - 250px) * 1.047)}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   24 casas (índice 0..23 = casa 1..24 do jogador 0). b[i] > 0: peças do lugar 0; b[i] < 0: do lugar 1.
+   O lugar 0 anda do 23 para o 0 (casa de saída 0..5); o lugar 1 anda do 0 para o 23 (casa de saída 18..23).
+   bar[p] = peças capturadas; off[p] = peças retiradas. Lance: { f, t } com f = BAR ou casa, t = OFF ou casa.
+   É obrigatório usar o máximo de dados possível; se só um dos dois puder ser usado, o maior. Dobra = 4 movimentos. */
+const BAR = 25, OFF = 26;
+const PCOL = ['#f4efe6', '#2b2320'], PSTROKE = ['#8d7b63', '#000'], PNAME = ['brancas', 'pretas'];
+const sg = p => p === 0 ? 1 : -1;
+const mine = (b, i, p) => p === 0 ? b[i] : -b[i];          // quantas peças minhas na casa (negativo = do outro)
+const theirs = (b, i, p) => -mine(b, i, p);
+const cloneSt = st => ({ b: st.b.slice(), bar: st.bar.slice(), off: st.off.slice() });
+const homeOf = (p, i) => p === 0 ? i <= 5 : i >= 18;
+function allHome(st, p) {
+  if (st.bar[p]) return false;
+  for (let i = 0; i < 24; i++) if (mine(st.b, i, p) > 0 && !homeOf(p, i)) return false;
+  return true;
+}
+function movesFor(st, p, d) {
+  const out = [];
+  if (st.bar[p]) { const t = p === 0 ? 24 - d : d - 1; if (theirs(st.b, t, p) < 2) out.push({ f: BAR, t, d }); return out; }
+  const home = allHome(st, p);
+  for (let i = 0; i < 24; i++) {
+    if (mine(st.b, i, p) <= 0) continue;
+    const t = p === 0 ? i - d : i + d;
+    if (t >= 0 && t <= 23) { if (theirs(st.b, t, p) < 2) out.push({ f: i, t, d }); continue; }
+    if (!home) continue;
+    const exact = p === 0 ? t === -1 : t === 24;
+    let further = false;                         // peças minhas mais longe da saída?
+    if (!exact) for (let j = 0; j < 24; j++) if (mine(st.b, j, p) > 0 && (p === 0 ? j > i : j < i)) { further = true; break; }
+    if (exact || !further) out.push({ f: i, t: OFF, d });
+  }
+  return out;
+}
+function doMove(st, p, m) {
+  const s = sg(p);
+  if (m.f === BAR) st.bar[p]--; else st.b[m.f] -= s;
+  if (m.t === OFF) st.off[p]++;
+  else { if (theirs(st.b, m.t, p) === 1) { st.b[m.t] = 0; st.bar[1 - p]++; } st.b[m.t] += s; }
+}
+const keyOf = (st, dice) => st.b.join(',') + '|' + st.bar + '|' + st.off + '|' + dice.slice().sort().join('');
+const minus = (dice, d) => { const r = dice.slice(); r.splice(r.indexOf(d), 1); return r; };
+function maxDepth(st, p, dice, memo) {
+  if (!dice.length) return 0;
+  const k = keyOf(st, dice);
+  if (memo.has(k)) return memo.get(k);
+  let best = 0;
+  for (const d of [...new Set(dice)]) {
+    for (const m of movesFor(st, p, d)) {
+      const n = cloneSt(st); doMove(n, p, m);
+      const v = 1 + maxDepth(n, p, minus(dice, d), memo);
+      if (v > best) best = v;
+      if (best === dice.length) break;
+    }
+    if (best === dice.length) break;
+  }
+  memo.set(k, best);
+  return best;
+}
+// lances válidos agora (primeiro movimento de alguma sequência que usa o máximo de dados)
+function legal(st, p, dice) {
+  const memo = new Map(), total = maxDepth(st, p, dice, memo);
+  if (!total) return [];
+  let c = [];
+  for (const d of [...new Set(dice)]) for (const m of movesFor(st, p, d)) {
+    const n = cloneSt(st); doMove(n, p, m);
+    if (1 + maxDepth(n, p, minus(dice, d), memo) === total) c.push(m);
+  }
+  if (total === 1 && dice.length === 2 && dice[0] !== dice[1]) {
+    const hi = Math.max(...dice);
+    if (c.some(m => m.d === hi)) c = c.filter(m => m.d === hi);
+  }
+  const seen = new Map();                         // mesma origem e destino: usa o menor dado
+  c.forEach(m => { const k = m.f + '>' + m.t; if (!seen.has(k) || seen.get(k).d > m.d) seen.set(k, m); });
+  return [...seen.values()];
+}
+const pips = (st, p) => { let s = st.bar[p] * 25; for (let i = 0; i < 24; i++) { const n = mine(st.b, i, p); if (n > 0) s += n * (p === 0 ? i + 1 : 24 - i); } return s; };
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const SHOT = [0, 11, 12, 14, 15, 15, 17, 6, 6, 5, 3, 2, 3].map(v => v / 36);
+function contact(st) {
+  let back0 = st.bar[0] ? 24 : -1, back1 = st.bar[1] ? -1 : 24;
+  for (let i = 0; i < 24; i++) { if (st.b[i] > 0) back0 = Math.max(back0, i); if (st.b[i] < 0) back1 = Math.min(back1, i); }
+  return back0 > back1;
+}
+function exposure(st, p) {                        // chance aproximada de cada peça solta de p ser acertada
+  let tot = 0;
+  for (let i = 0; i < 24; i++) {
+    if (mine(st.b, i, p) !== 1) continue;
+    let pr = 0;
+    for (let j = 0; j < 24; j++) {
+      if (theirs(st.b, j, p) <= 0) continue;
+      const dist = p === 0 ? i - j : j - i;      // o adversário de 0 anda para cima, o de 1 para baixo
+      if (dist >= 1 && dist <= 12) pr += SHOT[dist];
+    }
+    if (st.bar[1 - p]) { const dist = p === 0 ? i + 1 : 24 - i; if (dist <= 12) pr += SHOT[dist]; }
+    const adv = p === 0 ? 24 - i : i + 1;         // quanto a peça já andou: perder peça avançada custa mais
+    tot += Math.min(1, pr) * (10 + adv);
+  }
+  return tot;
+}
+function evalSt(st, p) {
+  const o = 1 - p;
+  if (st.off[p] === 15) return 10000;
+  if (!contact(st)) return (pips(st, o) - pips(st, p)) * 2 + (st.off[p] - st.off[o]) * 3;
+  let sc = (pips(st, o) - pips(st, p)) + 14 * (st.bar[o] - st.bar[p]) + 2 * (st.off[p] - st.off[o]);
+  let run = 0;
+  for (let k = 0; k < 24; k++) {
+    const i = p === 0 ? k : 23 - k;               // da minha saída para trás
+    if (mine(st.b, i, p) >= 2) { sc += k < 6 ? 7 : k < 9 ? 4 : 2; run++; sc += run * run * 0.8; }
+    else run = 0;
+  }
+  sc -= exposure(st, p) * 0.9;
+  sc += exposure(st, o) * 0.35;
+  return sc;
+}
+function finals(st, p, dice) {                    // posições finais distintas com a sequência que leva a elas
+  const out = new Map();
+  (function dfs(s, ds, path) {
+    const ms = ds.length ? legal(s, p, ds) : [];
+    if (!ms.length) { const k = keyOf(s, []); if (!out.has(k)) out.set(k, { st: s, path }); return; }
+    for (const m of ms) { const n = cloneSt(s); doMove(n, p, m); dfs(n, minus(ds, m.d), path.concat([m])); }
+  })(st, dice, []);
+  return [...out.values()];
+}
+let plan = null;
+function cpuChoose(S, lv) {
+  const p = S.turn;
+  if (S.stage === 'roll') return { roll: 1 };
+  const st = { b: S.b, bar: S.bar, off: S.off }, key = keyOf(st, S.dice);
+  if (plan && plan.key === key && plan.moves.length) { const m = plan.moves.shift(); plan.key = nextKey(st, p, m, S.dice); return { f: m.f, t: m.t }; }
+  const fs = finals(st, p, S.dice);
+  if (!fs.length) return null;
+  const noise = { facil: 30, medio: 6, dificil: 0.3 }[lv] ?? 6;
+  let best = fs[0], bs = -Infinity;
+  if (lv === 'facil' && Math.random() < .4) best = Kit.pick(fs);
+  else if (lv === 'dificil' && fs.length > 1) best = lookahead(fs, p);
+  else for (const f of fs) { const v = evalSt(f.st, p) + Math.random() * noise; if (v > bs) { bs = v; best = f; } }
+  const moves = best.path.slice(), m = moves.shift();
+  plan = { moves, key: nextKey(st, p, m, S.dice) };
+  return { f: m.f, t: m.t };
+}
+// difícil: das melhores posições pela avaliação, escolhe a que deixa o adversário pior na média dos 21 resultados de dados
+const ROLLS = []; for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) ROLLS.push([a, b, a === b ? 1 : 2]);
+function lookahead(fs, p) {
+  const t0 = Date.now(), o = 1 - p;
+  const top = fs.map(f => [evalSt(f.st, p), f]).sort((x, y) => y[0] - x[0]).slice(0, 6);
+  let best = top[0][1], bv = -Infinity;
+  for (const [, f] of top) {
+    if (Date.now() - t0 > 1500) break;
+    if (f.st.off[p] === 15) return f;
+    let tot = 0;
+    for (const [a, b, w] of ROLLS) {
+      const dice = a === b ? [a, a, a, a] : [a, b], rs = finals(f.st, o, dice);
+      let worst = Infinity;
+      for (const r of rs) { const v = -evalSt(r.st, o); if (v < worst) worst = v; }   // o adversário escolhe o melhor para ele
+      tot += w * (rs.length ? worst : -evalSt(f.st, o));
+    }
+    const v = tot / 36;
+    if (v > bv) { bv = v; best = f; }
+  }
+  return best;
+}
+function nextKey(st, p, m, dice) { const n = cloneSt(st); doMove(n, p, m); return keyOf(n, minus(dice, m.d)); }
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', W = 900, HT = 860;
+const X0 = 14, PW = 64, BARW = 56, TRAYX = X0 + 12 * PW + BARW + 6, R = 29;
+const TOP0 = 14, BOT1 = 846, MID = 430;
+let svg, lastS = null, lastCtx = null, api = null, sel = null, zones = [];
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// posição da casa i (flip: vista do lugar 1, de cabeça para baixo na vertical)
+function colOf(i) { const xi = i < 12 ? 11 - i : i - 12; return X0 + xi * PW + (xi >= 6 ? BARW : 0); }
+const isTop = (i, flip) => (i >= 12) !== flip;
+function checker(x, y, p, hl) {
+  el('circle', { cx: x, cy: y, r: R, fill: PCOL[p], stroke: hl ? '#2e7d32' : PSTROKE[p], 'stroke-width': hl ? 7 : 3 }, svg);
+  el('circle', { cx: x, cy: y, r: R * .62, fill: 'none', stroke: p ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.12)', 'stroke-width': 3 }, svg);
+}
+function die(x, y, v, used, s = 74) {
+  el('rect', { x: x - s / 2, y: y - s / 2, width: s, height: s, rx: 14, fill: used ? '#d9d0c4' : '#fff', stroke: '#5d2e14', 'stroke-width': 3 }, svg);
+  const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[v];
+  P.forEach(([a, b]) => el('circle', { cx: x + a * s * .26, cy: y + b * s * .26, r: s * .09, fill: used ? '#9a8f82' : '#3b2a1e' }, svg));
+}
+function button(x, y, w, h, id, text, primary) {
+  el('rect', { x, y, width: w, height: h, rx: h / 2, fill: primary ? '#1e7a46' : '#e9dfd0', stroke: primary ? 'none' : '#5d2e14', 'stroke-width': 2 }, svg);
+  el('text', { x: x + w / 2, y: y + h / 2, 'font-size': 34, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: primary ? '#fff' : '#3b2a1e' }, svg, text);
+  zones.push({ x, y, w, h, id });
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${W} ${HT}`, 'aria-label': 'Tabuleiro de gamão' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  reset() { sel = null; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx; zones = [];
+    svg.innerHTML = '';
+    const flip = ctx.mode !== 'local' && ctx.me === 1, me = flip ? 1 : 0;
+    const st = { b: S.b, bar: S.bar, off: S.off };
+    const can = ctx.canAct && S.phase === 'play' && S.stage === 'move';
+    const lg = can ? legal(st, S.turn, S.dice) : [];
+    if (sel !== null && !lg.some(m => m.f === sel)) sel = null;
+    const dests = new Set(lg.filter(m => m.f === sel).map(m => m.t)), srcs = new Set(lg.map(m => m.f));
+    el('rect', { x: 0, y: 0, width: W, height: HT, rx: 22, fill: '#5d2e14' }, svg);
+    el('rect', { x: X0, y: TOP0, width: 12 * PW + BARW, height: BOT1 - TOP0, rx: 8, fill: '#e7d3ad' }, svg);
+    el('rect', { x: X0 + 6 * PW, y: TOP0, width: BARW, height: BOT1 - TOP0, fill: '#5d2e14' }, svg);
+    el('rect', { x: TRAYX, y: TOP0, width: W - TRAYX - 10, height: BOT1 - TOP0, rx: 8, fill: '#4a2410' }, svg);
+    // casas (triângulos) e peças
+    for (let i = 0; i < 24; i++) {
+      const x = colOf(i), top = isTop(i, flip), base = top ? TOP0 : BOT1, tip = top ? TOP0 + 330 : BOT1 - 330;
+      const fill = (i % 2) ? '#a0522d' : '#d9b77e';
+      el('path', { d: `M${x + 3} ${base}L${x + PW - 3} ${base}L${x + PW / 2} ${tip}Z`, fill, opacity: .95 }, svg);
+      if (dests.has(i)) el('path', { d: `M${x + 3} ${base}L${x + PW - 3} ${base}L${x + PW / 2} ${tip}Z`, fill: '#43a047', opacity: .55, class: 'pulse' }, svg);
+      if (S.lastT && S.lastT.includes(i)) el('rect', { x: x + 4, y: top ? TOP0 : BOT1 - 8, width: PW - 8, height: 8, fill: '#f6c344' }, svg);
+      zones.push({ x, y: top ? TOP0 : MID, w: PW, h: MID - TOP0, id: 'p' + i });
+      const n = Math.abs(S.b[i]); if (!n) continue;
+      const p = S.b[i] > 0 ? 0 : 1, shown = Math.min(n, 5), step = n > 5 ? 2 * R * 0.98 : 2 * R;
+      for (let k = 0; k < shown; k++) {
+        const y = top ? TOP0 + R + 2 + k * step : BOT1 - R - 2 - k * step;
+        checker(x + PW / 2, y, p, sel === i && k === shown - 1);
+      }
+      if (n > 5) { const y = top ? TOP0 + R + 2 + 4 * step : BOT1 - R - 2 - 4 * step;
+        el('text', { x: x + PW / 2, y, 'font-size': 30, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: p ? '#fff' : '#3b2a1e' }, svg, n); }
+      if (can && srcs.has(i) && sel !== i) { const y = top ? TOP0 + R + 2 + (shown - 1) * step : BOT1 - R - 2 - (shown - 1) * step;
+        el('circle', { cx: x + PW / 2, cy: y, r: R + 4, fill: 'none', stroke: '#f6c344', 'stroke-width': 5 }, svg); }
+    }
+    // barra: peças capturadas (as minhas embaixo)
+    [me, 1 - me].forEach((p, side) => {
+      for (let k = 0; k < S.bar[p]; k++) {
+        const y = side === 0 ? MID + 60 + k * 18 : MID - 60 - k * 18;
+        checker(X0 + 6 * PW + BARW / 2, y, p, sel === BAR && p === S.turn && k === S.bar[p] - 1);
+      }
+      if (S.bar[p] && can && p === S.turn && srcs.has(BAR) && sel !== BAR)
+        el('circle', { cx: X0 + 6 * PW + BARW / 2, cy: MID + (side ? -60 - (S.bar[p] - 1) * 18 : 60 + (S.bar[p] - 1) * 18), r: R + 4, fill: 'none', stroke: '#f6c344', 'stroke-width': 5 }, svg);
+    });
+    zones.push({ x: X0 + 6 * PW, y: TOP0, w: BARW, h: BOT1 - TOP0, id: 'bar' });
+    // peças retiradas (as minhas embaixo)
+    [me, 1 - me].forEach((p, side) => {
+      for (let k = 0; k < S.off[p]; k++) {
+        const y = side === 0 ? BOT1 - 14 - k * 22 : TOP0 + 6 + k * 22;
+        el('rect', { x: TRAYX + 6, y, width: W - TRAYX - 22, height: 18, rx: 5, fill: PCOL[p], stroke: PSTROKE[p], 'stroke-width': 2 }, svg);
+      }
+    });
+    if (dests.has(OFF)) el('rect', { x: TRAYX, y: MID, width: W - TRAYX - 10, height: BOT1 - MID, rx: 8, fill: '#43a047', opacity: .55, class: 'pulse' }, svg);
+    zones.push({ x: TRAYX, y: TOP0, w: W - TRAYX, h: BOT1 - TOP0, id: 'off' });
+    // dados e botões no meio do lado direito
+    const cx = X0 + 9 * PW + BARW;
+    if (S.stage === 'move' || (S.rolled && S.phase === 'play')) {
+      const used = S.stage === 'move' ? S.dice : [];
+      const all = S.rolled ? (S.rolled[0] === S.rolled[1] ? [S.rolled[0], S.rolled[0], S.rolled[0], S.rolled[0]] : S.rolled) : [];
+      const left = used.slice();
+      all.forEach((v, k) => { const u = !left.includes(v); if (!u) left.splice(left.indexOf(v), 1);
+        die(cx + (k - (all.length - 1) / 2) * (all.length > 2 ? 70 : 88), MID, v, S.stage !== 'move' || u, all.length > 2 ? 60 : 74); });
+    }
+    if (ctx.canAct && S.phase === 'play' && S.stage === 'roll') button(cx - 140, MID - 40, 280, 80, 'roll', '🎲 Rolar dados', true);
+    if (can && S.tm && S.tm.length) button(X0 + 3 * PW - 110, MID - 34, 220, 68, 'undo', '↶ Desfazer');
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  const z = zones.slice().reverse().find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  if (!z) return;
+  if (z.id === 'roll') { ctx.act({ roll: 1 }); return; }
+  if (S.stage === 'roll') { api.toast('Primeiro role os dados.'); return; }
+  if (z.id === 'undo') { sel = null; ctx.act({ undo: 1 }); return; }
+  const st = { b: S.b, bar: S.bar, off: S.off }, lg = legal(st, S.turn, S.dice);
+  const id = z.id === 'bar' ? BAR : z.id === 'off' ? OFF : +z.id.slice(1);
+  if (sel !== null) {
+    const m = lg.find(m => m.f === sel && m.t === id);
+    if (m) { sel = null; ctx.act({ f: m.f, t: m.t }); return; }
+    if (id === sel) { sel = null; view.render(S, ctx); return; }
+  }
+  if (lg.some(m => m.f === id)) {
+    sel = id; view.render(S, ctx); return;
+  }
+  if (S.bar[S.turn]) api.toast('Primeiro entre com a peça da barra.');
+  else if (sel !== null) api.toast('Esse destino não vale com os dados que restam.');
+  else api.toast('Toque numa peça sua destacada.');
+}
+
+/* ================= JOGO ================= */
+function endTurn(S) { S.turn = 1 - S.turn; S.stage = 'roll'; S.dice = []; S.tm = []; S.ts = null; }
+Kit.start({
+  id: 'gamao', nome: 'Gamão', sub: 'Role os dados e retire suas 15 peças primeiro · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  howto: `<ul>
+    <li>Cada um tem 15 peças. Você anda no sentido da sua <b>área de saída</b> (as 6 casas do canto direito de baixo, na sua tela).</li>
+    <li>Na sua vez, role os dados e mova uma peça para cada dado (dados iguais valem 4 movimentos). Toque na peça e depois no destino.</li>
+    <li>Não pode parar numa casa com 2 ou mais peças do adversário. Parar numa casa com <b>uma</b> peça dele a captura: ela vai para a barra e precisa entrar de novo pelo começo.</li>
+    <li>Com peça na barra, você precisa entrar com ela antes de mover qualquer outra.</li>
+    <li>Com todas as peças na área de saída, você pode <b>retirá-las</b> (toque na bandeja da direita). Vence quem retirar as 15 primeiro.</li>
+    <li>É obrigatório usar o máximo de dados possível; se só der para usar um, use o maior. <b>Desfazer</b> volta os movimentos da vez.</li></ul>`,
+  color: (S, i) => PCOL[i],
+  colorName: (S, i) => PNAME[i],
+  lobbyColor: i => PCOL[i],
+  newGame(S) {
+    const b = Array(24).fill(0);
+    b[23] = 2; b[12] = 5; b[7] = 3; b[5] = 5; b[0] = -2; b[11] = -5; b[16] = -3; b[18] = -5;
+    return { turn: S.starter % 2, stage: 'roll', b, bar: [0, 0], off: [0, 0], dice: [], rolled: null, tm: [], ts: null, lastT: null, hist: [], semJogo: null };
+  },
+  apply(S, a, p) {
+    const st = { b: S.b, bar: S.bar, off: S.off };
+    if (a.roll) {
+      if (S.stage !== 'roll') return false;
+      const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+      S.rolled = [d1, d2]; S.dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2]; S.stage = 'move'; S.tm = []; S.lastT = null;
+      S.ts = { b: S.b.slice(), bar: S.bar.slice(), off: S.off.slice(), dice: S.dice.slice() };
+      S.hist.push(p + ':' + d1 + d2); S.semJogo = null;
+      if (!legal(st, p, S.dice).length) { S.semJogo = p; endTurn(S); }
+      return true;
+    }
+    if (a.undo) {
+      if (S.stage !== 'move' || !S.tm.length) return false;
+      S.b = S.ts.b.slice(); S.bar = S.ts.bar.slice(); S.off = S.ts.off.slice(); S.dice = S.ts.dice.slice();
+      S.hist.splice(S.hist.length - S.tm.length, S.tm.length); S.tm = []; S.lastT = null;
+      return true;
+    }
+    if (S.stage !== 'move') return false;
+    const m = legal(st, p, S.dice).find(m => m.f === a.f && m.t === a.t);
+    if (!m) return false;
+    doMove(st, p, m);
+    S.dice = minus(S.dice, m.d); S.tm.push(m.f + '/' + m.t); S.hist.push(m.f + '/' + m.t);
+    S.lastT = (S.lastT || []).concat([m.t]);
+    if (S.off[p] === 15) {
+      S.winner = [p];
+      S.tipo = S.off[1 - p] ? 'simples' : 'gamão';
+      return true;
+    }
+    if (!S.dice.length || !legal(st, p, S.dice).length) endTurn(S);
+    return true;
+  },
+  randomAction(S) {
+    if (S.stage === 'roll') return { roll: 1 };
+    const lg = legal({ b: S.b, bar: S.bar, off: S.off }, S.turn, S.dice);
+    if (!lg.length) return null;
+    const m = Kit.pick(lg); return { f: m.f, t: m.t };
+  },
+  prompt(S) {
+    const pre = S.semJogo !== null && S.semJogo !== undefined && S.semJogo !== S.turn ? `${S.players[S.semJogo].name} tirou ${S.rolled.join('-')} e não pôde jogar. ` : '';
+    if (S.stage === 'roll') return pre + 'Sua vez: role os dados.';
+    if (S.bar[S.turn]) return 'Entre com a peça da barra: toque nela e depois na casa.';
+    return sel !== null ? 'Toque no destino (casas em verde).' : `Mova as peças (${S.dice.join(' e ')}): toque numa peça destacada.`;
+  },
+  playerInfo: (S, i) => `<span>faltam ${pips({ b: S.b, bar: S.bar, off: S.off }, i)} casas</span><span>✔ ${S.off[i]} fora</span>`,
+  endNote: S => S.tipo === 'gamão' ? '(gamão: o adversário não retirou nenhuma peça)' : '',
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 650 },
+  view,
+  record(S) { return { hist: S.hist, retiradas: S.off, tipo: S.tipo || null }; }
+});
+</script>
+</body>
+</html>

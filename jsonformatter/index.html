@@ -51,6 +51,20 @@
             /* lateral só em telas largas; coluna do meio só quando os editores ficam lado a lado */
             @media (max-width:1439px){.jf-ad-lateral{display:none!important}}
             @media (max-width:1199px){.jf-ad-coluna{display:none!important}}
+            /* abas */
+            .jf-tabs{display:flex;align-items:flex-end;gap:6px;margin:0 0 8px;border-bottom:2px solid rgba(255,255,255,.6)}
+            .jf-tabs[hidden]{display:none}
+            .jf-tab-list{display:flex;gap:4px;list-style:none;margin:0;padding:0;overflow-x:auto;min-width:0;scrollbar-width:thin}
+            .jf-tab{display:flex;align-items:center;gap:6px;flex:none;max-width:200px;padding:6px 6px 6px 12px;border-radius:6px 6px 0 0;background:rgba(255,255,255,.18);color:#fff;font-size:14px;cursor:pointer;user-select:none;outline:none}
+            .jf-tab:hover{background:rgba(255,255,255,.3)}
+            .jf-tab:focus-visible{box-shadow:inset 0 0 0 2px #fff}
+            .jf-tab.active{background:#fff;color:#337ab7;font-weight:bold}
+            .jf-tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+            .jf-tab-close{flex:none;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:16px;line-height:20px;opacity:.7}
+            .jf-tab-close:hover{opacity:1;background:rgba(0,0,0,.15)}
+            .jf-tab-rename{width:120px;padding:0 4px;border:1px solid #337ab7;border-radius:3px;color:#333;font-size:14px;font-weight:normal}
+            .jf-tab-add{flex:none;margin-bottom:4px;width:30px;height:28px;padding:0;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;font-size:18px;line-height:22px}
+            .jf-tab-add:hover,.jf-tab-add:focus{background:#fff;color:#337ab7}
         </style>
     </head>
     <body id="page-top" class="index">
@@ -156,6 +170,10 @@
 
                 <div class="jf-layout">
                 <div class="jf-main">
+                <div id="jf-tabs" class="jf-tabs" hidden>
+                    <ul class="jf-tab-list" role="tablist" aria-label="Abas do formatador"></ul>
+                    <button type="button" class="jf-tab-add" title="Nova aba" aria-label="Nova aba">+</button>
+                </div>
                 <div class="row">
                     <div id="inputdiv" class="col-lg-5">
                         <div
@@ -281,6 +299,9 @@
                             <li><strong>Convert JSON to</strong>: converte o conteúdo para XML, CSV ou YAML.</li>
                             <li><strong>Download</strong>: salva o resultado em um arquivo <code>.json</code>.</li>
                         </ol>
+
+                        <h3>Abas</h3>
+                        <p>Use o botão <strong>+</strong> acima dos editores para abrir uma nova aba e trabalhar com vários JSONs ao mesmo tempo. Dê um duplo clique no nome da aba para renomeá-la e clique no <strong>&times;</strong> para fechá-la. As abas e o conteúdo delas ficam salvos no seu navegador e continuam lá quando você voltar à página.</p>
 
                         <h3>Exemplo</h3>
                         <p>Entrada compacta, do jeito que costuma vir de uma API:</p>
@@ -572,6 +593,7 @@
             src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.3.7/js/bootstrap.min.js"></script>
         <script
             src="jsonformatter/dist/3.7/js/jsontools-min.js"></script>
+        <script src="jsonformatter/dist/3.7/js/jsontabs.js"></script>
         <script src="/js/ads.js"></script>
 
         <script src="/js/cookies.js"></script>

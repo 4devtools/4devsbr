@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Formatador de SQL Online – 4DevsBR</title>
+    <meta name="description" content="Formatador de SQL online e gratuito: indente consultas SELECT, INSERT, UPDATE e DDL com vários estilos (blocos, rio, vírgula à esquerda, tabular), mantendo os comentários. Tudo no navegador.">
+    <meta name="keywords" content="formatador sql, formatar sql, sql formatter, sql beautifier, indentar sql, identar sql, sql online, minificar sql, vírgula à esquerda, sql pretty print">
+    <link rel="canonical" href="https://4devsbr.com.br/sqlformatter/">
+    <meta property="og:title" content="Formatador de SQL Online – 4DevsBR">
+    <meta property="og:description" content="Formate SQL com o estilo que você preferir, mantendo os comentários. Grátis e direto no navegador.">
+    <meta property="og:url" content="https://4devsbr.com.br/sqlformatter/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="sqlformatter.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/jsonformatter/">Formatador JSON</a>
+                <a href="/sqlformatter/">Formatador SQL</a>
+                <a href="/4mat/">Visualizador JSON</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="sqlf-wrap">
+        <h1 class="sqlf-title">Formatador de SQL</h1>
+        <p class="sqlf-sub">Cole o SQL à esquerda, escolha o estilo e clique em <strong>Formatar</strong> (ou <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Os comentários são mantidos e a indentação usa sempre espaços.</p>
+
+        <div id="sqlf-tabs" class="sqlf-tabs" hidden>
+            <ul class="sqlf-tab-list" role="tablist" aria-label="Abas do formatador"></ul>
+            <button type="button" class="sqlf-tab-add" title="Nova aba" aria-label="Nova aba">+</button>
+        </div>
+
+        <div class="sqlf-tool">
+            <section class="panel" aria-label="SQL de entrada">
+                <div class="panel-head">
+                    <strong>SQL</strong>
+                    <span class="sqlf-count" id="contaEntrada"></span>
+                </div>
+                <textarea id="entrada" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Cole seu SQL aqui"
+                    placeholder="Cole seu SQL aqui, por exemplo: select id, nome from clientes where ativo = 1 order by nome"></textarea>
+            </section>
+
+            <aside class="sqlf-controls" aria-label="Opções">
+                <button type="button" class="tb pri" id="btnFormatar" title="Ctrl+Enter">Formatar</button>
+
+                <div class="grp"><label for="optTemplate">Estilo</label>
+                    <select id="optTemplate"></select>
+                    <p class="sqlf-desc" id="descTemplate"></p></div>
+
+                <div class="grp"><label for="optCase">Palavras-chave</label>
+                    <select id="optCase">
+                        <option value="upper">MAIÚSCULAS</option>
+                        <option value="lower">minúsculas</option>
+                        <option value="preserve">Manter como está</option>
+                    </select></div>
+
+                <div class="grp"><label for="optIndent">Indentação</label>
+                    <select id="optIndent">
+                        <option value="2">2 espaços</option>
+                        <option value="3">3 espaços</option>
+                        <option value="4">4 espaços</option>
+                    </select></div>
+
+                <div class="grp"><label for="optWidth">Largura da linha</label>
+                    <select id="optWidth">
+                        <option value="60">60 colunas</option>
+                        <option value="80">80 colunas</option>
+                        <option value="100">100 colunas</option>
+                        <option value="120">120 colunas</option>
+                        <option value="160">160 colunas</option>
+                    </select></div>
+
+                <div class="grp"><label for="optDialect">Dialeto</label>
+                    <select id="optDialect">
+                        <option value="padrao">PostgreSQL, SQL Server, Oracle, SQLite...</option>
+                        <option value="mysql">MySQL / MariaDB</option>
+                    </select></div>
+
+                <div class="grp">
+                    <label class="chk"><input type="checkbox" id="optWrap"> Quebra automática de linha</label>
+                    <label class="chk"><input type="checkbox" id="optRemoveComments"> Remover comentários</label>
+                </div>
+
+                <hr>
+                <button type="button" class="tb" id="btnMinificar" title="Um comando por linha, sem quebras">Uma linha</button>
+                <button type="button" class="tb" id="btnCopiar">Copiar resultado</button>
+                <button type="button" class="tb" id="btnBaixar">Baixar .sql</button>
+                <button type="button" class="tb" id="btnArquivo">Abrir arquivo</button>
+                <button type="button" class="tb" id="btnExemplo">Exemplo</button>
+                <button type="button" class="tb" id="btnLimpar">Limpar</button>
+                <input type="file" id="arquivo" accept=".sql,.txt,text/plain,application/sql" hidden>
+            </aside>
+
+            <section class="panel" aria-label="Resultado">
+                <div class="panel-head">
+                    <strong>Resultado</strong>
+                    <button type="button" class="tb" id="btnCopiar2">Copiar</button>
+                </div>
+                <div id="saida" class="sqlf-out" tabindex="0" aria-label="SQL formatado"><div class="vazio">O SQL formatado aparece aqui.</div></div>
+                <div class="status" id="status" role="status"></div>
+            </section>
+        </div>
+
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="sqlf-text">
+            <article class="article">
+                <h2>Formatador de SQL online</h2>
+                <p>Consultas SQL costumam chegar numa linha só: copiadas de um log, geradas por um ORM ou escritas às pressas. O formatador do 4DevsBR quebra o comando em cláusulas (<code>SELECT</code>, <code>FROM</code>, <code>WHERE</code>, <code>GROUP BY</code>...), coloca cada coluna e cada condição na sua linha e indenta subconsultas, <code>CASE</code> e listas longas, para que o SQL fique fácil de ler e de revisar.</p>
+                <h3>Como usar</h3>
+                <ol>
+                    <li>Cole o SQL no quadro da esquerda, ou use <strong>Abrir arquivo</strong> para carregar um <code>.sql</code>.</li>
+                    <li>Escolha o <strong>estilo</strong> e as opções na coluna do meio. Ao mudar uma opção, o resultado é refeito na hora.</li>
+                    <li>Clique em <strong>Formatar</strong> ou tecle <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</li>
+                    <li>Use <strong>Copiar resultado</strong> ou <strong>Baixar .sql</strong> para levar o SQL formatado.</li>
+                </ol>
+                <p>O estilo e as opções escolhidas ficam salvos no seu navegador e são usados da próxima vez que você abrir a página. Use o botão <strong>+</strong> acima dos quadros para trabalhar com vários SQLs em abas; dê um duplo clique no nome da aba para renomeá-la.</p>
+            </article>
+
+            <article class="article">
+                <h2>Estilos de formatação</h2>
+                <p>Não existe um jeito único e "certo" de formatar SQL: cada equipe tem o seu. Escolha o estilo que combina com o seu projeto. Os exemplos abaixo usam a mesma consulta e as opções que estão selecionadas agora.</p>
+                <div id="galeria" class="sqlf-galeria"></div>
+            </article>
+
+            <article class="article">
+                <h2>Comentários, quebras de linha e linhas longas</h2>
+                <ul>
+                    <li><strong>Comentários são preservados.</strong> Comentários de linha (<code>-- ...</code>) e de bloco (<code>/* ... */</code>) continuam no lugar: o que estava no fim de uma linha continua no fim da linha, e o que estava numa linha própria continua sozinho. Um comentário de linha nunca fica com código depois dele, o que mudaria o significado do SQL. No MySQL, <code>#</code> também é reconhecido como comentário.</li>
+                    <li><strong>Strings com quebra de linha</strong> são mantidas exatamente como estão, assim como identificadores entre aspas (<code>"Nome"</code>, <code>`nome`</code>, <code>[Nome]</code>) e blocos <code>$$ ... $$</code> do PostgreSQL.</li>
+                    <li><strong>Linhas longas:</strong> listas e parênteses que não cabem na largura escolhida são quebrados em várias linhas. Listas de valores, como <code>IN (1, 2, 3, ...)</code>, são preenchidas até a largura. Para o que não dá para quebrar, como uma string comprida, ative a <strong>Quebra automática de linha</strong>: a linha continua uma só no SQL, mas é exibida quebrada e com recuo, sem barra de rolagem.</li>
+                    <li><strong>Sempre espaços, nunca tabulações.</strong> Com espaços, o alinhamento das colunas e das condições fica igual em qualquer editor, terminal ou ferramenta de revisão de código. Tabulações no SQL de entrada são convertidas; tecle <kbd>Tab</kbd> no quadro de entrada e ele insere espaços.</li>
+                </ul>
+            </article>
+
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Meu SQL é enviado para algum servidor?</strong><br>
+                Não. A formatação roda inteira no seu navegador, com JavaScript. O SQL e as abas ficam guardados só no armazenamento local do navegador.</p>
+                <p><strong>A formatação pode mudar o resultado da consulta?</strong><br>
+                Não deveria: o formatador só mexe em espaços, quebras de linha e, se você pedir, em maiúsculas e minúsculas das palavras-chave. Depois de formatar, ele confere se o SQL de saída tem exatamente os mesmos elementos do de entrada e avisa se encontrar alguma diferença.</p>
+                <p><strong>Quais bancos de dados são suportados?</strong><br>
+                A sintaxe comum a PostgreSQL, MySQL, MariaDB, SQL Server, Oracle e SQLite: <code>SELECT</code> com <code>JOIN</code>, subconsultas e <code>WITH</code>, <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>MERGE</code>, <code>CREATE TABLE</code> e outros. Escolha o dialeto MySQL / MariaDB quando o SQL usar <code>\'</code> dentro de strings ou comentários com <code>#</code>.</p>
+                <p><strong>E se o SQL tiver erro de sintaxe?</strong><br>
+                O formatador não executa nem valida o SQL contra um banco, mas avisa sobre parênteses sem par, strings e comentários sem fechamento, que são os erros mais comuns ao copiar consultas.</p>
+                <p>Trabalha com APIs? Use também o <a href="/jsonformatter/">Formatador de JSON</a> e o <a href="/4mat/">Visualizador de JSON</a>. Outras ferramentas estão na <a href="/">página inicial do 4DevsBR</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+            </div>
+        </div>
+    </footer>
+    <script src="sqlformat.js"></script>
+    <script src="sqlformatter.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

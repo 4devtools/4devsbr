@@ -5,5 +5,5 @@
 - [ ] Definir os títulos das publicações do blog.
 - [ ] Migrar Trilha e Wall Go para o kit comum (`jogos/comum`).
 - [ ] Velha de Totens (feito): confirmar com o usuário o tamanho da sequência no 4×4/5×5 (padrão: linha inteira) e se o movimento pode ir para qualquer casa (hoje sim) ou só vizinha.
-- [ ] Próximos jogos, nesta ordem: Reversi, Batalha Naval,
-      Pontinhos, Mancala (Oware), Gamão, Hex. (Damas, Ludo, Jogo da Velha, Velha de Totens e Quatro em Linha: feitos.)
+- [ ] Próximos jogos, nesta ordem: Batalha Naval,
+      Pontinhos, Mancala (Oware), Gamão, Hex. (Damas, Ludo, Jogo da Velha, Velha de Totens, Quatro em Linha e Reversi: feitos.)

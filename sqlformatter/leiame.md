@@ -1,0 +1,31 @@
+# Formatador de SQL
+
+Página: https://4devsbr.com.br/sqlformatter/
+
+## Arquivos
+
+- `sqlformat.js`: motor de formatação, sem dependências. Funciona no navegador (`window.SqlFormat`) e no Node (`require`).
+- `sqlformatter.js`: interface (opções, abas, destaque de sintaxe, copiar, baixar, abrir arquivo).
+- `sqlformatter.css`: estilos da página (complementa `/css/site.css`).
+
+## Estilos (templates)
+
+Ficam em `SqlFormat.TEMPLATES`. Cada estilo combina:
+
+- `layout`: `block` (cláusula sozinha na linha, conteúdo indentado), `compact` (cláusula e conteúdo na mesma linha quando cabe), `river` (palavras-chave alinhadas à direita) ou `tabular` (conteúdo numa coluna fixa);
+- `comma`: `trailing` (vírgula no fim) ou `leading` (vírgula no início da linha);
+- `andOr`: `before` (AND/OR no início da linha) ou `after` (no fim).
+
+Para criar um estilo novo, basta acrescentar um item na lista com essas três propriedades, `id`, `nome` e `desc`. Ele aparece sozinho no seletor e na galeria da página.
+
+## Regras
+
+- A indentação é sempre feita com espaços.
+- Strings, identificadores entre aspas, blocos `$$` e comentários são mantidos como estão (comentários de bloco com várias linhas são deslocados junto com a primeira linha).
+- Um comentário de linha (`--`) nunca fica com código depois dele.
+- Depois de formatar, a página confere com `SqlFormat.verify` se a saída tem os mesmos tokens da entrada e avisa se não tiver.
+
+## Armazenamento no navegador
+
+- `sqlf-prefs`: estilo e opções escolhidas.
+- `sqlf-tabs`: abas, com o SQL de entrada e o último modo usado (formatar ou uma linha). O resultado é refeito ao abrir a aba.

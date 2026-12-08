@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Minha conta – Jogos</title>
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2d3e50">
 <link rel="icon" href="/jogos/velha/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -23,6 +24,8 @@
 'use strict';
 const $ = id => document.getElementById(id), box = $('box'), q = new URLSearchParams(location.search);
 const mode = q.get('mode'), code = q.get('oobCode') || '';
+// tira o código do endereço (não fica no histórico nem é copiado junto se a pessoa compartilhar a página)
+history.replaceState(null, '', location.pathname);
 const back = (() => { try { const u = new URL(q.get('continueUrl') || '/jogos/', location.origin);
   return u.origin === location.origin ? u.pathname + u.search : '/jogos/'; } catch (e) { return '/jogos/'; } })();
 const show = html => { box.innerHTML = html; };

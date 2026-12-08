@@ -597,6 +597,7 @@ function start(G) {
           upd.vitorias = F.increment(won && !draw ? 1 : 0); upd.empates = F.increment(draw ? 1 : 0);
           upd.derrotas = F.increment(!won && !draw ? 1 : 0); upd.partidas = F.increment(1);
         }
+        if (G.playerStats) Object.assign(upd, G.playerStats(snap, seat, F));   // campos extras do jogo (ex.: casas conquistadas)
         await F.setDoc(fref('jogadores', f.uid), upd, { merge: true });
         loadMyStats();
       }
@@ -619,7 +620,7 @@ function start(G) {
     const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
     if (!d || d.pontos === undefined) return;
     $('myStats').textContent = `🏆 ${d.pontos || 0} pontos · Online: ${d.vitorias || 0}V ${d.empates || 0}E ${d.derrotas || 0}D` +
-      (CPU ? ` · CPU: ${d.cpuVitorias || 0}V ${d.cpuDerrotas || 0}D` : '');
+      (CPU ? ` · CPU: ${d.cpuVitorias || 0}V ${d.cpuDerrotas || 0}D` : '') + (G.statsNote ? ' · ' + G.statsNote(d) : '');
     $('myStats').classList.remove('hidden');
   }
   async function openStats() {
@@ -638,9 +639,9 @@ function start(G) {
     let i = 0;
     r.top.forEach(d => { const x = d.data(); i++;
       li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['av', x.avatar || '🙂'], ['grow', (x.apelido || '?') + (x.protegido ? ' ✔' : '')],
-        ['meta', `${x.pontos || 0} pts\nonline ${x.vitorias || 0}V ${x.empates || 0}E ${x.derrotas || 0}D` + (CPU ? ` · CPU ${x.cpuVitorias || 0}V ${x.cpuDerrotas || 0}D` : '')]]); });
+        ['meta', `${x.pontos || 0} pts\nonline ${x.vitorias || 0}V ${x.empates || 0}E ${x.derrotas || 0}D` + (CPU ? ` · CPU ${x.cpuVitorias || 0}V ${x.cpuDerrotas || 0}D` : '') + (G.statsNote ? ' · ' + G.statsNote(x) : '')]]); });
     if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida!']]);
-    r.last.forEach(d => { const x = d.data(), j = x.jogadores || [], w = x.vencedores || [];
+    r.last.forEach(d => { const x = d.data(), j = x.jogadores || [], w = x.vencedores || (Number.isInteger(x.vencedor) ? [x.vencedor] : []);   // partidas antigas: vencedor
       const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const tag = x.modo === 'cpu' ? '🤖' : x.modo === 'local' ? '📱' : '🌐';
       const names = j.map((p, k) => `${p.avatar || ''} ${p.apelido || '?'}${w.includes(k) ? ' 🏆' : ''}`).join(' · ') + (w.length ? '' : ' (empate)');

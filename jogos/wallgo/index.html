@@ -3,235 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Wall Go – jogo de barreiras para até 4 celulares</title>
-<meta name="description" content="Wall Go online: mova seus peões, levante barreiras e conquiste o maior território. De 2 a 4 jogadores, cada um no seu celular.">
+<title>Wall Go online – barreiras e território, 2 a 4 jogadores</title>
+<meta name="description" content="Wall Go online: mova seus peões, levante barreiras e conquiste território. De 2 a 4 jogadores, cada um no seu celular ou no mesmo celular.">
 <meta name="theme-color" content="#2d3e50">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="stylesheet" href="../comum/kit.css">
 <style>
-:root{
-  --bg:#e8edf2; --card:#fff; --pri:#2d3e50; --pri2:#435a70; --line:#cfd8e1;
-  --text:#1c2733; --muted:#66788a; --accent:#1e7a46; --danger:#b3261e;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);
-  display:flex;flex-direction:column;align-items:center;
-  padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));overscroll-behavior:none}
-.hidden{display:none!important}
-.invis{visibility:hidden}
-h1{margin:6px 0 2px;font-size:1.8rem;color:var(--pri);letter-spacing:.5px}
-.sub{margin:0 0 16px;color:var(--muted);text-align:center}
-.screen{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:stretch;gap:12px}
-.card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(20,40,60,.12)}
-.card h2{margin:0 0 10px;font-size:1.1rem}
-button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px 16px;cursor:pointer;
-  background:var(--pri);color:#fff;width:100%;touch-action:manipulation}
-button.sec{background:#dde5ed;color:var(--text)}
-button.ok{background:var(--accent)}
-button.small{padding:9px 12px;width:auto;font-size:.9rem}
-button:disabled{opacity:.45;cursor:default}
-#inCode{font:inherit;font-size:1.4rem;letter-spacing:4px;text-transform:uppercase;text-align:center;
-  width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#fff;margin-bottom:10px}
-label.chk{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.95rem;margin:6px 0}
-.row{display:flex;gap:8px}
-.code{font-size:2.6rem;font-weight:800;letter-spacing:8px;text-align:center;color:var(--pri);margin:6px 0 10px}
-.status{text-align:center;color:var(--muted);min-height:1.3em}
-.spinner{width:28px;height:28px;border:4px solid #d3dde6;border-top-color:var(--pri);border-radius:50%;
-  animation:spin 1s linear infinite;margin:8px auto}
-@keyframes spin{to{transform:rotate(360deg)}}
-.field{display:block;font-size:.85rem;color:var(--muted);margin:0 0 4px}
-input.nick{font:inherit;font-size:1.05rem;width:100%;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:#fff;margin-bottom:10px}
-.avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;max-width:282px}
-.avatars button{width:100%;aspect-ratio:1;padding:0;font-size:1.45rem;line-height:1;background:#eef2f6;border:3px solid transparent;border-radius:10px}
-.avatars button.on{border-color:var(--accent);background:#dff3e6}
-select{font:inherit;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:#fff}
-.lp{display:flex;gap:6px;align-items:center;margin:6px 0}
-.lp input{flex:1;min-width:0;margin:0;padding:8px 10px;font-size:1rem}
-.lp select{padding:6px 4px;font-size:1.2rem}
-.chip{width:16px;height:16px;border-radius:4px;flex:none;display:inline-block;border:1px solid rgba(0,0,0,.35)}
-ol.list,ul.list{margin:0;padding:0;list-style:none}
-.list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e6ecf1;font-size:.95rem}
-.list li:last-child{border-bottom:0}
-.list .pos{width:22px;text-align:right;font-weight:700;color:var(--muted)}
-.list .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.list .meta{font-size:.8rem;color:var(--muted);text-align:right;white-space:pre}
-#histList .grow{white-space:normal}
-.list li.me{background:#dff3e6;border-radius:8px;padding-left:6px;padding-right:6px}
-.list .av{font-size:1.4rem}
-details{color:var(--muted);font-size:.92rem}
-details summary{cursor:pointer;font-weight:600;color:var(--text)}
-details li{margin:4px 0}
-.set{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
-.set .ro{color:var(--muted);font-size:.95rem;margin:4px 0}
-
-/* jogo */
-#game{max-width:600px;gap:8px}
-.players{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pl{background:var(--card);border-radius:12px;padding:6px 8px;border:3px solid transparent;transition:border-color .2s;min-width:0}
-.pl .name{font-weight:700;display:flex;align-items:center;gap:5px;font-size:.9rem;min-width:0}
-.pl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl .av{font-size:1.3rem;line-height:1}
-.pl .info{font-size:.78rem;color:var(--muted);margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.pl.off{opacity:.55}
+#game{max-width:600px}
 .mini{display:inline-flex;gap:3px;align-items:center}
 .mini i{width:13px;height:13px;display:inline-block;border:2px solid rgba(0,0,0,.35)}
 .mini i.c{border-radius:50%}.mini i.q{border-radius:3px}
-.msg{text-align:center;font-weight:700;font-size:1rem;padding:8px 10px;border-radius:12px;background:var(--card);min-height:2.5em}
-.msg.go{background:#dff3e6;color:#0f5130}
-.msg.win{background:#fff1b8;color:#6b4a00}
-#boardWrap{width:100%;aspect-ratio:1;max-height:calc(100vh - 300px);max-width:calc(100vh - 300px);min-width:270px;min-height:270px;align-self:center}
-svg{width:100%;height:100%;display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-svg text{pointer-events:none}
-.conn{font-size:.8rem;text-align:center;color:var(--muted)}
-.conn.bad{color:var(--danger);font-weight:600}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-.pulse{animation:pulse 1s ease-in-out infinite}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  background:#1c2733;color:#fff;padding:10px 16px;border-radius:10px;font-size:.95rem;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center;z-index:9}
-.toast.show{opacity:.95}
-.trow{display:flex;align-items:center;gap:8px}.trow .tbar{flex:1}
-.clock{min-width:58px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:1rem;color:var(--muted)}
-.clock.low{color:var(--danger)}
-.tbar{height:6px;border-radius:3px;background:#d6dfe7;overflow:hidden}
-.tbar div{height:100%;width:100%;background:var(--accent);transition:width .2s linear,background .3s}
-.tbar div.low{background:var(--danger)}
-.result{background:var(--card);border-radius:12px;padding:8px 12px}
-.result li{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:.95rem}
-.result .grow{flex:1}
+#boardWrap{max-height:calc(100vh - 300px);max-width:calc(100vh - 300px)}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
 </head>
 <body>
-
-<!-- MENU -->
-<div id="menu" class="screen">
-  <div style="text-align:center">
-    <h1>Wall Go</h1>
-    <p class="sub">Mova, levante barreiras e conquiste território · 2 a 4 jogadores</p>
-  </div>
-  <div class="card">
-    <h2>Seu perfil</h2>
-    <label class="field" for="inNick">Apelido</label>
-    <input type="text" class="nick" id="inNick" maxlength="14" placeholder="Seu apelido" autocomplete="nickname">
-    <span class="field">Figurinha (aparece nos seus peões)</span>
-    <div class="avatars" id="avPick"></div>
-    <p class="field hidden" id="myStats" style="margin:10px 0 0"></p>
-  </div>
-  <div class="card">
-    <h2>Jogar online (cada um no seu celular)</h2>
-    <button id="btnCreate">Criar sala</button>
-    <div style="height:14px"></div>
-    <input type="text" id="inCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <button id="btnJoin" class="sec">Entrar na sala</button>
-  </div>
-  <div class="card">
-    <h2>Jogar no mesmo celular</h2>
-    <div class="row" style="align-items:center;flex-wrap:wrap">
-      <label class="chk">Jogadores: <select id="locN"><option>2</option><option>3</option><option>4</option></select></label>
-      <label class="chk">Tabuleiro: <select id="locSize"></select></label>
-    </div>
-    <div id="locPlayers"></div>
-    <div class="set">
-      <label class="chk">Barreiras por jogador: <select id="locWalls"></select></label>
-      <label class="chk"><input type="checkbox" id="locBrk"> Derrubar barreira (2 jogadores: 2 por jogador · 3 ou mais: 1)</label>
-      <label class="chk">Tempo por jogada: <select id="locTime"></select></label>
-    </div>
-    <div style="height:8px"></div>
-    <button id="btnLocal" class="sec">Começar no mesmo celular</button>
-  </div>
-  <div class="card">
-    <button id="btnStats" class="sec">🏆 Ranking e últimas partidas</button>
-  </div>
-  <div class="card">
-    <details>
-      <summary>Como jogar</summary>
-      <ul>
-        <li>Peões com a sua figurinha: <b>4 por jogador</b> em partidas de 2 (2 quadrados e 2 cilíndricos) e <b>2 por jogador</b> com 3 ou 4 jogadores (1 quadrado e 1 cilíndrico).</li>
-        <li><b>Colocação:</b> em ordem de ida e volta (1‑2‑3‑4, 4‑3‑2‑1…), cada um coloca seus peões em casas vazias.</li>
-        <li><b>Na sua vez:</b> escolha um peão e ande 0, 1 ou 2 casas (na horizontal/vertical, pode virar), sem atravessar barreiras nem outros peões. Depois levante uma <b>barreira</b> em um lado livre da casa onde ele parou.</li>
-        <li><b>Barreiras:</b> cada jogador tem um estoque (padrão 20). Quando acaba, nas próximas vezes ele só anda.</li>
-        <li><b>Derrubar barreira</b> (se a sala permitir): antes de andar, um peão pode derrubar uma barreira encostada na casa em que está. Com 2 jogadores, cada um pode derrubar 2 barreiras na partida; com 3 ou mais, 1.</li>
-        <li><b>Fim:</b> quando todas as áreas fechadas tiverem peões de um só jogador, ou quando ninguém tiver mais barreiras. Seus pontos são as casas das áreas que são só suas.</li>
-        <li>Vence o maior território. Empate: vence quem tiver a maior área única; se ainda empatar, todos os empatados vencem.</li>
-      </ul>
-    </details>
-  </div>
-  <p class="field" style="text-align:center"><a href="/jogos/">← Outros jogos</a></p>
-</div>
-
-<!-- RANKING / HISTÓRICO -->
-<div id="stats" class="screen hidden">
-  <div style="text-align:center"><h1>Wall Go</h1></div>
-  <div class="card">
-    <h2>🏆 Ranking</h2>
-    <p class="field" style="margin:-4px 0 6px">Partidas online: vitória 3 pontos, empate na liderança 1 ponto. Partidas no mesmo celular não contam.</p>
-    <ol class="list" id="rankList"></ol>
-  </div>
-  <div class="card">
-    <h2>📜 Últimas partidas</h2>
-    <ul class="list" id="histList"></ul>
-  </div>
-  <button class="sec" id="btnStatsBack">Voltar</button>
-</div>
-
-<!-- SALA -->
-<div id="lobby" class="screen hidden">
-  <div style="text-align:center"><h1>Wall Go</h1></div>
-  <div class="card" style="text-align:center">
-    <h2>Código da sala</h2>
-    <div class="code" id="lobbyCode">-----</div>
-    <p class="sub" style="margin:0 0 12px">Os outros jogadores abrem o link ou digitam o código (até 4 pessoas).</p>
-    <div class="row">
-      <button id="btnShare">Compartilhar link</button>
-      <button id="btnCopy" class="sec">Copiar link</button>
-    </div>
-    <div class="spinner" id="lobbySpin"></div>
-    <div class="status" id="lobbyStatus">Conectando…</div>
-  </div>
-  <div class="card">
-    <h2>Jogadores <span id="lobbyCount" style="color:var(--muted);font-weight:400"></span></h2>
-    <ul class="list" id="lobbyList"></ul>
-    <div class="set" id="lobbySet">
-      <label class="chk">Tabuleiro: <select id="optSize"></select></label>
-      <label class="chk">Barreiras por jogador: <select id="optWalls"></select></label>
-      <label class="chk"><input type="checkbox" id="optBrk"> Derrubar barreira (2 jogadores: 2 por jogador · 3 ou mais: 1)</label>
-      <label class="chk">Tempo por jogada: <select id="optTime"></select></label>
-    </div>
-    <div class="set hidden" id="lobbySetRO"></div>
-  </div>
-  <button id="btnStart" class="ok">Começar partida</button>
-  <button class="sec" id="btnCancel">Sair da sala</button>
-</div>
-
-<!-- JOGO -->
-<div id="game" class="screen hidden">
-  <div class="players" id="players"></div>
-  <div class="trow" id="tbar"><div class="tbar"><div id="tfill"></div></div><span class="clock" id="tsec"></span></div>
-  <div class="msg" id="msg"></div>
-  <div class="row hidden" id="actRow">
-    <button class="sec small" style="flex:1" id="btnUndo">↩ Cancelar</button>
-    <button class="ok small" style="flex:2" id="btnOk" disabled>✔ Confirmar jogada</button>
-  </div>
-  <div id="boardWrap"><svg id="board" aria-label="Tabuleiro do Wall Go"></svg></div>
-  <div class="result hidden" id="result"><ul class="list" id="resList"></ul></div>
-  <div class="conn" id="conn"></div>
-  <div class="row">
-    <button class="sec small" style="flex:1" id="btnNew">Nova partida</button>
-    <button class="sec small" style="flex:1" id="btnExit">Sair</button>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
-
 <script>
 'use strict';
 /* ================= CONSTANTES ================= */
-const $ = id => document.getElementById(id);
-const PREFIX = 'wallgo-4devsbr-';
-const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAXP = 4;
-const SIZES = { 1: [6, 7], 2: [6, 7], 3: [7, 8], 4: [8, 9, 10] };   // jogadores -> lados do tabuleiro permitidos
+const SIZES = { 2: [6, 7], 3: [7, 8], 4: [8, 9, 10] };          // jogadores -> lados do tabuleiro permitidos
 const COLORS = [
   { c: '#d64545', d: '#8f2323', l: '#f7d3d3', n: 'Vermelho' },
   { c: '#2f6fd6', d: '#1b4390', l: '#d0e0f8', n: 'Azul' },
@@ -242,12 +34,6 @@ const pawnsFor = np => np === 2 ? 4 : 2;                        // peões por jo
 const breaksFor = np => np === 2 ? 2 : 1;                       // derrubadas por jogador (se a sala permitir)
 const WALLS = [[10, '10'], [15, '15'], [20, '20'], [25, '25'], [30, '30'], [0, 'Sem limite']];
 const tLabel = t => TQ[t % 2] + (t >> 1);                       // q0 c0 q1 c1
-const TIMES = [[0, 'Sem limite'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min']];
-const AVATARS = ['😀','😎','🤠','🥷','🧙','👸','🤴','🦊','🐱','🐶','🐼','🦁','🐸','🐵','🦄','🐙','🐢','🦉','👽','🤖','👻','🐯','🐧','🦖',
-                 '🐻','🐰','🐨','🦈','🧛','🧚'];
-const clone = s => JSON.parse(JSON.stringify(s));
-const pick = a => a[Math.floor(Math.random() * a.length)];
-const gidNew = () => Math.random().toString(36).slice(2, 8);
 
 /* ================= GEOMETRIA =================
    Casa = r*N + c. Lados: 0 cima, 1 direita, 2 baixo, 3 esquerda.
@@ -262,7 +48,8 @@ function edgeOf(N, cell, side) {
 }
 function neigh(N, cell, side) { return [cell - N, cell + 1, cell + N, cell - 1][side]; }  // válido só se edgeOf >= 0
 
-/* ================= REGRAS ================= */
+/* ================= REGRAS =================
+   O kit cuida da sala, da vez e do fim. Dentro da partida, stage = 'place' (colocação) ou 'move' (andar e levantar barreira). */
 function occupied(S) {
   const o = new Map();
   S.pcs.forEach((a, pl) => a.forEach((cell, t) => { if (cell >= 0) o.set(cell, [pl, t]); }));
@@ -341,8 +128,7 @@ function finish(S, rg) {
   const top = Math.max(...t);
   let w = t.map((v, i) => v === top ? i : -1).filter(i => i >= 0);
   if (w.length > 1) { const b = Math.max(...w.map(i => big[i])); w = w.filter(i => big[i] === b); }
-  S.phase = 'end'; S.terr = t; S.big = big; S.winner = w; S.fim = Date.now();
-  w.forEach(i => { const k = S.players[i].cid; S.wins[k] = (S.wins[k] || 0) + 1; });
+  S.terr = t; S.big = big; S.winner = w;               // o kit encerra a partida e soma as vitórias
 }
 function nextTurn(S, fromCurrent) {
   for (let i = fromCurrent ? 0 : 1; i <= S.np; i++) {
@@ -352,67 +138,58 @@ function nextTurn(S, fromCurrent) {
   finish(S, regions(S));                          // ninguém consegue jogar (não deveria acontecer)
 }
 
-// estado de sala (antes de começar). Guarda jogadores, regras e placar da sala.
-function lobbyState(players, prev = {}) {
-  return { phase: 'lobby', players, np: players.length, N: prev.N || 7,
-           opt: Object.assign({ brk: false, tlimit: 60, walls: 20 }, prev.opt), starter: prev.starter || 0, wins: prev.wins || {},
-           on: players.map(() => true), gid: gidNew(), seq: (prev.seq || 0) + 1 };
-}
-function startGame(L) {
-  const np = L.players.length, N = L.N, st = L.starter % np, order = [];
-  const k = pawnsFor(np);
-  for (let t = 0; t < k; t++)                    // ida e volta: rodadas pares = quadrados, ímpares = cilíndricos
+// peões em ordem de ida e volta: rodadas pares = quadrados, ímpares = cilíndricos
+function newGame(S) {
+  const np = S.np, N = S.opt.tam, st = S.starter, order = [], k = pawnsFor(np);
+  for (let t = 0; t < k; t++)
     for (let i = 0; i < np; i++) order.push([(st + (t % 2 ? np - 1 - i : i)) % np, t]);
-  return { ...clone(L), phase: 'place', np, N, starter: st, order, pi: 0, turn: order[0][0],
-           pcs: L.players.map(() => Array(k).fill(-1)), brk: L.players.map(() => L.opt.brk ? breaksFor(np) : 0),
-           wl: L.players.map(() => L.opt.walls > 0 ? L.opt.walls : -1),
-           W: Array(2 * N * (N - 1)).fill(-1), last: null, winner: null, terr: null,
-           hist: [], inicio: Date.now(), gid: gidNew(), seq: (L.seq || 0) + 1, lances: 0 };
+  return { stage: 'place', N, order, pi: 0, turn: order[0][0],
+           pcs: S.players.map(() => Array(k).fill(-1)), brk: S.players.map(() => S.opt.brk ? breaksFor(np) : 0),
+           wl: S.players.map(() => S.opt.walls > 0 ? S.opt.walls : -1),
+           W: Array(2 * N * (N - 1)).fill(-1), last: null, terr: null, big: null, hist: [] };
 }
-// aplica ação do jogador `actor`; devolve novo estado ou null se inválida
-function apply(S0, a, actor) {
-  if (!S0 || !a || actor !== S0.turn) return null;
-  const S = clone(S0), pl = S.turn, N = S.N;
-  if (S.phase === 'place') {
-    if (a.k !== 'place') return null;
+// aplica a ação do jogador `actor` no clone S; devolve false se inválida
+function apply(S, a, actor) {
+  const pl = S.turn, N = S.N;
+  if (actor !== pl) return false;
+  if (S.stage === 'place') {
+    if (a.k !== 'place') return false;
     const [p, t] = S.order[S.pi], c = a.cell;
-    if (p !== pl || !Number.isInteger(c) || c < 0 || c >= N * N || occupied(S).has(c)) return null;
+    if (p !== pl || !Number.isInteger(c) || c < 0 || c >= N * N || occupied(S).has(c)) return false;
     S.pcs[pl][t] = c; S.pi++;
     S.last = { k: 'place', pl, to: c };
     S.hist.push(`${pl}${tLabel(t)}@${c}`);
     if (S.pi < S.order.length) S.turn = S.order[S.pi][0];
-    else { S.phase = 'play'; S.turn = S.starter; nextTurn(S, true); }
-  } else if (S.phase === 'play') {
-    if (a.k !== 'move' || !Number.isInteger(a.t) || a.t < 0 || a.t >= S.pcs[pl].length) return null;
+    else { S.stage = 'move'; S.turn = S.starter; nextTurn(S, true); }
+  } else {
+    if (a.k !== 'move' || !Number.isInteger(a.t) || a.t < 0 || a.t >= S.pcs[pl].length) return false;
     const t = a.t, from = S.pcs[pl][t];
-    if (from < 0) return null;
+    if (from < 0) return false;
     let b = -1;
     if (Number.isInteger(a.b) && a.b >= 0) {
-      if (!canBreak(S, pl) || !wallsAround(S, from).includes(a.b)) return null;
+      if (!canBreak(S, pl) || !wallsAround(S, from).includes(a.b)) return false;
       b = a.b;
     }
     const withWall = hasWalls(S, pl), w = withWall ? a.w : -1;
-    if (!reach(S, from, b).includes(a.to) || (withWall && !freeSides(S, a.to, b).includes(w))) return null;
+    if (!reach(S, from, b).includes(a.to) || (withWall && !freeSides(S, a.to, b).includes(w))) return false;
     if (b >= 0) { S.W[b] = -1; S.brk[pl]--; }
     S.pcs[pl][t] = a.to;
     if (w >= 0) { S.W[w] = pl; if (S.wl[pl] > 0) S.wl[pl]--; }
     S.last = { k: 'move', pl, from, to: a.to, w, b };
     S.hist.push(`${pl}${tLabel(t)}${b >= 0 ? 'x' + b : ''}:${from}>${a.to}${w >= 0 ? 'w' + w : ''}`);
-    S.lances++;
     const rg = regions(S);
     // fim: áreas separadas, ou ninguém mais consegue levantar barreira (acabaram ou não há onde pôr)
     if (allSeparated(rg) || !S.players.some((_, p) => canBuild(S, p))) finish(S, rg); else nextTurn(S);
-  } else return null;
-  S.seq++;
-  return S;
+  }
+  return true;
 }
 // jogada aleatória (tempo esgotado ou jogador desconectado)
 function randomAction(S) {
   const pl = S.turn;
-  if (S.phase === 'place') {
+  if (S.stage === 'place') {
     const occ = occupied(S), free = [];
     for (let c = 0; c < S.N * S.N; c++) if (!occ.has(c)) free.push(c);
-    return { k: 'place', cell: pick(free) };
+    return { k: 'place', cell: Kit.pick(free) };
   }
   const acts = [];
   for (const withBreak of [false, true]) {
@@ -427,57 +204,12 @@ function randomAction(S) {
     }
     if (acts.length) break;
   }
-  return acts.length ? pick(acts) : null;
-}
-
-/* ================= ESTADO DO APP ================= */
-let S = null;            // estado do jogo (inclui a sala)
-let mode = null;         // 'local' | 'host' | 'guest'
-let me = 0;              // meu lugar (online)
-let code = null, peer = null, hostConn = null, hostRetries = 0, guestRetryTimer = null;
-const conns = new Map(); // anfitrião: cid -> conexão
-let ui = { t: null, b: -1, to: null, w: -1 };  // seleção do lance em andamento
-const resetUi = () => { ui = { t: null, b: -1, to: null, w: -1 }; };
-const CID = localStorage.getItem('wallgo-cid') || (() => { const c = Math.random().toString(36).slice(2, 12); localStorage.setItem('wallgo-cid', c); return c; })();
-
-function loadPrefs() { return Object.assign({ brk: false, tlimit: 60, walls: 20, locN: 2, locSize: 6, loc: [] }, JSON.parse(localStorage.getItem('wallgo-prefs') || '{}')); }
-function savePrefs(p) { localStorage.setItem('wallgo-prefs', JSON.stringify(Object.assign(loadPrefs(), p))); }
-let avSel = '😀';
-function profile() {
-  const nick = $('inNick').value.trim().slice(0, 14);
-  localStorage.setItem('wallgo-perfil', JSON.stringify({ name: nick, avatar: avSel }));
-  return { name: nick || 'Jogador', avatar: avSel };
-}
-function cleanProfile(p) {
-  if (!p || typeof p !== 'object') p = {};
-  return { name: String(p.name || 'Jogador').slice(0, 14), avatar: AVATARS.includes(p.avatar) ? p.avatar : '🙂',
-           uid: typeof p.uid === 'string' && p.uid.length < 129 ? p.uid : null };
-}
-
-function show(id) { ['menu', 'lobby', 'game', 'stats'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
-let toastT;
-function toast(t, ms = 2400) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
-window.addEventListener('error', e => toast('Erro: ' + (e.message || e), 6000));
-function genCode() { let c = ''; for (let i = 0; i < 5; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; }
-function roomLink(c) { return location.origin + location.pathname + '?sala=' + c; }
-function save() { if (mode) sessionStorage.setItem('wallgo', JSON.stringify({ mode, code, me, S })); }
-function clearSave() { sessionStorage.removeItem('wallgo'); }
-const isOnline = () => mode === 'host' || mode === 'guest';
-const playing = () => S && (S.phase === 'place' || S.phase === 'play');
-const myTurn = () => playing() && (mode === 'local' || S.turn === me);
-const who = pl => S.players[pl].avatar + ' ' + S.players[pl].name;
-
-function fillTimes(sel) { sel.innerHTML = TIMES.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); }
-function fillSizes(sel, np, cur) {
-  const ok = SIZES[np] || SIZES[4];
-  sel.innerHTML = ok.map(n => `<option value="${n}">${n} × ${n}</option>`).join('');
-  sel.value = ok.includes(cur) ? cur : ok[0];
-  return +sel.value;
+  return acts.length ? Kit.pick(acts) : null;
 }
 
 /* ================= TABULEIRO (SVG) ================= */
 const NS = 'http://www.w3.org/2000/svg', U = 100, M = 22;
-const svg = $('board');
+let svg, lastS = null, lastCtx = null, api = null;
 function el(tag, attrs, parent, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -518,7 +250,7 @@ function drawTotem(g, N, cell, pl, t, o = {}) {
     el('circle', { cx, cy, r: s, fill: C.d }, grp);
     el('ellipse', { cx, cy: cy - 3, rx: s - 5, ry: s - 7, fill: C.c }, grp);
   }
-  el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': s * 1.1 }, grp, S.players[pl].avatar);
+  el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': s * 1.1 }, grp, lastS.players[pl].avatar);
   if (o.hammer) {
     el('circle', { cx: cx + s - 2, cy: cy - s + 2, r: 13, fill: '#fff', stroke: C.d, 'stroke-width': 2 }, grp);
     el('text', { x: cx + s - 2, y: cy - s + 3, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 15 }, grp, '🔨');
@@ -528,21 +260,21 @@ function drawTotem(g, N, cell, pl, t, o = {}) {
     class: o.ring === 'sel' ? '' : 'pulse' }, grp);
 }
 
-function renderBoard() {
+function renderBoard(S, ctx) {
   const N = S.N, size = N * U + 2 * M;
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.innerHTML = '';
   el('rect', { x: 0, y: 0, width: size, height: size, rx: 26, fill: '#3b4d5f' }, svg);
   const rg = regions(S);
-  const pl = S.turn, canAct = myTurn() && S.phase === 'play';
+  const pl = S.turn, canAct = ctx.canAct && S.stage === 'move';
   const from = canAct && ui.t !== null ? S.pcs[pl][ui.t] : -1;
   const R = from >= 0 && ui.to === null ? reach(S, from, ui.b) : [];
   // casas (áreas fechadas de um só jogador ficam com a cor dele)
   for (let i = 0; i < N * N; i++) {
     const info = rg.info[rg.reg[i]];
     let fill = '#eef2f5';
-    if (S.phase !== 'place' && info.pls.size === 1) fill = COLORS[[...info.pls][0]].l;
-    else if (S.phase !== 'place' && info.pls.size === 0 && info.size < N * N) fill = '#c9d2da';
+    if (S.stage !== 'place' && info.pls.size === 1) fill = COLORS[[...info.pls][0]].l;
+    else if (S.stage !== 'place' && info.pls.size === 0 && info.size < N * N) fill = '#c9d2da';
     const r = Math.floor(i / N), c = i % N;
     el('rect', { x: M + c * U + 3, y: M + r * U + 3, width: U - 6, height: U - 6, rx: 8, fill }, svg);
   }
@@ -592,126 +324,82 @@ function renderBoard() {
     if (moving) drawTotem(svg, N, ui.to, p, t, { ring: 'sel' });
   }));
   // colocação: casas vazias sugeridas
-  if (myTurn() && S.phase === 'place') {
+  if (ctx.canAct && S.stage === 'place') {
     const occ = occupied(S);
     for (let c = 0; c < N * N; c++) if (!occ.has(c)) { const [cx, cy] = cxy(N, c); el('circle', { cx, cy, r: 10, fill: COLORS[pl].c, opacity: .35 }, svg); }
   }
   return rg;
 }
 
-function render() {
-  if (!S) return;
-  if (S.phase === 'lobby') { renderLobby(); return; }
-  show('game');
-  const rg = renderBoard();
-  const { t: terr } = S.phase === 'end' ? { t: S.terr } : territory(S, rg);
-  // jogadores
-  $('players').innerHTML = '';
-  S.players.forEach((p, i) => {
-    const C = COLORS[i], d = document.createElement('div');
-    d.className = 'pl' + (isOnline() && S.on && !S.on[i] ? ' off' : '');
-    d.style.borderColor = playing() && S.turn === i ? C.c : 'transparent';
-    d.innerHTML = `<div class="name"><span class="chip" style="background:${C.c}"></span><span class="av"></span><span class="nm"></span></div>
-      <div class="info"><span class="mini">${S.pcs[i].map((_, t) => `<i class="${TQ[t % 2]}" style="background:${C.c}"></i>`).join('')}</span>
-      <span title="barreiras restantes">🧱 ${S.wl[i] < 0 ? '∞' : S.wl[i]}</span>${S.opt.brk ? `<span title="derrubadas restantes"${S.brk[i] ? '' : ' style="opacity:.4"'}>🔨 ${S.brk[i]}</span>` : ''}
-      <span>🏁 ${terr[i]} casas</span><span>🏆 ${S.wins[p.cid] || 0}</span>${isOnline() && S.on && !S.on[i] ? '<span>📴</span>' : ''}</div>`;
-    d.querySelector('.av').textContent = p.avatar;
-    d.querySelector('.nm').textContent = p.name + (mode !== 'local' && i === me ? ' (você)' : '');
-    $('players').appendChild(d);
-  });
-  // mensagem
-  const m = $('msg'); m.className = 'msg';
-  const pl = S.turn, pre = mode === 'local' ? who(pl) + ': ' : '';
-  if (S.phase === 'end') {
-    m.classList.add('win');
-    m.textContent = S.winner.length > 1 ? '🤝 Empate: ' + S.winner.map(who).join(' e ')
-      : (mode !== 'local' && S.winner[0] === me ? '🏆 Você venceu!' : `🏆 ${who(S.winner[0])} venceu!`);
-  } else if (!myTurn()) {
-    m.textContent = `Vez de ${who(pl)}…`;
-  } else {
-    m.classList.add('go');
-    if (S.phase === 'place') m.textContent = pre + `Coloque seu peão ${TNAME[S.order[S.pi][1] % 2]} numa casa vazia.`;
-    else if (ui.t === null) m.textContent = pre + 'Toque num dos seus peões.';
-    else if (ui.to === null) m.textContent = pre + 'Toque no destino (até 2 casas) ou no próprio peão para ficar parado.' + (!hasWalls(S, pl) ? ' (Suas barreiras acabaram: só anda.)' : '') + (canBreak(S, pl) && wallsAround(S, S.pcs[pl][ui.t]).length ? ' 🔨 = derrubar barreira.' : '');
-    else if (!hasWalls(S, pl)) m.textContent = pre + 'Suas barreiras acabaram: confirme para só andar.';
-    else if (ui.w < 0) m.textContent = pre + 'Toque num lado destacado para levantar a barreira.';
-    else m.textContent = pre + 'Confirme a jogada.';
-  }
-  const showAct = myTurn() && S.phase === 'play' && ui.t !== null;
-  $('actRow').classList.toggle('hidden', S.phase === 'end');
-  $('actRow').classList.toggle('invis', !showAct);
-  $('btnOk').disabled = !(ui.to !== null && (ui.w >= 0 || !hasWalls(S, pl)));
-  // resultado
-  $('result').classList.toggle('hidden', S.phase !== 'end');
-  if (S.phase === 'end') {
-    const rl = $('resList'); rl.innerHTML = '';
-    S.players.map((p, i) => i).sort((a, b) => S.terr[b] - S.terr[a] || S.big[b] - S.big[a]).forEach(i => {
-      li(rl, '', [['chip', ''], ['av', S.players[i].avatar], ['grow', S.players[i].name + (S.winner.includes(i) ? ' 🏆' : '')],
-        ['meta', `${S.terr[i]} casas · maior área ${S.big[i]}`]]);
-      rl.lastChild.firstChild.style.background = COLORS[i].c;
+// seleção do lance em andamento
+let ui = { t: null, b: -1, to: null, w: -1 };
+const resetUi = () => { ui = { t: null, b: -1, to: null, w: -1 }; };
+function prompt(S) {
+  const pl = S.turn;
+  if (S.stage === 'place') return `Coloque seu peão ${TNAME[S.order[S.pi][1] % 2]} numa casa vazia.`;
+  if (ui.t === null) return 'Toque num dos seus peões.';
+  if (ui.to === null) return 'Toque no destino (até 2 casas) ou no próprio peão para ficar parado.' + (!hasWalls(S, pl) ? ' (Suas barreiras acabaram: só anda.)' : '') + (canBreak(S, pl) && wallsAround(S, S.pcs[pl][ui.t]).length ? ' 🔨 = derrubar barreira.' : '');
+  if (!hasWalls(S, pl)) return 'Suas barreiras acabaram: confirme para só andar.';
+  if (ui.w < 0) return 'Toque num lado destacado para levantar a barreira.';
+  return 'Confirme a jogada.';
+}
+function actButtons(S, ctx) {
+  const row = document.getElementById('actRow'), show = ctx.canAct && S.stage === 'move' && ui.t !== null;
+  row.classList.toggle('hidden', S.phase !== 'play');
+  row.classList.toggle('invis', !show);
+  document.getElementById('btnOk').disabled = !(ui.to !== null && (ui.w >= 0 || !hasWalls(S, S.turn)));
+}
+// redesenha depois de um toque que só muda a seleção (sem jogada)
+function refresh() {
+  const S = lastS, ctx = lastCtx;
+  view.render(S, ctx);
+  if (ctx.canAct) document.getElementById('msg').textContent = (ctx.mode === 'local' ? ctx.who(S.turn) + ': ' : '') + prompt(S);
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { 'aria-label': 'Tabuleiro do Wall Go' }, box);
+    svg.addEventListener('click', ev => {
+      if (!lastS || lastS.phase === 'lobby') return;
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse()), x = pt.x - M, y = pt.y - M, N = lastS.N;
+      const c = Math.floor(x / U), r = Math.floor(y / U);
+      onTap(c >= 0 && c < N && r >= 0 && r < N ? r * N + c : -1, x, y);
     });
+    document.getElementById('gameTop').innerHTML = `<div class="row hidden" id="actRow">
+      <button class="sec small" style="flex:1" id="btnUndo">↩ Cancelar</button>
+      <button class="ok small" style="flex:2" id="btnOk" disabled>✔ Confirmar jogada</button></div>`;
+    document.getElementById('btnUndo').onclick = () => { resetUi(); refresh(); };
+    document.getElementById('btnOk').onclick = () => {
+      const S = lastS;
+      if (!S || ui.t === null || ui.to === null || (ui.w < 0 && hasWalls(S, S.turn))) return;
+      lastCtx.act({ k: 'move', t: ui.t, b: ui.b, to: ui.to, w: ui.w });
+    };
+  },
+  reset: resetUi,
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    if (!ctx.canAct) resetUi();
+    renderBoard(S, ctx);
+    actButtons(S, ctx);
   }
-  $('btnNew').classList.toggle('hidden', mode === 'guest');
-}
-
-function renderLobby() {
-  show('lobby');
-  $('lobbyCode').textContent = code || '-----';
-  const host = mode === 'host', np = S.players.length;
-  $('lobbyCount').textContent = `(${np}/${MAXP})`;
-  const ul = $('lobbyList'); ul.innerHTML = '';
-  S.players.forEach((p, i) => {
-    const tags = (i === 0 ? ' · anfitrião' : '') + (i === me ? ' (você)' : '') + (S.on && !S.on[i] ? ' · 📴 desconectado' : '');
-    li(ul, i === me ? 'me' : '', [['chip', ''], ['av', p.avatar], ['grow', p.name + tags], ['meta', S.wins[p.cid] ? '🏆 ' + S.wins[p.cid] : '']]);
-    ul.lastChild.firstChild.style.background = COLORS[i].c;
-  });
-  $('lobbySet').classList.toggle('hidden', !host);
-  $('lobbySetRO').classList.toggle('hidden', host);
-  if (host) {
-    fillSizes($('optSize'), np, S.N);
-    $('optBrk').checked = !!S.opt.brk;
-    $('optWalls').value = S.opt.walls;
-    $('optTime').value = S.opt.tlimit;
-  } else {
-    $('lobbySetRO').innerHTML = '';
-    [`Tabuleiro: ${S.N} × ${S.N}`, `Peões por jogador: ${pawnsFor(Math.max(2, np))}`,
-     `Barreiras por jogador: ${S.opt.walls > 0 ? S.opt.walls : 'sem limite'}`,
-     `Derrubar barreira: ${S.opt.brk ? breaksFor(Math.max(2, np)) + ' por jogador' : 'não'}`,
-     `Tempo por jogada: ${(TIMES.find(x => x[0] === S.opt.tlimit) || [0, '?'])[1]}`].forEach(t => {
-      const d = document.createElement('div'); d.className = 'ro'; d.textContent = t; $('lobbySetRO').appendChild(d); });
-  }
-  $('btnStart').classList.toggle('hidden', !host);
-  $('btnStart').disabled = np < 2;
-  $('btnStart').textContent = np < 2 ? 'Aguardando jogadores…' : `Começar partida (${np} jogadores)`;
-  if (!host && hostConn && hostConn.open) { $('lobbySpin').classList.add('hidden'); $('lobbyStatus').textContent = 'Aguardando o anfitrião começar…'; }
-  if (host && peer && peer.open) $('lobbyStatus').textContent = np < MAXP ? 'Aguardando jogadores entrarem…' : 'Sala cheia!';
-}
+};
 
 /* ================= INTERAÇÃO ================= */
-function svgPoint(ev) {
-  const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
-  return p.matrixTransform(svg.getScreenCTM().inverse());
-}
-svg.addEventListener('click', ev => {
-  if (!S || S.phase === 'lobby') return;
-  const pt = svgPoint(ev), x = pt.x - M, y = pt.y - M, N = S.N;
-  const c = Math.floor(x / U), r = Math.floor(y / U);
-  onTap(c >= 0 && c < N && r >= 0 && r < N ? r * N + c : -1, x, y);
-});
 function nearest(N, edges, x, y) {
   let best = -1, bd = Infinity;
   edges.forEach(e => { const d = edgeDist(N, e, x, y); if (d < bd) { bd = d; best = e; } });
   return [best, bd];
 }
 function onTap(cell, x, y) {
-  if (S.phase === 'end') { toast('Partida encerrada.' + (mode === 'guest' ? ' Aguarde o anfitrião.' : ' Toque em “Nova partida”.')); return; }
-  if (!myTurn()) { toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
-  if (mode === 'guest' && !(hostConn && hostConn.open)) { toast('Sem conexão com o anfitrião.'); return; }
+  const S = lastS, ctx = lastCtx, toast = api.toast, render = refresh;
+  if (S.phase !== 'play') { toast('Partida encerrada.' + (ctx.mode === 'guest' ? ' Aguarde o anfitrião.' : ' Toque em “Nova partida”.')); return; }
+  if (!ctx.canAct) { toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
   const pl = S.turn, N = S.N;
-  if (S.phase === 'place') {
+  if (S.stage === 'place') {
     if (cell < 0) return;
     if (occupied(S).has(cell)) { toast('Essa casa já está ocupada.'); return; }
-    act({ k: 'place', cell });
+    ctx.act({ k: 'place', cell });
     return;
   }
   // escolher o lado da barreira
@@ -747,470 +435,50 @@ function onTap(cell, x, y) {
     ui.to = cell; ui.w = -1; render();
   } else toast('Fora do alcance: até 2 casas, sem atravessar barreiras nem peões.');
 }
-$('btnUndo').onclick = () => { resetUi(); render(); };
-$('btnOk').onclick = () => {
-  if (ui.t === null || ui.to === null || (ui.w < 0 && hasWalls(S, S.turn))) return;
-  act({ k: 'move', t: ui.t, b: ui.b, to: ui.to, w: ui.w });
-};
-// executa uma ação: local/anfitrião aplicam direto; convidado envia ao anfitrião
-function act(a) {
-  if (mode === 'guest') {
-    if (hostConn && hostConn.open) hostConn.send({ t: 'act', a, seq: S.seq });
-    return true;
-  }
-  return commit(a, mode === 'local' ? S.turn : me);
-}
-function commit(a, actor) {
-  const ns = apply(S, a, actor);
-  if (!ns) { toast('Jogada inválida.'); return false; }
-  S = ns; resetUi();
-  if (navigator.vibrate) navigator.vibrate(15);
-  changed();
-  return true;
-}
-// depois de qualquer mudança feita pelo anfitrião/local
-function changed() {
-  if (S && S.phase === 'lobby') { S.np = S.players.length; const ok = SIZES[S.np] || SIZES[4]; if (!ok.includes(S.N)) S.N = ok[0]; }
-  save(); broadcast(); render(); onGameEnd();
-}
 
-$('btnNew').onclick = () => {
-  if (playing() && S.lances > 0 && !confirm('Começar uma nova partida? A atual será perdida.')) return;
-  const L = lobbyState(S.players, { N: S.N, opt: S.opt, starter: (S.starter || 0) + 1, wins: S.wins, seq: S.seq });
-  if (mode === 'local') { S = startGame(L); resetUi(); save(); render(); toast(S.players[S.turn].name + ' começa.'); return; }
-  L.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open));
-  S = L; resetUi(); changed();
-};
-$('btnExit').onclick = () => { if (confirm('Sair do jogo?')) leave(); };
-$('btnCancel').onclick = leave;
-function leave() {
-  try { if (mode === 'guest' && hostConn && hostConn.open) hostConn.send({ t: 'bye' }); } catch (e) {}
-  try { if (mode === 'host') conns.forEach(c => c.open && c.send({ t: 'bye' })); } catch (e) {}
-  clearTimeout(guestRetryTimer);
-  setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
-  conns.clear(); hostConn = null; mode = null; S = null; code = null; resetUi();
-  clearSave(); history.replaceState(null, '', location.pathname);
-  show('menu');
-}
-
-/* ================= REDE (PeerJS, anfitrião autoritativo) =================
-   convidado -> anfitrião: hello {p, cid} · act {a} · bye
-   anfitrião -> convidado: state {s, you} · full · started · bye */
-function setConn(text, bad) { const c = $('conn'); c.textContent = text; c.classList.toggle('bad', !!bad); }
-const seatOf = cid => S.players.findIndex(p => p.cid === cid);
-function broadcast() {
-  if (mode !== 'host') return;
-  conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: S, you }); } });
-}
-function refreshOnline() { if (S && mode === 'host') S.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open)); }
-function updateHostConnText() {
-  if (mode !== 'host' || !S || S.phase === 'lobby') return;
-  const off = S.players.filter((p, i) => S.on && !S.on[i]).map(p => p.name);
-  setConn(off.length ? `Desconectado: ${off.join(', ')} (aguardando reconexão)` : 'Todos conectados ✔', off.length > 0);
-}
-
-function startHost(c, state) {
-  mode = 'host'; me = 0; code = c || genCode();
-  const pf = loadPrefs();
-  S = state || lobbyState([{ ...profile(), uid: myUid(), cid: CID }], { opt: { brk: pf.brk, tlimit: pf.tlimit, walls: pf.walls } });
-  refreshOnline();
-  $('lobbyStatus').textContent = 'Conectando ao servidor…';
-  $('lobbySpin').classList.remove('hidden');
-  render();
-  if (S.phase !== 'lobby') setConn('Aguardando os jogadores reconectarem…', true);
-  save();
-  peer = new Peer(PREFIX + code, { debug: 0 });
-  peer.on('open', () => { hostRetries = 0; $('lobbySpin').classList.add('hidden'); render(); });
-  peer.on('connection', wireHostConn);
-  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-  peer.on('error', e => {
-    if (e.type === 'unavailable-id') {
-      try { peer.destroy(); } catch (x) {}
-      if (state && hostRetries < 6) { hostRetries++; setTimeout(() => startHost(code, S), 2500); } // recarregou: id ainda preso
-      else if (!state) startHost(null, null);                                                       // colisão: novo código
-      else toast('Não foi possível recriar a sala.');
-    } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
-      $('lobbyStatus').textContent = 'Erro de rede. Verifique a internet.';
-      setConn('Erro de rede.', true);
-    }
-  });
-}
-function wireHostConn(c) {
-  let cid = null;
-  const reject = t => { c.send({ t }); setTimeout(() => { try { c.close(); } catch (e) {} }, 800); };
-  c.on('data', d => {
-    if (!d || typeof d !== 'object' || !S) return;
-    if (d.t === 'hello') {
-      cid = String(d.cid || '').slice(0, 24);
-      if (!cid || cid === CID) { reject('full'); return; }
-      const p = cleanProfile(d.p);
-      let seat = seatOf(cid);
-      if (seat < 0) {
-        if (S.phase !== 'lobby') { reject('started'); return; }
-        if (S.players.length >= MAXP) { reject('full'); return; }
-        S.players.push({ ...p, cid }); S.np = S.players.length;
-        toast(`${p.avatar} ${p.name} entrou na sala.`);
-      } else {
-        const pp = S.players[seat];
-        if (p.uid) pp.uid = p.uid;
-        if (S.phase === 'lobby') { pp.name = p.name; pp.avatar = p.avatar; }
-      }
-      const old = conns.get(cid);
-      if (old && old !== c) { try { old.close(); } catch (e) {} }
-      conns.set(cid, c);
-      refreshOnline(); updateHostConnText(); changed();
-    } else if (d.t === 'act' && cid) {
-      const seat = seatOf(cid);
-      if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: S, you: seat });   // inválida: reenvia o estado atual
-    } else if (d.t === 'bye' && cid) {
-      dropGuest(cid, c, true);
-    }
-  });
-  c.on('close', () => dropGuest(cid, c, false));
-  c.on('error', () => {});
-}
-function dropGuest(cid, c, bye) {
-  if (!cid || conns.get(cid) !== c || !S) return;
-  conns.delete(cid);
-  const seat = seatOf(cid);
-  if (seat < 0) return;
-  if (S.phase === 'lobby') {                                   // na sala de espera, quem sai perde o lugar
-    const p = S.players.splice(seat, 1)[0]; S.np = S.players.length;
-    toast(`${p.name} saiu da sala.`);
-  } else if (bye) toast(`${S.players[seat].name} saiu do jogo.`);
-  refreshOnline(); updateHostConnText(); changed();
-}
-
-function startGuest(c) {
-  mode = 'guest'; code = c.toUpperCase();
-  if (!S) { show('lobby'); $('lobbyCode').textContent = code; $('lobbyStatus').textContent = 'Entrando na sala…';
-    $('lobbySpin').classList.remove('hidden'); ['lobbySet', 'lobbySetRO', 'btnStart'].forEach(x => $(x).classList.add('hidden')); $('lobbyList').innerHTML = ''; }
-  save();
-  peer = new Peer({ debug: 0 });
-  peer.on('open', connectGuest);
-  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-  peer.on('error', e => {
-    if (e.type === 'peer-unavailable') {
-      if (S) { setConn('Anfitrião fora do ar. Tentando novamente…', true); scheduleGuestRetry(); }
-      else { $('lobbySpin').classList.add('hidden'); $('lobbyStatus').textContent = 'Sala não encontrada. Confira o código.'; }
-    } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
-      $('lobbyStatus').textContent = 'Erro de rede. Verifique a internet.';
-      setConn('Erro de rede.', true);
-    }
-  });
-}
-function sendHello() { if (hostConn && hostConn.open) hostConn.send({ t: 'hello', p: { ...profile(), uid: myUid() }, cid: CID }); }
-function connectGuest() {
-  if (!peer || peer.destroyed || mode !== 'guest') return;
-  const c = peer.connect(PREFIX + code, { reliable: true });
-  hostConn = c;
-  c.on('open', () => { setConn('Conectado ✔'); sendHello(); });
-  c.on('data', d => {
-    if (!d || typeof d !== 'object' || hostConn !== c) return;
-    if (d.t === 'state' && d.s) {
-      const before = S, wasMine = myTurn();
-      S = d.s; me = d.you;
-      if (!before || before.gid !== S.gid || before.seq !== S.seq) resetUi();
-      if (before && before.phase === 'lobby' && S.phase === 'place') toast('A partida começou!');
-      if (before && before.phase !== 'lobby' && S.phase === 'lobby') toast('O anfitrião voltou para a sala.');
-      save(); render(); onGameEnd();
-      if (!wasMine && myTurn() && navigator.vibrate) navigator.vibrate([40, 60, 40]);
-    } else if (d.t === 'full') { toast('Essa sala está cheia.'); leave(); }
-    else if (d.t === 'started') { toast('Essa partida já começou.'); leave(); }
-    else if (d.t === 'bye') { setConn('O anfitrião saiu do jogo.', true); toast('O anfitrião saiu.'); }
-  });
-  c.on('close', () => {
-    if (hostConn !== c) return;
-    setConn('Conexão perdida. Tentando reconectar…', true);
-    if (S && S.phase === 'lobby') $('lobbyStatus').textContent = 'Conexão perdida. Tentando reconectar…';
-    scheduleGuestRetry();
-  });
-  c.on('error', () => {});
-}
-function scheduleGuestRetry() {
-  clearTimeout(guestRetryTimer);
-  guestRetryTimer = setTimeout(() => { if (mode === 'guest' && !(hostConn && hostConn.open)) connectGuest(); }, 3000);
-}
-
-/* ================= SALA (anfitrião) ================= */
-$('optSize').onchange = () => { S.N = +$('optSize').value; S.seq++; changed(); };
-$('optBrk').onchange = () => { S.opt = { ...S.opt, brk: $('optBrk').checked }; savePrefs({ brk: S.opt.brk }); S.seq++; changed(); };
-$('optWalls').onchange = () => { S.opt = { ...S.opt, walls: +$('optWalls').value }; savePrefs({ walls: S.opt.walls }); S.seq++; changed(); };
-$('optTime').onchange = () => { S.opt = { ...S.opt, tlimit: +$('optTime').value }; savePrefs({ tlimit: S.opt.tlimit }); S.seq++; changed(); };
-$('btnStart').onclick = () => {
-  if (mode !== 'host' || S.players.length < 2) return;
-  S.players[0].uid = myUid();
-  S = startGame(S); resetUi(); refreshOnline();
-  changed(); updateHostConnText(); saveRoom();
-  toast(S.players[S.turn].name + ' começa.');
-};
-
-/* ================= MENU ================= */
-$('btnCreate').onclick = () => { touchProfile(); startHost(); };
-$('btnJoin').onclick = () => {
-  const c = $('inCode').value.trim().toUpperCase();
-  if (c.length !== 5) { toast('Digite o código de 5 letras.'); return; }
-  touchProfile(); startGuest(c);
-};
-$('inCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
-$('btnShare').onclick = async () => {
-  const url = roomLink(code);
-  if (navigator.share) { try { await navigator.share({ title: 'Wall Go', text: `Vamos jogar Wall Go! Sala ${code}`, url }); } catch (e) {} }
-  else $('btnCopy').click();
-};
-$('btnCopy').onclick = async () => {
-  const url = roomLink(code);
-  try { await navigator.clipboard.writeText(url); toast('Link copiado!'); }
-  catch (e) { prompt('Copie o link:', url); }
-};
-// mesmo celular
-function buildLocalPlayers() {
-  const n = +$('locN').value, pf = loadPrefs(), box = $('locPlayers');
-  fillSizes($('locSize'), n, pf.locSize);
-  box.innerHTML = '';
-  for (let i = 1; i < n; i++) {
-    const d = pf.loc[i] || {}, row = document.createElement('div'); row.className = 'lp';
-    row.innerHTML = `<span class="chip" style="background:${COLORS[i].c}"></span>
-      <input type="text" maxlength="14" placeholder="Jogador ${i + 1}"><select>${AVATARS.map(a => `<option>${a}</option>`).join('')}</select>`;
-    row.querySelector('input').value = d.name || '';
-    row.querySelector('select').value = AVATARS.includes(d.avatar) ? d.avatar : AVATARS[(i * 7) % AVATARS.length];
-    box.appendChild(row);
-  }
-  const hint = document.createElement('p'); hint.className = 'field'; hint.style.margin = '4px 0 0';
-  hint.innerHTML = `<span class="chip" style="background:${COLORS[0].c};vertical-align:middle"></span> Jogador 1 usa o seu perfil acima.`;
-  box.prepend(hint);
-}
-$('locN').onchange = () => { savePrefs({ locN: +$('locN').value }); buildLocalPlayers(); };
-$('locSize').onchange = () => savePrefs({ locSize: +$('locSize').value });
-$('locBrk').onchange = () => savePrefs({ brk: $('locBrk').checked });
-$('locWalls').onchange = () => savePrefs({ walls: +$('locWalls').value });
-$('locTime').onchange = () => savePrefs({ tlimit: +$('locTime').value });
-$('btnLocal').onclick = () => {
-  const players = [{ ...profile(), cid: 'L0' }], loc = [null];
-  [...$('locPlayers').querySelectorAll('.lp')].forEach((row, k) => {
-    const name = row.querySelector('input').value.trim().slice(0, 14), avatar = row.querySelector('select').value;
-    loc.push({ name, avatar });
-    players.push({ name: name || 'Jogador ' + (k + 2), avatar, cid: 'L' + (k + 1) });
-  });
-  savePrefs({ loc });
-  mode = 'local'; me = 0; code = null; resetUi();
-  S = startGame(lobbyState(players, { N: +$('locSize').value, opt: { brk: $('locBrk').checked, tlimit: +$('locTime').value, walls: +$('locWalls').value } }));
-  setConn(''); save(); render();
-};
-
-/* ================= FIRESTORE: jogadores, histórico e salas =================
-   jogos/wallgo/jogadores/{uid}   apelido, avatar, pontos, vitorias, empates, derrotas, partidas, territorio, ultimoAcesso
-   jogos/wallgo/partidas/{id}     modo, sala, tabuleiro, jogadores, uids, vencedores, territorio, lances, hist, final, regras, inicio, fim
-   jogos/wallgo/salas/{CODIGO}    jogadores, uids, regras, tabuleiro, vitorias, partidas, expiraEm (para TTL)
-   As jogadas vão direto entre os celulares (PeerJS). Se o Firestore falhar, o jogo segue normal. */
-const FB_CONFIG = {
-  apiKey: 'AIzaSyDr3lb7_t7RGBCK5mc5l6geudgbzr259GY',
-  authDomain: 'many-data-mrf-202612.firebaseapp.com',
-  projectId: 'many-data-mrf-202612',
-  storageBucket: 'many-data-mrf-202612.firebasestorage.app',
-  messagingSenderId: '743705522722',
-  appId: '1:743705522722:web:61294abcd9f30b2741507b'
-};
-const FB_DATABASE = '(default)';
-const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const GAME = 'wallgo';
-let fb = null, fbPromise = null;
-function fbInit() {
-  if (!fbPromise) fbPromise = (async () => {
-    const [A, Au, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB_URL + 'firebase-' + n + '.js')));
-    const app = A.initializeApp(FB_CONFIG);
-    const auth = Au.getAuth(app);
-    await auth.authStateReady();
-    if (!auth.currentUser) await Au.signInAnonymously(auth);
-    fb = { db: F.getFirestore(app, FB_DATABASE), uid: auth.currentUser.uid, F };
-    return fb;
-  })().catch(e => { console.warn('Firebase indisponível:', e); fbPromise = null; return null; });
-  return fbPromise;
-}
-const myUid = () => fb ? fb.uid : null;
-const fref = (...path) => fb.F.doc(fb.db, 'jogos', GAME, ...path);
-async function fbSafe(fn) {
-  try { const f = await fbInit(); if (f) return await fn(f, f.F); }
-  catch (e) { console.warn('Firestore:', e.code || e.message); }
-}
-const inDays = d => new Date(Date.now() + d * 864e5);
-const pubPlayers = pl => pl.map((p, i) => ({ uid: p.uid || null, apelido: p.name, avatar: p.avatar, cor: COLORS[i].n }));
-const rules = s => ({ derrubar: s.opt.brk ? breaksFor(s.np) : 0, tempo: s.opt.tlimit || 0, barreiras: s.opt.walls || 0, peoes: pawnsFor(s.np) });
-
-function saveRoom() {
-  if (mode !== 'host') return;
-  const snap = clone(S), room = code;
-  fbSafe((f, F) => {
-    snap.players[0].uid = f.uid;
-    return F.setDoc(fref('salas', room), {
-      uids: snap.players.map(p => p.uid).filter(Boolean), jogadores: pubPlayers(snap.players),
-      regras: rules(snap), tabuleiro: snap.N, vitorias: snap.players.map(p => snap.wins[p.cid] || 0),
-      atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
-  });
-}
-function touchProfile() {
-  const p = profile();
-  fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
-}
-// Fim de partida: online -> cada um soma suas estatísticas e o anfitrião grava a partida e a sala;
-// mesmo celular -> só grava a partida no histórico (não conta no ranking)
-function onGameEnd() {
-  if (!S || S.phase !== 'end' || !mode) return;
-  const online = isOnline();
-  if (online && !code) return;
-  const key = (online ? code : 'local') + '-' + S.gid;
-  const done = JSON.parse(localStorage.getItem('wallgo-fim') || '[]');
-  if (done.includes(key)) return;
-  localStorage.setItem('wallgo-fim', JSON.stringify(done.concat(key).slice(-50)));
-  const m = mode, snap = clone(S), room = code, seat = me;
-  fbSafe(async (f, F) => {
-    if (online) {
-      const won = snap.winner.includes(seat), tie = snap.winner.length > 1, meP = snap.players[seat];
-      await F.setDoc(fref('jogadores', f.uid), {
-        apelido: meP.name, avatar: meP.avatar, pontos: F.increment(won ? (tie ? 1 : 3) : 0),
-        vitorias: F.increment(won && !tie ? 1 : 0), empates: F.increment(won && tie ? 1 : 0), derrotas: F.increment(won ? 0 : 1),
-        partidas: F.increment(1), territorio: F.increment(snap.terr[seat] || 0), ultimoAcesso: F.serverTimestamp() }, { merge: true });
-      loadMyStats();
-    }
-    if (m === 'guest') return;
-    if (m === 'local') snap.players.forEach((p, i) => { p.uid = i === 0 ? f.uid : null; });
-    else snap.players[0].uid = f.uid;
-    const jog = pubPlayers(snap.players);
-    const id = online ? key : 'local-' + f.uid.slice(0, 8) + '-' + snap.gid;
-    await F.setDoc(fref('partidas', id), {
-      modo: online ? 'online' : 'local', sala: room || null, tabuleiro: snap.N,
-      jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
-      vencedores: snap.winner, vencedorUids: snap.winner.map(i => jog[i].uid).filter(Boolean),
-      territorio: snap.terr, maiorArea: snap.big, lances: snap.lances, hist: snap.hist,
-      final: { totens: snap.pcs.flat(), barreiras: snap.W.join(',') }, regras: rules(snap),
-      inicio: new Date(snap.inicio || Date.now()), fim: F.serverTimestamp(),
-      duracaoSeg: Math.round(((snap.fim || Date.now()) - (snap.inicio || Date.now())) / 1000) });
-    if (m === 'host') await F.setDoc(fref('salas', room), {
-      vitorias: snap.players.map(p => snap.wins[p.cid] || 0), partidas: F.increment(1),
-      atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
-  });
-}
-async function loadMyStats() {
-  const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
-  if (!d || d.pontos === undefined) return;
-  $('myStats').textContent = `🏆 ${d.pontos || 0} pontos · ${d.vitorias || 0}V ${d.empates || 0}E ${d.derrotas || 0}D · ${d.territorio || 0} casas conquistadas`;
-  $('myStats').classList.remove('hidden');
-}
-function li(parent, cls, parts) {
-  const l = document.createElement('li'); if (cls) l.className = cls;
-  parts.forEach(([c, t]) => { const sp = document.createElement('span'); sp.className = c; sp.textContent = t; l.appendChild(sp); });
-  parent.appendChild(l);
-}
-async function openStats() {
-  show('stats');
-  const rk = $('rankList'), hs = $('histList');
-  rk.innerHTML = hs.innerHTML = '<li>Carregando…</li>';
-  const r = await fbSafe(async (f, F) => {
-    const c = name => F.collection(f.db, 'jogos', GAME, name);
-    const [top, last] = await Promise.all([
-      F.getDocs(F.query(c('jogadores'), F.orderBy('pontos', 'desc'), F.limit(10))),
-      F.getDocs(F.query(c('partidas'), F.orderBy('fim', 'desc'), F.limit(15)))]);
-    return { top, last, uid: f.uid };
-  });
-  rk.innerHTML = hs.innerHTML = '';
-  if (!r) { li(rk, '', [['grow', 'Não foi possível carregar. Verifique a internet.']]); return; }
-  let i = 0;
-  r.top.forEach(d => { const x = d.data(); i++;
-    li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['av', x.avatar || '🙂'], ['grow', x.apelido || '?'],
-      ['meta', `${x.pontos || 0} pts\n${x.vitorias || 0}V ${x.empates || 0}E ${x.derrotas || 0}D · ${x.territorio || 0} casas`]]); });
-  if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida online!']]);
-  r.last.forEach(d => { const x = d.data(), j = x.jogadores || [], w = x.vencedores || [], t = x.territorio || [];
-    const dt = x.fim && x.fim.toDate ? x.fim.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    const names = j.map((p, k) => `${p.avatar || ''} ${p.apelido || '?'} ${t[k] ?? 0}${w.includes(k) ? ' 🏆' : ''}`).join(' · ');
-    li(hs, (x.uids || []).includes(r.uid) ? 'me' : '', [['', x.modo === 'local' ? '📱' : '🌐'], ['grow', names],
-      ['meta', `${x.tabuleiro}×${x.tabuleiro} · ${x.lances || 0} lances\n${dt}`]]); });
-  if (!r.last.size) li(hs, '', [['grow', 'Nenhuma partida registrada ainda.']]);
-}
-$('btnStats').onclick = openStats;
-$('btnStatsBack').onclick = () => show('menu');
-
-/* ================= CRONÔMETRO E SONS ================= */
-let actx = null;
-function unlockAudio() {
-  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  if (actx && actx.state === 'suspended') actx.resume();
-}
-document.addEventListener('pointerdown', unlockAudio, { passive: true });
-function beep(times, freq) {
-  if (!actx) return;
-  const t0 = actx.currentTime + 0.02;
-  for (let i = 0; i < times; i++) {
-    const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.22;
-    o.type = 'sine'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.18);
-  }
-}
-let turnKey = null, turnStart = 0, alerted = {};
-const OFFLINE_WAIT = 20;   // segundos: anfitrião joga pelo jogador desconectado
-function autoPlay() {
-  const a = randomAction(S);
-  if (!a) return;
-  const name = S.players[S.turn].name;
-  if (commit(a, S.turn)) toast(`⏱ Jogada automática para ${name}.`);
-}
-function clockTick() {
-  if (!S || !playing() || $('game').classList.contains('hidden')) { $('tbar').classList.add('hidden'); return; }
-  const key = S.gid + ':' + S.seq;
-  if (key !== turnKey) { turnKey = key; turnStart = Date.now(); alerted = {}; }
-  const tl = S.opt.tlimit || 0, el2 = (Date.now() - turnStart) / 1000;
-  const authority = mode === 'local' || mode === 'host';
-  // anfitrião: jogador da vez desconectado
-  if (mode === 'host' && S.on && !S.on[S.turn] && el2 >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
-  $('tbar').classList.toggle('hidden', !tl);
-  if (!tl) return;
-  const live = mode !== 'guest' || (hostConn && hostConn.open);
-  if (!live) { $('tsec').textContent = ''; $('tfill').style.width = '100%'; turnStart = Date.now(); return; }
-  const left = tl - el2, secs = Math.max(0, Math.ceil(left)), low = left <= 10;
-  $('tsec').textContent = `⏱ ${secs}s`; $('tsec').classList.toggle('low', low);
-  const f = $('tfill'); f.style.width = Math.max(0, Math.min(100, left / tl * 100)) + '%'; f.classList.toggle('low', low);
-  if (myTurn()) {
-    if (tl > 30 && left <= 30 && !alerted[30]) { alerted[30] = 1; beep(1, 660); if (navigator.vibrate) navigator.vibrate(80); }
-    if (left <= 10 && !alerted[10]) { alerted[10] = 1; beep(3, 880); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
-  }
-  if (authority && left <= 0 && !alerted[0]) { alerted[0] = 1; resetUi(); autoPlay(); }
-}
-setInterval(clockTick, 250);
-document.addEventListener('visibilitychange', clockTick);
-
-/* ================= INÍCIO ================= */
-(function boot() {
-  fbInit().then(f => { if (!f) return; loadMyStats(); if (mode === 'guest') sendHello(); if (mode === 'host' && S) { S.players[0].uid = f.uid; save(); } });
-  const pr = JSON.parse(localStorage.getItem('wallgo-perfil') || localStorage.getItem('trilha-perfil') || 'null') || {};
-  $('inNick').value = pr.name || '';
-  avSel = AVATARS.includes(pr.avatar) ? pr.avatar : '😀';
-  const box = $('avPick');
-  AVATARS.forEach(a => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.className = a === avSel ? 'on' : '';
-    b.onclick = () => { avSel = a; [...box.children].forEach(c => c.classList.toggle('on', c === b)); profile(); };
-    box.appendChild(b);
-  });
-  $('inNick').addEventListener('change', profile);
-  [$('optTime'), $('locTime')].forEach(fillTimes);
-  [$('optWalls'), $('locWalls')].forEach(sel => { sel.innerHTML = WALLS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); });
-  const pf = loadPrefs();
-  $('locN').value = pf.locN; $('locBrk').checked = pf.brk; $('locTime').value = pf.tlimit; $('locWalls').value = pf.walls;
-  buildLocalPlayers();
-
-  const saved = JSON.parse(sessionStorage.getItem('wallgo') || 'null');
-  if (saved && saved.S && saved.S.phase !== 'lobby' && !saved.S.wl) saved.S = null;   // partida salva por versão antiga
-  const param = new URLSearchParams(location.search).get('sala');
-  if (saved && saved.mode === 'local' && saved.S) { mode = 'local'; S = saved.S; render(); return; }
-  if (saved && saved.mode === 'host' && saved.S && saved.code) { startHost(saved.code, saved.S); return; }
-  if (saved && saved.mode === 'guest' && saved.code && (!param || param.toUpperCase() === saved.code)) {
-    S = saved.S; me = saved.me ?? 1; startGuest(saved.code);
-    if (S) { render(); setConn('Reconectando…', true); }
-    return;
-  }
-  if (param && param.length === 5) { $('inCode').value = param.toUpperCase(); touchProfile(); startGuest(param); }
-})();
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'wallgo', nome: 'Wall Go', sub: 'Mova, levante barreiras e conquiste território · 2 a 4 jogadores',
+  players: { min: 2, max: 4 },
+  options: [
+    { id: 'tam', label: 'Tabuleiro', type: 'select', def: 7, values: np => (SIZES[np] || SIZES[4]).map(n => [n, `${n} × ${n}`]) },
+    { id: 'walls', label: 'Barreiras por jogador', type: 'select', def: 20, values: WALLS },
+    { id: 'brk', label: 'Derrubar barreira (2 jogadores: 2 por jogador · 3 ou mais: 1)', type: 'check', def: false }],
+  howto: `<ul>
+        <li>Peões com a sua figurinha: <b>4 por jogador</b> em partidas de 2 (2 quadrados e 2 cilíndricos) e <b>2 por jogador</b> com 3 ou 4 jogadores (1 quadrado e 1 cilíndrico).</li>
+        <li><b>Colocação:</b> em ordem de ida e volta (1‑2‑3‑4, 4‑3‑2‑1…), cada um coloca seus peões em casas vazias.</li>
+        <li><b>Na sua vez:</b> escolha um peão e ande 0, 1 ou 2 casas (na horizontal/vertical, pode virar), sem atravessar barreiras nem outros peões. Depois levante uma <b>barreira</b> em um lado livre da casa onde ele parou.</li>
+        <li><b>Barreiras:</b> cada jogador tem um estoque (padrão 20). Quando acaba, nas próximas vezes ele só anda.</li>
+        <li><b>Derrubar barreira</b> (se a sala permitir): antes de andar, um peão pode derrubar uma barreira encostada na casa em que está. Com 2 jogadores, cada um pode derrubar 2 barreiras na partida; com 3 ou mais, 1.</li>
+        <li><b>Fim:</b> quando todas as áreas fechadas tiverem peões de um só jogador, ou quando ninguém tiver mais barreiras. Seus pontos são as casas das áreas que são só suas.</li>
+        <li>Vence o maior território. Empate: vence quem tiver a maior área única; se ainda empatar, todos os empatados vencem.</li>
+      </ul>`,
+  color: (S, i) => COLORS[i].c,
+  colorName: (S, i) => COLORS[i].n,
+  lobbyColor: i => COLORS[i].c,
+  turnColor: (S, i) => COLORS[i].c,
+  newGame,
+  apply,
+  randomAction,
+  prompt,
+  playerInfo(S, i) {
+    const terr = S.terr || territory(S, regions(S)).t, C = COLORS[i];
+    return `<span class="mini">${S.pcs[i].map((_, t) => `<i class="${TQ[t % 2]}" style="background:${C.c}"></i>`).join('')}</span>
+      <span title="barreiras restantes">🧱 ${S.wl[i] < 0 ? '∞' : S.wl[i]}</span>${S.opt.brk ? `<span title="derrubadas restantes"${S.brk[i] ? '' : ' style="opacity:.4"'}>🔨 ${S.brk[i]}</span>` : ''}
+      <span>🏁 ${terr[i]} casas</span>`;
+  },
+  result(S) {
+    return S.players.map((p, i) => i).sort((a, b) => S.terr[b] - S.terr[a] || S.big[b] - S.big[a])
+      .map(i => [i, `${S.terr[i]} casas · maior área ${S.big[i]}`]);
+  },
+  view,
+  record(S) {
+    return { tabuleiro: S.N, territorio: S.terr, maiorArea: S.big, hist: S.hist,
+             final: { totens: S.pcs.flat(), barreiras: S.W.join(',') } };
+  },
+  playerStats: (S, i, F) => ({ territorio: F.increment(S.terr[i] || 0) }),
+  statsNote: d => `${d.territorio || 0} casas`
+});
 </script>
 </body>
 </html>

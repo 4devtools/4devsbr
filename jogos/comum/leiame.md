@@ -25,6 +25,8 @@ Kit.start({
   offTurn(S, i)         -> opcional: true deixa o lugar i agir fora da vez (ex.: posicionar a frota ao mesmo tempo)
   mask(S, i)            -> opcional: estado que o convidado i recebe (esconde informação secreta; recebe também a sala)
   endNote(S)            -> opcional: texto depois do resultado (vitória ou empate)
+  playerStats(S, i, F)  -> opcional: campos extras somados no perfil do jogador no fim (ex.: { territorio: F.increment(n) })
+  statsNote(d)          -> opcional: texto extra do perfil d no ranking e em "Seu perfil"
 });
 ```
 
@@ -38,7 +40,7 @@ jogos/{id}/salas/{CODIGO}    jogadores, uids, regras, vitorias, partidas, expira
 
 Pontos: online vitória 3, empate 1; contra o computador, os pontos do nível. Mesmo celular não conta.
 
-Trilha e Wall Go ainda têm código próprio (anteriores ao kit); migrar quando for mexer neles.
+Todos os jogos usam o kit (Trilha e Wall Go foram migrados depois; as partidas antigas da Trilha gravavam `vencedor` em vez de `vencedores`).
 
 ## Apelido protegido (conta)
 
@@ -57,4 +59,3 @@ Abaixo do apelido fica o botão **“🔒 Esse apelido é meu!”**. É opcional
 - “Apagar minha conta” (com a senha) ou “Apagar meus dados” (sem conta): apaga o perfil em todos os jogos (`GAMES`),
   troca o nome nas partidas e salas por “(conta apagada)”, apaga `apelidos`/`contas` e o usuário do Firebase Authentication.
 - Testes: com `window.__FB_EMU__ = true` antes de carregar, o kit usa os emuladores (auth 127.0.0.1:9099, Firestore 127.0.0.1:8085).
-- Trilha e Wall Go ainda não usam o kit: as regras valem para eles, mas o botão só aparece depois da migração.

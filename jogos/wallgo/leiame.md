@@ -31,15 +31,15 @@ Jogo de barreiras e território para 2 a 4 pessoas, cada uma no seu celular (ou 
 - Jogador que não tem jogada possível passa a vez. Se o tempo acabar, ou se o jogador da vez estiver desconectado
   por 20 s, o anfitrião faz uma jogada aleatória por ele.
 
-## Rede
+## Rede e kit
 
-Topologia em estrela com PeerJS (WebRTC): o anfitrião é o juiz. Os convidados mandam só a ação (`act`), o
-anfitrião valida, aplica e envia o estado para todos. Se alguém recarregar a página, reconecta e volta ao mesmo
-lugar (identificado por um `cid` salvo no `localStorage`). Se o anfitrião recarregar, a sala é recriada com o mesmo código.
+Usa o kit comum (`../comum/kit.js`): sala online com PeerJS (o anfitrião valida as jogadas), modo no mesmo celular,
+cronômetro, ranking e o botão **“Esse apelido é meu!”**. A página só tem as regras e o desenho do tabuleiro.
+Dentro da partida, `stage` = `place` (colocação) ou `move`.
 
 ## Firestore
 
-Mesmo projeto e mesmas regras da Trilha (`../firestore.rules`), em `jogos/wallgo/`:
+Mesmo projeto e mesmas regras dos outros jogos (`../firestore.rules`), em `jogos/wallgo/`:
 
 ```
 jogos/wallgo/jogadores/{uid}   apelido, avatar, pontos, vitorias, empates, derrotas, partidas, territorio, ultimoAcesso
@@ -54,6 +54,6 @@ Casas são numeradas `r*N + c`. Barreiras: horizontais (entre `(r,c)` e `(r+1,c)
 primeiro peão quadrado na casa 14; `1c0:20>22w37` = jogador 1 moveu o primeiro cilíndrico de 20 para 22 e levantou a
 barreira 37; `0q1x42:14>15w15` = antes de andar, derrubou a barreira 42; `0c1:9>10` = andou sem barreira (estoque acabou).
 `final` guarda a posição final: `totens` (peões de cada jogador, em ordem) e `barreiras` (dono de cada barreira, -1 = nenhuma).
-`regras` = `{ peoes, barreiras (0 = sem limite), derrubar (por jogador, 0 = não), tempo }`.
+`regras` = opções da sala: `{ tam, walls (0 = sem limite), brk, tlimit }` (partidas antigas: `{ peoes, barreiras, derrubar, tempo }`).
 
 Pontos no ranking (só partidas online): vitória 3, empate na liderança 1.

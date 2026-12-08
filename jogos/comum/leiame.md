@@ -22,6 +22,9 @@ Kit.start({
   cpu: { levels: { facil: { nome, icone, pts }, … }, choose(S, nivel) -> ação, delay } (opcional)
   view: { mount(el, api), render(S, ctx), reset() }   // ctx: { me, mode, online, canAct, act(a), toast, who }
   record(S)             -> campos extras para o documento da partida (sem arrays aninhados)
+  offTurn(S, i)         -> opcional: true deixa o lugar i agir fora da vez (ex.: posicionar a frota ao mesmo tempo)
+  mask(S, i)            -> opcional: estado que o convidado i recebe (esconde informação secreta; recebe também a sala)
+  endNote(S)            -> opcional: texto depois do resultado (vitória ou empate)
 });
 ```
 

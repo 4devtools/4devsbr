@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha conta – Jogos</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2d3e50">
+<link rel="icon" href="/jogos/velha/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<!-- Página dos links que o Firebase manda por e-mail (ação personalizada: https://4devsbr.com.br/jogos/conta/):
+     ?mode=resetPassword (criar senha nova), verifyEmail (confirmar o e-mail) ou recoverEmail (desfazer troca de e-mail). -->
+<div class="screen">
+  <h1 class="center">🔒 Minha conta</h1>
+  <p class="sub">Apelido protegido dos jogos</p>
+  <div class="card" id="box"><p class="status">Abrindo o link…</p></div>
+  <p class="field center"><a href="/jogos/">← Voltar aos jogos</a></p>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), box = $('box'), q = new URLSearchParams(location.search);
+const mode = q.get('mode'), code = q.get('oobCode') || '';
+const back = (() => { try { const u = new URL(q.get('continueUrl') || '/jogos/', location.origin);
+  return u.origin === location.origin ? u.pathname + u.search : '/jogos/'; } catch (e) { return '/jogos/'; } })();
+const show = html => { box.innerHTML = html; };
+const done = (t, txt) => show(`<h2>${t}</h2><p>${txt}</p><a href="${Kit.esc(back)}"><button>Voltar ao jogo</button></a>`);
+const bad = () => show(`<h2>Link inválido ou vencido</h2><p>Esse link já foi usado ou expirou. Peça outro no jogo
+  (“Esqueci a senha” ou “Mandar o e-mail de novo”).</p><a href="/jogos/"><button>Ir para os jogos</button></a>`);
+const msg = (t, ok) => { $('aMsg').textContent = t; $('aMsg').classList.toggle('ok', !!ok); };
+const pwForm = (title, note) => show(`<h2>${title}</h2>${note ? `<p class="field">${note}</p>` : ''}
+  <label class="field" for="aPw">Senha nova (pelo menos 8 caracteres)</label><input class="nick" id="aPw" type="password" autocomplete="new-password">
+  <label class="field" for="aPw2">Repita a senha</label><input class="nick" id="aPw2" type="password" autocomplete="new-password">
+  <p class="amsg" id="aMsg"></p><button id="aGo">Salvar senha nova</button>
+  <p class="field" style="margin-top:10px">A senha não pode ser igual ao seu apelido nem ao seu e-mail.</p>`);
+function readPw(email) {
+  const pw = $('aPw').value, p = Kit.pwProblem(pw, email);
+  if (p) { msg(p); return null; }
+  if (pw !== $('aPw2').value) { msg('As duas senhas estão diferentes.'); return null; }
+  return pw;
+}
+(async () => {
+  if (!code || !['resetPassword', 'verifyEmail', 'recoverEmail'].includes(mode)) return bad();
+  let fb;
+  try { fb = await Kit.fbOpen('conta'); } catch (e) { return show('<p>Sem conexão com o servidor. Verifique a internet e recarregue a página.</p>'); }
+  const { Au, F, auth, db } = fb;
+  if (mode === 'verifyEmail') {
+    try { await Au.applyActionCode(auth, code); } catch (e) { return bad(); }
+    return done('✔ E-mail confirmado!', 'Agora volte ao jogo e toque em <b>“Já confirmei”</b> para proteger o seu apelido.');
+  }
+  if (mode === 'recoverEmail') {
+    try { await Au.checkActionCode(auth, code); await Au.applyActionCode(auth, code); } catch (e) { return bad(); }
+    return done('E-mail restaurado', 'O e-mail da sua conta voltou a ser o anterior. Se não foi você que pediu a troca, crie uma senha nova em “Esqueci a senha”.');
+  }
+  // resetPassword
+  let email;
+  try { email = await Au.verifyPasswordResetCode(auth, code); } catch (e) { return bad(); }
+  pwForm('Criar senha nova', `Conta: ${Kit.esc(email)}`);
+  $('aGo').onclick = async () => {
+    const pw = readPw(email); if (!pw) return;
+    $('aGo').disabled = true; msg('');
+    try {
+      await Au.confirmPasswordReset(auth, code, pw);
+    } catch (e) {
+      $('aGo').disabled = false;
+      return msg(e.code === 'auth/weak-password' || e.code === 'auth/password-does-not-meet-requirements'
+        ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.' : e.code === 'auth/expired-action-code' || e.code === 'auth/invalid-action-code'
+        ? 'O link venceu. Peça outro no jogo.' : 'Não deu certo. Tente de novo.');
+    }
+    // confere se a senha nova não é o próprio apelido (só dá para saber entrando na conta, aqui só na memória)
+    let chave = '';
+    try { const c = await Au.signInWithEmailAndPassword(auth, email, pw);
+      chave = ((await F.getDoc(F.doc(db, 'contas', c.user.uid))).data() || {}).chave || ''; } catch (e) {}
+    if (chave && Kit.norm(pw) === chave) {
+      pwForm('Escolha outra senha', 'A senha nova não pode ser igual ao seu apelido.');
+      $('aGo').onclick = async () => {
+        const pw2 = readPw(email); if (!pw2) return;
+        if (Kit.norm(pw2) === chave) return msg('A senha não pode ser igual ao apelido.');
+        $('aGo').disabled = true;
+        try { await Au.updatePassword(auth.currentUser, pw2); } catch (e) { $('aGo').disabled = false; return msg('Não deu certo. Tente de novo.'); }
+        await Au.signOut(auth).catch(() => {});
+        done('✔ Senha nova salva!', 'Volte ao jogo e entre na sua conta com a senha nova.');
+      };
+      return;
+    }
+    await Au.signOut(auth).catch(() => {});
+    done('✔ Senha nova salva!', 'Volte ao jogo e entre na sua conta com a senha nova (em “🔒 Esse apelido é meu!” → “Já tenho conta”).');
+  };
+})();
+</script>
+</body>
+</html>

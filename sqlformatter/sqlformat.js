@@ -58,7 +58,7 @@
         width: 100,             // largura usada para decidir o que cabe em uma linha
         dialect: "padrao",      // padrao | mysql
         removeComments: false,
-        linesBetween: 1         // linhas em branco entre comandos
+        linesBetween: 2         // linhas em branco entre comandos
     };
 
     // ------------------------------------------------------------------ palavras
@@ -433,9 +433,30 @@
                 var t = nodes[i + w];
                 if (!isWord(t) || t.upper !== cl.words[w]) { ok = false; break; }
             }
-            if (ok && allowed(cl, st)) return cl;
+            if (!ok) continue;
+            if (startsNewStatement(cl, st)) return { cl: cl, split: true };
+            if (allowed(cl, st)) return { cl: cl, split: false };
         }
         return null;
+    }
+
+    /*
+     * Comandos sem ";" entre eles: um SELECT (ou INSERT, UPDATE...) depois de um comando já completo
+     * começa outro comando. Depois de UNION/INTERSECT/EXCEPT continua o mesmo, e INSERT INTO t SELECT
+     * também (o INSERT ainda não está completo).
+     */
+    var COMPLETES = set("SELECT FROM WHERE HAVING LIMIT OFFSET SET VALUES RETURNING QUALIFY WINDOW");
+    var NO_SPLIT_AFTER = set("THEN ELSE BEGIN AS FOR ON BEFORE AFTER OF OR KEY INTO EXISTS IN NOT ALL ANY SOME");
+
+    function startsNewStatement(cl, st) {
+        var first = cl.words[0];
+        if (first !== "SELECT" && !DML[first]) return false;
+        if (!st.complete || !st.prev) return false;
+        if (st.cur && st.cur.cl && st.cur.cl.kind === "setop") return false;
+        var prev = st.prev;
+        if (prev.type === "op" || prev.type === ",") return false;
+        if (prev.type === "word" && !prev.ident && NO_SPLIT_AFTER[prev.upper]) return false;
+        return true;
     }
 
     function allowed(cl, st) {
@@ -469,7 +490,8 @@
                 var nx = firstSig(nodes.slice(i + 1));
                 if (isWord(nx) && /^(SELECT|WITH|VALUES)$/.test(nx.upper)) st.noClauses = false;
             }
-            var cl = matchClause(nodes, i, st);
+            var m = matchClause(nodes, i, st);
+            var cl = m && m.cl;
             if (cl) {
                 // condição do JOIN: ON / USING dentro do próprio JOIN
                 var target = cur.on ? cur.onBody : cur.body;
@@ -479,8 +501,10 @@
                 }
                 // comentários em linha própria antes de outros comentários também vão junto
                 if (cur.cl || cur.body.length || cur.lead.length) clauses.push(cur);
-                cur = { cl: cl, kw: nodes.slice(i, i + cl.words.length), body: [], lead: lead };
+                cur = { cl: cl, kw: nodes.slice(i, i + cl.words.length), body: [], lead: lead, split: m.split };
                 st.cur = cur;
+                if (m.split) { st.complete = false; st.hasUpdate = false; }
+                if (COMPLETES[cl.words[0]] || cl.phrase === "ORDER BY" || cl.phrase === "GROUP BY" || cl.phrase === "DELETE FROM") st.complete = true;
                 if (cl.words[0] === "UPDATE" || cl.phrase === "DO UPDATE SET") st.hasUpdate = true;
                 i += cl.words.length - 1;
                 st.prev = nodes[i];
@@ -539,7 +563,24 @@
             s.nl = s.toks.length ? s.toks[0].nl : (s.semi ? s.semi.nl : 0);
             s.query = parseQuery(nodes);
         });
-        return stmts;
+        // comandos sem ";" entre eles viram comandos separados
+        var out = [];
+        stmts.forEach(function (s) {
+            var cls = s.query.clauses, start = 0;
+            for (var k = 1; k <= cls.length; k++) {
+                if (k < cls.length && !cls[k].split) continue;
+                var last = k === cls.length;
+                out.push({
+                    query: { clauses: cls.slice(start, k) },
+                    semi: last ? s.semi : null,
+                    trail: last ? s.trail : [],
+                    nl: start === 0 ? s.nl : 2
+                });
+                start = k;
+            }
+            if (!cls.length) out.push(s);
+        });
+        return out;
     }
 
     // ------------------------------------------------------------------ texto
@@ -1174,9 +1215,16 @@
         var o = options(opts);
         var p = prepare(sql, o);
         var fmt = new Formatter(o);
-        var lines = [], s = "", prev = null, prevUnary = false, depthPrev = null;
+        var lines = [], s = "", prev = null, prevUnary = false;
+        // comandos sem ";" entre eles também vão para linhas separadas
+        var starts = [];
+        parseScript(p.toks, []).forEach(function (st, i) {
+            var c = st.query.clauses[0];
+            if (i > 0 && c && c.split) starts.push((c.lead && c.lead[0]) || c.kw[0]);
+        });
         p.toks.forEach(function (t) {
             if (t.type === ";") { s += ";"; lines.push(s); s = ""; prev = null; return; }
+            if (starts.indexOf(t) >= 0 && s.trim()) { lines.push(s); s = ""; prev = null; }
             var text;
             if (t.type === "lc") {
                 var body = t.text.replace(/^(--|#)/, "").replace(/\*\//g, "* /").trim();

@@ -1,15 +1,22 @@
 /* Formatador de SQL – complementa /css/site.css */
+
+/* tema marrom/bege (o formatador JSON é azul) */
+:root{--bg:#f6f0e6;--card:#fffdf9;--txt:#2d241c;--muted:#76695c;--pri:#9c6233;--pri-d:#7a4a22;--dark:#4a3222;--border:#e7dccb}
+.tema-sql .brand span{color:#e2b27c}
+.tema-sql .topbar nav a{color:#efe3d3}
+.tema-sql .site-footer{color:#e8dccb}
+.tema-sql p code,.tema-sql li code{background:#f1e7d8}
 .sqlf-wrap{max-width:1480px;margin:0 auto;padding:22px 20px 20px}
 .sqlf-title{color:var(--dark);margin:0 0 4px;font-size:1.6rem}
 .sqlf-sub{margin:0 0 14px;color:var(--muted)}
-kbd{font:12px SFMono-Regular,Consolas,monospace;background:#eef2f7;border:1px solid #cfd8e3;border-bottom-width:2px;border-radius:4px;padding:0 4px}
+kbd{font:12px SFMono-Regular,Consolas,monospace;background:#f3ebdf;border:1px solid #d9cbb6;border-bottom-width:2px;border-radius:4px;padding:0 4px}
 
 /* abas */
 .sqlf-tabs{display:flex;align-items:flex-end;gap:6px;margin:0 0 10px;border-bottom:2px solid var(--border)}
 .sqlf-tabs[hidden]{display:none}
 .sqlf-tab-list{display:flex;gap:4px;list-style:none;margin:0;padding:0;overflow-x:auto;min-width:0;scrollbar-width:thin}
-.sqlf-tab{display:flex;align-items:center;gap:6px;flex:none;max-width:220px;padding:6px 6px 6px 12px;border-radius:6px 6px 0 0;background:#e6ebf1;color:var(--dark);font-size:.9rem;cursor:pointer;user-select:none;outline:none}
-.sqlf-tab:hover{background:#d9e0e8}
+.sqlf-tab{display:flex;align-items:center;gap:6px;flex:none;max-width:220px;padding:6px 6px 6px 12px;border-radius:6px 6px 0 0;background:#ece1d1;color:var(--dark);font-size:.9rem;cursor:pointer;user-select:none;outline:none}
+.sqlf-tab:hover{background:#e2d4c0}
 .sqlf-tab:focus-visible{box-shadow:inset 0 0 0 2px var(--pri)}
 .sqlf-tab.active{background:var(--dark);color:#fff;font-weight:600}
 .sqlf-tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -22,10 +29,10 @@ kbd{font:12px SFMono-Regular,Consolas,monospace;background:#eef2f7;border:1px so
 /* área de trabalho: entrada | opções | resultado */
 .sqlf-tool{display:grid;grid-template-columns:minmax(0,1fr) 210px minmax(0,1fr);gap:14px;align-items:stretch}
 .panel{background:#fff;border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;height:640px;overflow:hidden}
-.panel-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border);background:#f9fbfd;min-height:46px}
+.panel-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border);background:#faf5ec;min-height:46px}
 .panel-head strong{margin-right:auto;color:var(--dark)}
 .sqlf-count{color:var(--muted);font-size:.8rem}
-.tb{border:1px solid #cfd8e3;background:#fff;color:var(--dark);border-radius:5px;padding:5px 10px;font-size:.85rem;cursor:pointer}
+.tb{border:1px solid #d9cbb6;background:#fff;color:var(--dark);border-radius:5px;padding:5px 10px;font-size:.85rem;cursor:pointer}
 .tb:hover{border-color:var(--pri);color:var(--pri-d)}
 .tb.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
 .tb.pri:hover{background:var(--pri-d);color:#fff}
@@ -37,26 +44,35 @@ kbd{font:12px SFMono-Regular,Consolas,monospace;background:#eef2f7;border:1px so
 .sqlf-controls label{font-size:.8rem;font-weight:600;color:var(--dark)}
 .sqlf-controls label.chk{display:flex;gap:6px;align-items:flex-start;font-weight:normal;font-size:.85rem;cursor:pointer;margin-top:2px}
 .sqlf-controls label.chk input{margin-top:3px}
-.sqlf-controls select{width:100%;border:1px solid #cfd8e3;border-radius:5px;padding:5px 6px;font-size:.85rem;background:#fff;color:var(--txt)}
+.sqlf-controls select{width:100%;border:1px solid #d9cbb6;border-radius:5px;padding:5px 6px;font-size:.85rem;background:#fff;color:var(--txt)}
 .sqlf-controls hr{width:100%;border:0;border-top:1px solid var(--border);margin:6px 0 2px}
 .sqlf-desc{margin:0;font-size:.78rem;line-height:1.4;color:var(--muted)}
+
+/* painel "Mais opções", abre e fecha */
+.sqlf-mais{border:1px solid var(--border);border-radius:8px;background:#fbf6ee;margin-top:6px}
+.sqlf-mais summary{cursor:pointer;padding:8px 10px;font-size:.85rem;font-weight:600;color:var(--dark);list-style:none;display:flex;align-items:center;gap:6px;user-select:none}
+.sqlf-mais summary::-webkit-details-marker{display:none}
+.sqlf-mais summary::before{content:"";width:0;height:0;border-left:5px solid var(--dark);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .15s}
+.sqlf-mais[open] summary::before{transform:rotate(90deg)}
+.sqlf-mais summary:hover{color:var(--pri-d)}
+.sqlf-mais-corpo{display:flex;flex-direction:column;gap:6px;padding:0 10px 10px}
 
 #entrada{flex:1;border:0;resize:none;padding:12px;font:13px/1.5 SFMono-Regular,Consolas,"Liberation Mono",monospace;outline:none;tab-size:4;white-space:pre;overflow:auto}
 #entrada.quebra{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* resultado com destaque de sintaxe e números de linha */
-.sqlf-out{flex:1;overflow:auto;font:13px/1.5 SFMono-Regular,Consolas,"Liberation Mono",monospace;color:#1f2937;padding:10px 0;outline:none;counter-reset:ln}
+.sqlf-out{flex:1;overflow:auto;font:13px/1.5 SFMono-Regular,Consolas,"Liberation Mono",monospace;color:#2d241c;padding:10px 0;outline:none;counter-reset:ln}
 .sqlf-out .linhas{min-width:100%;width:max-content}
 .sqlf-out.quebra .linhas{width:auto}
 .sqlf-out .l{position:relative;white-space:pre;padding-left:var(--g);padding-right:12px;min-height:1.5em}
 .sqlf-out.quebra .l{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:calc(var(--g) + var(--h));text-indent:calc(var(--h) * -1)}
-.sqlf-out .l::before{counter-increment:ln;content:counter(ln);position:absolute;left:0;width:calc(var(--g) - 12px);text-align:right;color:#a3acb9;text-indent:0;user-select:none;-webkit-user-select:none}
-.sqlf-out .l:hover{background:#f6f9fc}
+.sqlf-out .l::before{counter-increment:ln;content:counter(ln);position:absolute;left:0;width:calc(var(--g) - 12px);text-align:right;color:#b5a794;text-indent:0;user-select:none;-webkit-user-select:none}
+.sqlf-out .l:hover{background:#faf3e8}
 .sqlf-out .vazio{color:var(--muted);padding:30px 10px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.k{color:#1d4ed8;font-weight:600}
-.s{color:#0f7a5f}
+.k{color:#8a3413;font-weight:600}
+.s{color:#3f6b12}
 .n{color:#b45309}
-.c{color:#8a94a3;font-style:italic}
+.c{color:#9a8b78;font-style:italic}
 .q{color:#7c3aed}
 .v{color:#be185d}
 .o{color:#475569}
@@ -70,11 +86,11 @@ kbd{font:12px SFMono-Regular,Consolas,monospace;background:#eef2f7;border:1px so
 .sqlf-text{max-width:1040px;margin:0 auto}
 .sqlf-text h3{color:var(--dark)}
 .sqlf-galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:14px}
-.sqlf-estilo{border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:#fbfcfe}
+.sqlf-estilo{border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:#fcf8f1}
 .sqlf-estilo.atual{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
 .sqlf-estilo h3{margin:0;font-size:1rem}
 .sqlf-estilo p{margin:0;font-size:.85rem;color:var(--muted)}
-.sqlf-estilo pre{margin:4px 0;flex:1;background:#fff;color:#1f2937;border:1px solid var(--border);font-size:12px;line-height:1.45}
+.sqlf-estilo pre{margin:4px 0;flex:1;background:#fff;color:#2d241c;border:1px solid var(--border);font-size:12px;line-height:1.45}
 .sqlf-estilo .tb{align-self:flex-start}
 
 @media (max-width:1100px){
@@ -82,6 +98,8 @@ kbd{font:12px SFMono-Regular,Consolas,monospace;background:#eef2f7;border:1px so
     .sqlf-controls{grid-column:1 / -1;grid-row:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}
     .sqlf-controls .tb.pri{grid-column:1 / -1}
     .sqlf-controls hr,.sqlf-desc{display:none}
+    .sqlf-mais{grid-column:1 / -1}
+    .sqlf-mais-corpo{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}
     .panel{height:520px}
 }
 @media (max-width:700px){

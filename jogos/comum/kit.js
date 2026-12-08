@@ -105,12 +105,16 @@ function start(G) {
   const playing = () => !!S && S.phase === 'play';
   const isCpu = i => !!(S && S.players[i] && S.players[i].cpu);
   const myTurn = () => playing() && (mode === 'local' || (mode === 'cpu' ? !isCpu(S.turn) : S.turn === me));
+  // G.offTurn(S, seat): o jogo deixa esse lugar agir fora da vez (ex.: posicionar a frota ao mesmo tempo)
+  const offTurn = () => playing() && mode !== 'local' && !!G.offTurn && S.turn !== me && G.offTurn(S, me);
+  // G.mask(S, seat): o que cada convidado pode ver do estado (esconde informação secreta)
+  const masked = (s, seat) => G.mask ? G.mask(s, seat) : s;
   const who = i => S.players[i].avatar + ' ' + S.players[i].name;
   const save = () => { if (mode) sessionStorage.setItem(KEY, JSON.stringify({ mode, code, me, S })); };
   const clearSave = () => sessionStorage.removeItem(KEY);
   const genCode = () => { let c = ''; for (let i = 0; i < 5; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; };
   const roomLink = c => location.origin + location.pathname + '?sala=' + c;
-  const ctx = () => ({ me: mode === 'local' ? S.turn : me, mode, online: isOnline(), canAct: myTurn(), act, toast, who });
+  const ctx = () => ({ me: mode === 'local' ? S.turn : me, mode, online: isOnline(), canAct: myTurn() || offTurn(), act, toast, who });
 
   /* ---------- perfil e preferências ---------- */
   let avSel = '😀';
@@ -173,7 +177,8 @@ function start(G) {
   }
   // aplica a ação do jogador `actor` (o jogo valida e muda o clone); devolve o novo estado ou null
   function applyAction(S0, a, actor) {
-    if (!S0 || S0.phase !== 'play' || actor !== S0.turn || !a || typeof a !== 'object') return null;
+    if (!S0 || S0.phase !== 'play' || !a || typeof a !== 'object') return null;
+    if (actor !== S0.turn && !(G.offTurn && G.offTurn(S0, actor))) return null;
     const s = clone(S0);
     let ok = false;
     try { ok = G.apply(s, a, actor); } catch (e) { console.warn(e); ok = false; }
@@ -212,7 +217,7 @@ function start(G) {
       const w = S.winner;
       m.textContent = !w.length ? '🤝 Empate!' + (G.endNote ? ' ' + G.endNote(S) : '') : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
         : (mode !== 'local' && w[0] === me ? '🏆 Você venceu!' : `🏆 ${who(w[0])} venceu!`) + (G.endNote ? ' ' + G.endNote(S) : '');
-    } else if (!myTurn()) {
+    } else if (!myTurn() && !offTurn()) {
       m.textContent = isCpu(S.turn) ? `${who(S.turn)} está pensando…` : `Vez de ${who(S.turn)}…`;
     } else {
       m.classList.add('go');
@@ -258,6 +263,7 @@ function start(G) {
   /* ---------- ações ---------- */
   function act(a) {
     if (mode === 'guest') { if (hostConn && hostConn.open) hostConn.send({ t: 'act', a, seq: S.seq }); else toast('Sem conexão com o anfitrião.'); return true; }
+    if (offTurn()) return commit(a, me);
     if (!myTurn()) return false;
     return commit(a, S.turn);
   }
@@ -309,7 +315,7 @@ function start(G) {
   const seatOf = cid => S.players.findIndex(p => p.cid === cid);
   function broadcast() {
     if (mode !== 'host') return;
-    conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: S, you }); } });
+    conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: masked(S, you), you }); } });
   }
   function refreshOnline() { if (S && mode === 'host') S.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open)); }
   function updateHostConnText() {
@@ -367,7 +373,7 @@ function start(G) {
         refreshOnline(); updateHostConnText(); changed();
       } else if (d.t === 'act' && cid) {
         const seat = seatOf(cid);
-        if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: S, you: seat });
+        if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: masked(S, seat), you: seat });
       } else if (d.t === 'bye' && cid) dropGuest(cid, c, true);
     });
     c.on('close', () => dropGuest(cid, c, false));

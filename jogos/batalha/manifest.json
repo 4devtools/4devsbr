@@ -1,0 +1,13 @@
+{
+  "name": "Batalha Naval",
+  "short_name": "Batalha Naval",
+  "description": "Batalha Naval: cada um no seu celular ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e6eef7",
+  "theme_color": "#0d47a1",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

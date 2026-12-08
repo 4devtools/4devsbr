@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Quatro em Linha online – com um amigo ou contra o computador</title>
+<meta name="description" content="Quatro em Linha online: solte as fichas nas colunas e faça 4 em linha antes do adversário. Com um amigo, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#1d4f91">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#e9eef6; --pri:#1d4f91; --line:#cfd9e8; --soft:#dde5f1; }
+#boardWrap{aspect-ratio:700/640;max-height:calc(100vh - 260px);max-width:calc((100vh - 260px) * 1.09)}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   7 colunas × 6 linhas; b[linha*7+coluna], linha 0 = de cima; -1 vazio, 0/1 = lugar do jogador.
+   Na vez, solta uma ficha numa coluna que não esteja cheia; ela cai na casa vazia mais baixa.
+   Vence quem fizer 4 em linha (horizontal, vertical ou diagonal); tabuleiro cheio = empate. */
+const C = 7, R = 6, COL = ['#e53935', '#f6b800'], CNAME = ['vermelho', 'amarelo'];
+const WINS = [];
+for (let r = 0; r < R; r++) for (let c = 0; c < C; c++)
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const er = r + 3 * dr, ec = c + 3 * dc;
+    if (er < R && ec >= 0 && ec < C) WINS.push([0, 1, 2, 3].map(j => (r + j * dr) * C + c + j * dc));
+  }
+const BY_CELL = Array.from({ length: R * C }, () => []);
+WINS.forEach(w => w.forEach(i => BY_CELL[i].push(w)));
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
+const dropRow = (b, c) => { for (let r = R - 1; r >= 0; r--) if (b[r * C + c] < 0) return r; return -1; };
+const cols = b => ORDER.filter(c => b[c] < 0);
+const winAt = (b, i) => BY_CELL[i].find(w => w.every(j => b[j] === b[i]));
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const WIN = 1000000;
+function evalB(b, s) {
+  let sc = 0;
+  for (let r = 0; r < R; r++) { const v = b[r * C + 3]; if (v === s) sc += 3; else if (v === 1 - s) sc -= 3; }
+  for (const w of WINS) {
+    let p = 0, o = 0;
+    for (const i of w) { const v = b[i]; if (v === s) p++; else if (v === 1 - s) o++; }
+    if (!o) sc += p === 3 ? 12 : p === 2 ? 3 : 0;
+    else if (!p) sc -= o === 3 ? 14 : o === 2 ? 3 : 0;
+  }
+  return sc;
+}
+function negamax(b, s, d, a, beta, deadline, ply) {
+  const ms = cols(b);
+  if (!ms.length) return 0;
+  if (d === 0) return evalB(b, s);
+  if (deadline && (ply & 1) && Date.now() > deadline) throw 'tempo';
+  // vitória imediata
+  for (const c of ms) { const i = dropRow(b, c) * C + c; b[i] = s; const w = winAt(b, i); b[i] = -1; if (w) return WIN - ply; }
+  let best = -Infinity;
+  for (const c of ms) {
+    const i = dropRow(b, c) * C + c;
+    b[i] = s;
+    const v = -negamax(b, 1 - s, d - 1, -beta, -a, deadline, ply + 1);
+    b[i] = -1;
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best;
+}
+function cpuChoose(S, lv) {
+  const s = S.turn, b = S.b.slice(), ms = cols(b);
+  if (!ms.length) return null;
+  for (const c of ms) { const i = dropRow(b, c) * C + c; b[i] = s; const w = winAt(b, i); b[i] = -1; if (w) return { col: c }; }
+  if (lv === 'facil' && Math.random() < .3) return { col: Kit.pick(ms) };
+  const maxD = { facil: 2, medio: 4, dificil: 14 }[lv] ?? 4, deadline = lv === 'dificil' ? Date.now() + 1300 : 0;
+  const NOISE = lv === 'dificil' ? 1 : 4;
+  let order = ms, best = ms[0];
+  for (let d = deadline ? 2 : maxD; d <= maxD; d++) {
+    try {
+      let a = -Infinity, bestSc = -Infinity, cand = null;
+      const scored = order.map(c => {
+        const i = dropRow(b, c) * C + c; b[i] = s;
+        let raw;
+        try { raw = -negamax(b, 1 - s, d - 1, -Infinity, -(a - NOISE), deadline, 1); } finally { b[i] = -1; }
+        if (raw > a) a = raw;
+        const sc = raw + Math.random() * NOISE;
+        if (sc > bestSc) { bestSc = sc; cand = c; }
+        return [sc, c];
+      });
+      best = cand ?? best;
+      order = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+      if (Math.abs(a) > WIN / 2) break;
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return { col: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', W = 700, HT = 640, U = 96, X0 = (W - C * U) / 2, Y0 = 50;
+let svg, lastS = null, lastCtx = null, api = null, animated = -1;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const cx = c => X0 + c * U + U / 2, cy = r => Y0 + r * U + U / 2;
+function disc(g, s, x, y, extra) {
+  const d = el('g', extra || {}, g);
+  el('circle', { cx: x, cy: y, r: U * .4, fill: COL[s], stroke: 'rgba(0,0,0,.25)', 'stroke-width': 3 }, d);
+  el('circle', { cx: x, cy: y, r: U * .27, fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 5 }, d);
+  return d;
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${W} ${HT}`, 'aria-label': 'Tabuleiro do Quatro em Linha' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x);
+    });
+  },
+  reset() { animated = -1; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    svg.innerHTML = '';
+    const legal = ctx.canAct && S.phase === 'play' ? cols(S.b) : [];
+    legal.forEach(c => el('path', { d: `M${cx(c) - 16} 12h32l-16 22z`, fill: COL[S.turn], opacity: .8 }, svg));
+    // fichas (atrás da grade)
+    const g = el('g', {}, svg);
+    S.b.forEach((v, i) => {
+      if (v < 0) return;
+      const r = Math.floor(i / C), c = i % C, d = disc(g, v, cx(c), cy(r));
+      if (i === S.last && animated !== S.hist.length) {
+        el('animateTransform', { attributeName: 'transform', type: 'translate', from: `0 ${-(cy(r) + U)}`, to: '0 0',
+          dur: (0.12 + r * 0.05) + 's', fill: 'freeze', calcMode: 'spline', keyTimes: '0;1', keySplines: '.5 0 1 1' }, d);
+      }
+    });
+    animated = S.hist.length;
+    // grade com furos
+    let path = `M${X0 - 10} ${Y0 - 10}h${C * U + 20}v${R * U + 20}h${-(C * U + 20)}z`;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const x = cx(c), y = cy(r), rr = U * .42;
+      path += `M${x - rr} ${y}a${rr} ${rr} 0 1 0 ${2 * rr} 0a${rr} ${rr} 0 1 0 ${-2 * rr} 0z`;
+    }
+    el('path', { d: path, fill: '#1d4f91', 'fill-rule': 'evenodd', stroke: '#163d70', 'stroke-width': 4 }, svg);
+    el('rect', { x: X0 - 10, y: Y0 + R * U + 6, width: C * U + 20, height: 18, rx: 9, fill: '#163d70' }, svg);
+    // último lance
+    if (S.last !== null && S.last !== undefined) {
+      const r = Math.floor(S.last / C), c = S.last % C;
+      el('circle', { cx: cx(c), cy: cy(r), r: 9, fill: '#fff', opacity: .9 }, svg);
+    }
+    if (S.phase === 'end' && S.wl) {
+      const p = i => [cx(i % C), cy(Math.floor(i / C))], [x1, y1] = p(S.wl[0]), [x2, y2] = p(S.wl[3]);
+      el('line', { x1, y1, x2, y2, stroke: '#2e7d32', 'stroke-width': 18, 'stroke-linecap': 'round', opacity: .8 }, svg);
+    }
+  }
+};
+function onTap(x) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const c = Math.floor((x - X0) / U);
+  if (c < 0 || c >= C) return;
+  if (S.b[c] >= 0) { api.toast('Essa coluna está cheia.'); return; }
+  ctx.act({ col: c });
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'quatro', nome: 'Quatro em Linha', sub: 'Solte as fichas e faça 4 em linha · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  howto: `<ul>
+    <li>Na sua vez, toque numa coluna: a ficha cai até a casa vazia mais baixa.</li>
+    <li>Vence quem fizer <b>4 fichas em linha</b>: na horizontal, na vertical ou na diagonal.</li>
+    <li>Se o tabuleiro encher sem ninguém fazer 4 em linha, é empate.</li>
+    <li>A cada nova partida, quem começa troca.</li></ul>`,
+  color: (S, i) => COL[i],
+  colorName: (S, i) => CNAME[i],
+  lobbyColor: i => COL[i],
+  newGame(S) { return { turn: S.starter % 2, b: Array(R * C).fill(-1), last: null, hist: [], wl: null }; },
+  apply(S, a, actor) {
+    const c = a.col;
+    if (!Number.isInteger(c) || c < 0 || c >= C || S.b[c] >= 0) return false;
+    const i = dropRow(S.b, c) * C + c;
+    S.b[i] = actor; S.last = i; S.hist.push(c);
+    const w = winAt(S.b, i);
+    if (w) { S.winner = [actor]; S.wl = w; }
+    else if (S.b.every(v => v >= 0)) S.winner = [];
+    else S.turn = 1 - actor;
+    return true;
+  },
+  randomAction(S) { const ms = cols(S.b); return ms.length ? { col: Kit.pick(ms) } : null; },
+  prompt: () => 'Sua vez: toque numa coluna.',
+  playerInfo: (S, i) => `<span>${S.b.filter(v => v === i).length} fichas</span>`,
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 350 },
+  view,
+  record(S) { return { hist: S.hist }; }
+});
+</script>
+</body>
+</html>

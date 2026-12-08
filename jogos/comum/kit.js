@@ -18,6 +18,32 @@ const FB_CONFIG = {
 };
 const FB_DATABASE = '(default)';
 const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
+// jogos com perfil no Firestore (para apagar os dados e atualizar o apelido protegido em todos)
+const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex'];
+// chave do apelido: minúsculas, sem acento, espaços simples (a mesma conta é feita nas regras do Firestore)
+const norm = a => String(a || '').toLowerCase().trim().replace(/[áàâãä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i')
+  .replace(/[óòôõö]/g, 'o').replace(/[úùûü]/g, 'u').replace(/ç/g, 'c').replace(/ñ/g, 'n').replace(/\s+/g, ' ').replace(/\//g, '_');
+// a senha não pode ser curta, nem igual ao apelido ou ao e-mail
+function pwProblem(pw, email, nick) {
+  const e = String(email || '').trim().toLowerCase(), pl = String(pw || '').trim().toLowerCase();
+  if (String(pw || '').length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if (nick && norm(pw) === norm(nick)) return 'A senha não pode ser igual ao apelido.';
+  if (e && (pl === e || pl === e.split('@')[0])) return 'A senha não pode ser igual ao e-mail.';
+  return '';
+}
+// abre o Firebase (app, autenticação e Firestore); em testes, window.__FB_EMU__ liga os emuladores locais
+// (com nome: um app à parte, com login só na memória, que não troca o login deste aparelho)
+async function fbOpen(name) {
+  const [A, Au, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB_URL + 'firebase-' + n + '.js')));
+  const app = A.getApps().find(x => x.name === (name || '[DEFAULT]')) || A.initializeApp(FB_CONFIG, name || undefined);
+  const auth = name ? Au.initializeAuth(app, { persistence: Au.inMemoryPersistence }) : Au.getAuth(app), emu = window.__FB_EMU__;
+  if (emu && !auth.emulatorConfig) Au.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  auth.languageCode = 'pt-BR';
+  const db = F.getFirestore(app, FB_DATABASE);
+  if (emu && !db._settingsFrozen) try { F.connectFirestoreEmulator(db, '127.0.0.1', 8085); } catch (e) {}
+  await auth.authStateReady();
+  return { A, Au, F, auth, db };
+}
 const OFFLINE_WAIT = 20;   // s: o anfitrião joga pelo jogador desconectado
 const clone = s => JSON.parse(JSON.stringify(s));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -39,6 +65,8 @@ function start(G) {
   <div class="card"><h2>Seu perfil</h2>
     <label class="field" for="inNick">Apelido</label>
     <input type="text" class="nick" id="inNick" maxlength="14" placeholder="Seu apelido" autocomplete="nickname">
+    <div class="acct"><span id="acctTxt" class="ok"></span><button type="button" class="small sec" id="btnAcct">🔒 Esse apelido é meu!</button></div>
+    <p class="amsg hidden" id="nickWarn"></p>
     <span class="field">Figurinha</span><div class="avatars" id="avPick"></div>
     <p class="field hidden" id="myStats" style="margin:10px 0 0"></p></div>
   <div class="card"><h2>Jogar online (cada um no seu celular)</h2>
@@ -58,6 +86,7 @@ function start(G) {
   <div class="card"><details><summary>Como jogar</summary>${G.howto || ''}</details></div>
   <p class="field center"><a href="/jogos/">← Outros jogos</a></p>
 </div>
+<div id="acctModal" class="modal hidden"><div class="card" id="acctBox"></div></div>
 <div id="stats" class="screen hidden">
   <div class="center"><h1>${G.nome}</h1></div>
   <div class="card"><h2>🏆 Ranking</h2>
@@ -118,11 +147,13 @@ function start(G) {
 
   /* ---------- perfil e preferências ---------- */
   let avSel = '😀';
+  let conta = null;   // { chave, apelido, avatar } quando o apelido é protegido (ver “conta” abaixo)
   function profile() {
     const nick = $('inNick').value.trim().slice(0, 14);
     localStorage.setItem('jogos-perfil', JSON.stringify({ name: nick, avatar: avSel }));
-    return { name: nick || 'Jogador', avatar: avSel };
+    return { name: nick || 'Jogador', avatar: avSel, ...(conta && norm(nick) === conta.chave ? { prot: true } : {}) };
   }
+  function setAvatar(a) { avSel = a; [...$('avPick').children].forEach(c => c.classList.toggle('on', c.textContent === a)); }
   function cleanProfile(p) {
     if (!p || typeof p !== 'object') p = {};
     return { name: String(p.name || 'Jogador').slice(0, 14), avatar: AVATARS.includes(p.avatar) ? p.avatar : '🙂',
@@ -208,7 +239,7 @@ function start(G) {
         <div class="info">${G.playerInfo ? G.playerInfo(S, i) : ''}<span>🏆 ${S.wins[p.cid] || 0}</span>${off ? '<span>📴</span>' : ''}</div>`;
       d.querySelector('.chip').style.background = G.color(S, i);
       d.querySelector('.av').textContent = p.avatar;
-      d.querySelector('.nm').textContent = p.name + (mode !== 'local' && !isCpu(i) && i === me ? ' (você)' : '');
+      d.querySelector('.nm').textContent = p.name + (p.prot ? ' ✔' : '') + (mode !== 'local' && !isCpu(i) && i === me ? ' (você)' : '');
       pls.appendChild(d);
     });
     const m = $('msg'); m.className = 'msg';
@@ -239,7 +270,7 @@ function start(G) {
     const ul = $('lobbyList'); ul.innerHTML = '';
     S.players.forEach((p, i) => {
       const tags = (i === 0 ? ' · anfitrião' : '') + (i === me ? ' (você)' : '') + (S.on && !S.on[i] ? ' · 📴 desconectado' : '');
-      li(ul, i === me ? 'me' : '', [['chip', ''], ['av', p.avatar], ['grow', p.name + tags], ['meta', S.wins[p.cid] ? '🏆 ' + S.wins[p.cid] : '']]);
+      li(ul, i === me ? 'me' : '', [['chip', ''], ['av', p.avatar], ['grow', p.name + (p.prot ? ' ✔' : '') + tags], ['meta', S.wins[p.cid] ? '🏆 ' + S.wins[p.cid] : '']]);
       if (G.lobbyColor) ul.lastChild.firstChild.style.background = G.lobbyColor(i, np); else ul.lastChild.firstChild.style.display = 'none';
     });
     $('lobbyOpts').classList.toggle('hidden', !host);
@@ -367,6 +398,7 @@ function start(G) {
           if (p.uid) pp.uid = p.uid;
           if (S.phase === 'lobby') { pp.name = p.name; pp.avatar = p.avatar; }
         }
+        checkProt(seatOf(cid));
         const old = conns.get(cid);
         if (old && old !== c) { try { old.close(); } catch (e) {} }
         conns.set(cid, c);
@@ -511,12 +543,10 @@ function start(G) {
   let fb = null, fbPromise = null;
   function fbInit() {
     if (!fbPromise) fbPromise = (async () => {
-      const [A, Au, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB_URL + 'firebase-' + n + '.js')));
-      const app = A.initializeApp(FB_CONFIG);
-      const auth = Au.getAuth(app);
-      await auth.authStateReady();
-      if (!auth.currentUser) await Au.signInAnonymously(auth);
-      fb = { db: F.getFirestore(app, FB_DATABASE), uid: auth.currentUser.uid, F };
+      const o = await fbOpen();
+      if (!o.auth.currentUser) await o.Au.signInAnonymously(o.auth);
+      fb = { db: o.db, uid: o.auth.currentUser.uid, F: o.F, Au: o.Au, auth: o.auth };
+      await acctInit();
       return fb;
     })().catch(e => { console.warn('Firebase indisponível:', e); fbPromise = null; return null; });
     return fbPromise;
@@ -541,7 +571,7 @@ function start(G) {
   }
   function touchProfile() {
     const p = profile();
-    fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
+    fbSafe((f, F) => F.setDoc(fref('jogadores', f.uid), { apelido: p.name, avatar: p.avatar, protegido: !!p.prot, ultimoAcesso: F.serverTimestamp() }, { merge: true }));
   }
   // fim de partida: online e contra o computador somam pontos; anfitrião/local/cpu gravam a partida
   function onGameEnd() {
@@ -556,7 +586,7 @@ function start(G) {
     fbSafe(async (f, F) => {
       if (m !== 'local') {
         const w = snap.winner, won = w.includes(seat), draw = w.length !== 1 && (won || !w.length), meP = snap.players[seat];
-        const upd = { apelido: meP.name, avatar: meP.avatar, ultimoAcesso: F.serverTimestamp() };
+        const upd = { apelido: meP.name, avatar: meP.avatar, protegido: !!(conta && norm(meP.name) === conta.chave), ultimoAcesso: F.serverTimestamp() };
         if (m === 'cpu') {
           const lv = snap.players.find(p => p.cpu).cpu;
           upd.pontos = F.increment(won && !draw ? CPU.levels[lv].pts : 0);
@@ -607,7 +637,7 @@ function start(G) {
     if (!r) { li(rk, '', [['grow', 'Não foi possível carregar. Verifique a internet.']]); return; }
     let i = 0;
     r.top.forEach(d => { const x = d.data(); i++;
-      li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['av', x.avatar || '🙂'], ['grow', x.apelido || '?'],
+      li(rk, d.id === r.uid ? 'me' : '', [['pos', i + '.'], ['av', x.avatar || '🙂'], ['grow', (x.apelido || '?') + (x.protegido ? ' ✔' : '')],
         ['meta', `${x.pontos || 0} pts\nonline ${x.vitorias || 0}V ${x.empates || 0}E ${x.derrotas || 0}D` + (CPU ? ` · CPU ${x.cpuVitorias || 0}V ${x.cpuDerrotas || 0}D` : '')]]); });
     if (!i) li(rk, '', [['grow', 'Ninguém pontuou ainda. Jogue uma partida!']]);
     r.last.forEach(d => { const x = d.data(), j = x.jogadores || [], w = x.vencedores || [];
@@ -619,6 +649,236 @@ function start(G) {
   }
   $('btnStats').onclick = openStats;
   $('btnStatsBack').onclick = () => show('menu');
+
+  /* ---------- conta: apelido protegido (Firebase Authentication com e-mail e senha) ----------
+     Sem conta, cada aparelho entra de forma anônima. "Esse apelido é meu!" liga e-mail e senha a essa mesma conta
+     (os pontos continuam), e depois de confirmar o e-mail reserva o apelido em apelidos/{chave} (+ contas/{uid}).
+     A senha fica só no Firebase Authentication (com hash); o Firestore não guarda e-mail nem senha. */
+  const user = () => fb && fb.auth.currentUser;
+  const gdoc = (...p) => fb.F.doc(fb.db, ...p);
+  const everyGame = fn => Promise.all(GAMES.map(g => fn(g).catch(e => console.warn(g, e.code || e.message))));
+  async function acctInit() {
+    conta = null;
+    try {
+      const u = user();
+      if (u && u.email) {
+        if (!u.emailVerified) await u.reload().catch(() => {});
+        conta = (await fb.F.getDoc(gdoc('contas', u.uid))).data() || null;
+        const pend = JSON.parse(localStorage.getItem('jogos-pendente') || 'null');
+        if (!conta && u.emailVerified && pend) { await u.getIdToken(true); await reserve(pend.apelido, pend.avatar).catch(() => {}); }
+        if (conta) applyConta();
+      }
+    } catch (e) { console.warn('conta:', e.code || e.message); }
+    renderAcct();
+  }
+  function applyConta() { $('inNick').value = conta.apelido; if (AVATARS.includes(conta.avatar)) setAvatar(conta.avatar); profile(); }
+  async function reserve(nome, avatar) {
+    const F = fb.F, u = user(), k = norm(nome);
+    const cur = await F.getDoc(gdoc('apelidos', k));
+    if (cur.exists() && cur.data().uid !== u.uid) throw { code: 'dono' };
+    const b = F.writeBatch(fb.db);
+    if (!cur.exists()) b.set(gdoc('apelidos', k), { uid: u.uid, apelido: nome, criadoEm: F.serverTimestamp() });
+    if (conta && conta.chave !== k) b.delete(gdoc('apelidos', conta.chave));
+    b.set(gdoc('contas', u.uid), { chave: k, apelido: nome, avatar, atualizadaEm: F.serverTimestamp() });
+    await b.commit();
+    conta = { chave: k, apelido: nome, avatar };
+    localStorage.removeItem('jogos-pendente');
+    applyConta(); renderAcct();
+    await everyGame(async g => { const r = gdoc('jogos', g, 'jogadores', u.uid);
+      if ((await F.getDoc(r)).exists()) await F.updateDoc(r, { apelido: nome, avatar, protegido: true }); });
+  }
+  function renderAcct() {
+    const u = user(), b = $('btnAcct'), t = $('acctTxt');
+    $('inNick').readOnly = !!conta;
+    t.textContent = conta ? '✔ Apelido protegido' : '';
+    b.textContent = conta ? 'Minha conta' : u && u.email && !u.emailVerified ? '✉️ Confirme seu e-mail' : u && u.email ? '🔒 Proteger meu apelido' : '🔒 Esse apelido é meu!';
+    if (conta) $('nickWarn').classList.add('hidden');
+  }
+  async function checkNick() {
+    const w = $('nickWarn'), n = $('inNick').value.trim();
+    w.classList.add('hidden');
+    if (!n || conta) return;
+    const f = await fbInit(); if (!f) return;
+    try { const d = await f.F.getDoc(gdoc('apelidos', norm(n)));
+      if (d.exists() && d.data().uid !== f.uid && $('inNick').value.trim() === n) {
+        w.textContent = 'Esse apelido já tem dono (✔). Escolha outro para somar pontos no ranking.'; w.classList.remove('hidden'); } } catch (e) {}
+  }
+  function checkProt(seat) {
+    const p = S && S.players[seat];
+    if (!p || !p.uid || p.cpu) return;
+    fbSafe(async (f, F) => {
+      const d = await F.getDoc(gdoc('apelidos', norm(p.name))), ok = d.exists() && d.data().uid === p.uid;
+      if (S && S.players[seat] === p && !!p.prot !== ok) { p.prot = ok; changed(); }
+    });
+  }
+  const AUTH_MSG = {
+    'auth/email-already-in-use': 'Esse e-mail já tem conta. Toque em “Já tenho conta”.',
+    'auth/credential-already-in-use': 'Esse e-mail já tem conta. Toque em “Já tenho conta”.',
+    'auth/invalid-email': 'E-mail inválido.', 'auth/missing-email': 'Digite o e-mail.', 'auth/missing-password': 'Digite a senha.',
+    'auth/weak-password': 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.',
+    'auth/password-does-not-meet-requirements': 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.',
+    'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.', 'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/too-many-requests': 'Muitas tentativas. Espere um pouco e tente de novo.',
+    'auth/network-request-failed': 'Sem conexão. Verifique a internet.', 'auth/requires-recent-login': 'Por segurança, digite sua senha de novo.',
+    dono: 'Esse apelido já tem dono. Troque o apelido e tente de novo.', 'permission-denied': 'Esse apelido já tem dono. Troque o apelido e tente de novo.' };
+  const authMsg = e => AUTH_MSG[e && e.code] || 'Não deu certo' + (e && e.code ? ` (${e.code})` : '') + '. Tente de novo.';
+  const SAIBA = `<details class="more"><summary>Saiba mais</summary>
+    <p>É <b>opcional</b>: sem conta você continua jogando normalmente.</p>
+    <p>Com o apelido protegido, ninguém mais consegue usá-lo para somar ou perder pontos no ranking, e ele aparece com ✔.
+      Você também pode entrar em outro celular e continuar com os mesmos pontos.</p>
+    <p>O e-mail e a senha ficam no <b>Firebase Authentication</b>, serviço de login do Google. A senha é guardada <b>criptografada</b>
+      (com hash): nem nós conseguimos vê-la. O e-mail serve só para confirmar a conta, entrar em outro aparelho e recuperar a senha:
+      não aparece no ranking, não é compartilhado e não mandamos propaganda.</p>
+    <p>Quando quiser, você pode <b>apagar a conta e todos os seus dados</b> em “Minha conta”.</p></details>`;
+  const field = (id, label, type, ac) => `<label class="field" for="${id}">${label}</label><input class="nick" id="${id}" type="${type}" autocomplete="${ac}">`;
+  const links = arr => `<p class="alinks">${arr.map(([v, t]) => `<a href="#" data-v="${v}">${t}</a>`).join(' · ')}</p>`;
+  function acctMsg(t, ok) { const m = $('aMsg'); if (m) { m.textContent = t || ''; m.classList.toggle('ok', !!ok); } }
+  async function busy(btn, fn) {
+    btn.disabled = true; acctMsg('');
+    try { await fn(); } catch (e) { console.warn(e); acctMsg(authMsg(e)); } finally { if (btn.isConnected) btn.disabled = false; }
+  }
+  async function openAcct(v, msg, ok) {
+    const box = $('acctBox');
+    $('acctModal').classList.remove('hidden');
+    if (!fb) { box.innerHTML = '<p class="status">Conectando…</p>'; await fbInit(); }
+    if (!fb) { box.innerHTML = '<p>Sem conexão com o servidor. Verifique a internet.</p>' + links([['fechar', 'Fechar']]); wireLinks(); return; }
+    const u = user(), nick = $('inNick').value.trim();
+    v = v || (conta ? 'conta' : u.email && !u.emailVerified ? 'confirmar' : u.email ? 'reservar' : 'criar');
+    const H = {
+      criar: () => `<h2>🔒 Esse apelido é meu!</h2>
+        <p class="field">Proteja <b>${esc(nick || '(sem apelido)')}</b> para ninguém mais usar esse apelido no ranking.</p>
+        ${field('aEmail', 'E-mail', 'email', 'email')}${field('aPw', 'Senha (pelo menos 8 caracteres)', 'password', 'new-password')}
+        ${field('aPw2', 'Repita a senha', 'password', 'new-password')}
+        <p class="amsg" id="aMsg"></p><button id="aGo">Proteger meu apelido</button>
+        ${links([['entrar', 'Já tenho conta'], ['esqueci', 'Esqueci a senha']])}${SAIBA}${links([['apagar', 'Apagar meus dados'], ['fechar', 'Fechar']])}`,
+      entrar: () => `<h2>Entrar na minha conta</h2>
+        ${field('aEmail', 'E-mail', 'email', 'email')}${field('aPw', 'Senha', 'password', 'current-password')}
+        <p class="field">Neste aparelho passa a valer a sua conta. Pontos feitos aqui sem conta não são somados a ela.</p>
+        <p class="amsg" id="aMsg"></p><button id="aGo">Entrar</button>${links([['esqueci', 'Esqueci a senha'], ['criar', 'Voltar'], ['fechar', 'Fechar']])}`,
+      esqueci: () => `<h2>Esqueci a senha</h2>
+        <p class="field">Mandamos um link para o seu e-mail. Ele abre uma página onde você cria a senha nova.</p>
+        ${field('aEmail', 'E-mail', 'email', 'email')}<p class="amsg" id="aMsg"></p><button id="aGo">Enviar link</button>
+        ${links([['entrar', 'Voltar'], ['fechar', 'Fechar']])}`,
+      confirmar: () => `<h2>✉️ Confirme seu e-mail</h2>
+        <p>Enviamos um link de confirmação para <b>${esc(u.email)}</b>. Abra o e-mail (veja também o spam), toque no link e depois volte aqui.</p>
+        <p class="amsg" id="aMsg"></p><button id="aGo" class="ok">Já confirmei</button><div class="gap"></div>
+        <button id="aResend" class="sec">Mandar o e-mail de novo</button>${links([['sair', 'Usar outra conta'], ['fechar', 'Fechar']])}`,
+      reservar: () => `<h2>🔒 Proteger meu apelido</h2>
+        <p>Sua conta (${esc(u.email)}) está confirmada. Proteger o apelido <b>${esc(nick || '(sem apelido)')}</b>?</p>
+        <p class="field">Para proteger outro apelido, troque-o no perfil antes.</p>
+        <p class="amsg" id="aMsg"></p><button id="aGo">Proteger</button>${links([['sair', 'Sair da conta'], ['apagar', 'Apagar minha conta'], ['fechar', 'Fechar']])}`,
+      conta: () => `<h2>Minha conta</h2>
+        <p>Apelido protegido: <b>${esc(conta.apelido)} ✔</b><br><span class="field">${esc(u.email)}</span></p>
+        ${field('aNick', 'Trocar o apelido protegido', 'text', 'nickname')}<p class="amsg" id="aMsg"></p>
+        <button id="aGo" class="sec">Trocar apelido</button><div class="gap"></div><button id="aOut" class="sec">Sair da conta</button>
+        ${links([['apagar', 'Apagar minha conta e meus dados'], ['fechar', 'Fechar']])}${SAIBA}`,
+      apagar: () => `<h2>Apagar ${u.email ? 'minha conta e ' : ''}meus dados</h2>
+        <p>Vamos apagar seu perfil e seus pontos em todos os jogos${u.email ? ', o apelido protegido e a conta (e-mail e senha)' : ''}.
+          Nas partidas já registradas, seu nome passa a aparecer como “(conta apagada)”. <b>Não dá para desfazer.</b></p>
+        ${u.email ? field('aPw', 'Digite sua senha para confirmar', 'password', 'current-password') : ''}
+        <p class="amsg" id="aMsg"></p><button id="aGo" class="danger">Apagar tudo</button>${links([['', 'Voltar'], ['fechar', 'Fechar']])}`
+    };
+    box.innerHTML = H[v]();
+    if (msg) acctMsg(msg, ok);
+    wireLinks();
+    const go = $('aGo'), val = id => ($(id) ? $(id).value.trim() : ''), Au = fb.Au, auth = fb.auth;
+    if (v === 'criar') go.onclick = () => busy(go, async () => {
+      const email = val('aEmail'), pw = $('aPw').value;
+      if (!nick) return acctMsg('Primeiro escolha seu apelido no perfil.');
+      if (!email) return acctMsg('Digite o e-mail.');
+      const bad = pwProblem(pw, email, nick); if (bad) return acctMsg(bad);
+      if (pw !== $('aPw2').value) return acctMsg('As duas senhas estão diferentes.');
+      const d = await fb.F.getDoc(gdoc('apelidos', norm(nick)));
+      if (d.exists() && d.data().uid !== fb.uid) return acctMsg(AUTH_MSG.dono);
+      await Au.linkWithCredential(user(), Au.EmailAuthProvider.credential(email, pw));
+      localStorage.setItem('jogos-pendente', JSON.stringify({ apelido: nick, avatar: avSel }));
+      await sendVerify();
+      renderAcct(); openAcct('confirmar');
+    });
+    if (v === 'entrar') go.onclick = () => busy(go, async () => {
+      await Au.signInWithEmailAndPassword(auth, val('aEmail'), $('aPw').value);
+      fb.uid = user().uid; await acctInit(); loadMyStats();
+      if (conta) { closeAcct(); toast('Você entrou na sua conta. ✔'); } else openAcct();
+    });
+    if (v === 'esqueci') go.onclick = () => busy(go, async () => {
+      const email = val('aEmail'); if (!email) return acctMsg('Digite o e-mail.');
+      try { await Au.sendPasswordResetEmail(auth, email, { url: location.origin + '/jogos/' }); }
+      catch (e) { if (e.code !== 'auth/unauthorized-continue-uri' && e.code !== 'auth/invalid-continue-uri') throw e; await Au.sendPasswordResetEmail(auth, email); }
+      acctMsg('Se existir uma conta com esse e-mail, enviamos o link. Veja também a caixa de spam.', true);
+    });
+    if (v === 'confirmar') {
+      go.onclick = () => busy(go, async () => {
+        await user().reload();
+        if (!user().emailVerified) return acctMsg('Ainda não foi confirmado. Toque no link do e-mail e tente de novo.');
+        await user().getIdToken(true);
+        const pend = JSON.parse(localStorage.getItem('jogos-pendente') || 'null') || {};
+        try { await reserve(pend.apelido || nick, pend.avatar || avSel); } catch (e) { return openAcct('reservar', authMsg(e)); }
+        openAcct('conta', 'Pronto! Seu apelido está protegido.', true);
+      });
+      $('aResend').onclick = () => busy($('aResend'), async () => { await sendVerify(); acctMsg('E-mail enviado de novo.', true); });
+    }
+    if (v === 'reservar') go.onclick = () => busy(go, async () => {
+      if (!nick) return acctMsg('Primeiro escolha seu apelido no perfil.');
+      await user().getIdToken(true); await reserve(nick, avSel); openAcct('conta', 'Pronto! Seu apelido está protegido.', true);
+    });
+    if (v === 'conta') {
+      go.onclick = () => busy(go, async () => {
+        const n = val('aNick').slice(0, 14); if (!n) return acctMsg('Digite o novo apelido.');
+        if (norm(n) === conta.chave) return acctMsg('Esse já é o seu apelido.');
+        await reserve(n, avSel); openAcct('conta', 'Apelido trocado.', true);
+      });
+      $('aOut').onclick = () => busy($('aOut'), signOutAll);
+    }
+    if (v === 'apagar') go.onclick = () => busy(go, async () => {
+      const u2 = user();
+      if (u2.email) await Au.reauthenticateWithCredential(u2, Au.EmailAuthProvider.credential(u2.email, $('aPw').value));
+      else if (!confirm('Apagar seus dados? Não dá para desfazer.')) return;
+      await wipeData(u2.uid);
+      if (conta) { const b = fb.F.writeBatch(fb.db); b.delete(gdoc('apelidos', conta.chave)); b.delete(gdoc('contas', u2.uid)); await b.commit(); }
+      else if (u2.email) await fb.F.deleteDoc(gdoc('contas', u2.uid)).catch(() => {});
+      await u2.delete();
+      await freshAnon();
+      closeAcct(); toast('Pronto: seus dados foram apagados.', 4000);
+    });
+  }
+  async function sendVerify() {
+    const Au = fb.Au;
+    try { await Au.sendEmailVerification(user(), { url: location.origin + location.pathname }); }
+    catch (e) { if (e.code !== 'auth/unauthorized-continue-uri' && e.code !== 'auth/invalid-continue-uri') throw e; await Au.sendEmailVerification(user()); }
+  }
+  async function freshAnon() {
+    conta = null;
+    await fb.Au.signInAnonymously(fb.auth);
+    fb.uid = user().uid;
+    ['jogos-pendente', 'jogos-perfil'].forEach(k => localStorage.removeItem(k));
+    $('inNick').value = ''; profile(); renderAcct();
+    $('myStats').classList.add('hidden');
+  }
+  async function signOutAll() { await fb.Au.signOut(fb.auth); await freshAnon(); closeAcct(); toast('Você saiu da conta.'); }
+  // apaga o perfil em todos os jogos e tira o nome das partidas e salas registradas
+  async function wipeData(uid) {
+    const F = fb.F;
+    await everyGame(async g => {
+      await F.deleteDoc(gdoc('jogos', g, 'jogadores', uid));
+      for (const n of ['partidas', 'salas']) {
+        const qs = await F.getDocs(F.query(F.collection(fb.db, 'jogos', g, n), F.where('uids', 'array-contains', uid)));
+        await Promise.all(qs.docs.map(d => { const x = d.data();
+          const upd = { uids: (x.uids || []).filter(v => v !== uid),
+            jogadores: (x.jogadores || []).map(p => p && p.uid === uid ? { uid: null, apelido: '(conta apagada)', avatar: '👤' } : p) };
+          if (n === 'partidas') upd.vencedorUids = (x.vencedorUids || []).filter(v => v !== uid);
+          return F.updateDoc(d.ref, upd); }));
+      }
+    });
+  }
+  function closeAcct() { $('acctModal').classList.add('hidden'); $('acctBox').innerHTML = ''; }
+  function wireLinks() {
+    $('acctBox').querySelectorAll('a[data-v]').forEach(a => a.onclick = ev => { ev.preventDefault();
+      const v = a.dataset.v;
+      if (v === 'fechar') closeAcct(); else if (v === 'sair') busy(a, signOutAll); else openAcct(v || undefined); });
+  }
+  $('btnAcct').onclick = () => openAcct();
+  $('acctModal').addEventListener('click', e => { if (e.target === $('acctModal')) closeAcct(); });
 
   /* ---------- cronômetro e sons ---------- */
   let actx = null;
@@ -673,10 +933,11 @@ function start(G) {
   const box = $('avPick');
   AVATARS.forEach(a => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.className = a === avSel ? 'on' : '';
-    b.onclick = () => { avSel = a; [...box.children].forEach(c => c.classList.toggle('on', c === b)); profile(); };
+    b.onclick = () => { avSel = a; [...box.children].forEach(c => c.classList.toggle('on', c === b)); profile();
+      if (conta) fbSafe((f, F) => F.updateDoc(gdoc('contas', f.uid), { avatar: a, atualizadaEm: F.serverTimestamp() })); };
     box.appendChild(b);
   });
-  $('inNick').addEventListener('change', profile);
+  $('inNick').addEventListener('change', () => { profile(); checkNick(); });
   if ($('locN')) $('locN').value = Math.min(MAX, Math.max(MIN, loadPrefs().locN));
   if ($('cpuN')) $('cpuN').value = Math.min(CPU.opponents, Math.max(1, loadPrefs().cpuN || 1));
   buildLocalPlayers();
@@ -692,5 +953,5 @@ function start(G) {
   if (param && param.length === 5) { $('inCode').value = param.toUpperCase(); touchProfile(); startGuest(param); }
 }
 
-window.Kit = { start, AVATARS, clone, pick, esc };
+window.Kit = { start, AVATARS, clone, pick, esc, norm, pwProblem, fbOpen, GAMES };
 })();

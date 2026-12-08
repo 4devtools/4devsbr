@@ -39,3 +39,22 @@ jogos/{id}/salas/{CODIGO}    jogadores, uids, regras, vitorias, partidas, expira
 Pontos: online vitória 3, empate 1; contra o computador, os pontos do nível. Mesmo celular não conta.
 
 Trilha e Wall Go ainda têm código próprio (anteriores ao kit); migrar quando for mexer neles.
+
+## Apelido protegido (conta)
+
+Abaixo do apelido fica o botão **“🔒 Esse apelido é meu!”**. É opcional: sem ele tudo continua anônimo.
+
+- Login com **Firebase Authentication (e-mail e senha)**. A conta anônima do aparelho é *vinculada* ao e-mail
+  (`linkWithCredential`), então o `uid` e os pontos continuam os mesmos. E-mail e senha **não** vão para o Firestore.
+- Depois de confirmar o e-mail, o apelido é reservado em `apelidos/{chave}` (`uid`, `apelido`) e a conta em
+  `contas/{uid}` (`chave`, `apelido`, `avatar`). `chave` = `norm(apelido)`: minúsculas, sem acento, espaços simples
+  (a mesma conta é feita na função `chave()` de `jogos/firestore.rules`). Uma conta tem um apelido só; trocar libera o antigo.
+- As regras impedem gravar perfil (`jogos/{jogo}/jogadores/{uid}`) com um apelido protegido por outra pessoa,
+  e `protegido: true` só vale para o dono. O ranking, a sala e o jogo mostram ✔ (na sala, o anfitrião confere em `apelidos`).
+- A senha precisa de 8 caracteres e não pode ser igual ao apelido nem ao e-mail (`Kit.pwProblem`).
+- “Esqueci a senha” e a confirmação do e-mail mandam links que abrem `jogos/conta/` (ação personalizada dos modelos de
+  e-mail do Firebase). Lá a pessoa cria a senha nova.
+- “Apagar minha conta” (com a senha) ou “Apagar meus dados” (sem conta): apaga o perfil em todos os jogos (`GAMES`),
+  troca o nome nas partidas e salas por “(conta apagada)”, apaga `apelidos`/`contas` e o usuário do Firebase Authentication.
+- Testes: com `window.__FB_EMU__ = true` antes de carregar, o kit usa os emuladores (auth 127.0.0.1:9099, Firestore 127.0.0.1:8085).
+- Trilha e Wall Go ainda não usam o kit: as regras valem para eles, mas o botão só aparece depois da migração.

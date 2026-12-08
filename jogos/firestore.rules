@@ -1,26 +1,74 @@
 // Regras do Firestore para todos os jogos em /jogos (caminho jogos/{jogo}/...: trilha, wallgo, ...)
+// e para o apelido protegido (apelidos/{chave} e contas/{uid}).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Perfil e estatísticas: qualquer jogador logado lê; cada um só escreve o próprio
+    function signedIn() { return request.auth != null; }
+    // conta com e-mail confirmado (Firebase Authentication, e-mail e senha)
+    function verified() {
+      return signedIn() && request.auth.token.email is string && request.auth.token.email_verified == true;
+    }
+    // chave do apelido: a mesma conta da função norm() de jogos/comum/kit.js
+    function chave(a) {
+      return a.lower().trim()
+        .replace('[áàâãä]', 'a').replace('[éèêë]', 'e').replace('[íìîï]', 'i')
+        .replace('[óòôõö]', 'o').replace('[úùûü]', 'u').replace('ç', 'c').replace('ñ', 'n')
+        .replace('\\s+', ' ').replace('/', '_');
+    }
+    function apelido(a) { return /databases/$(database)/documents/apelidos/$(chave(a)); }
+    // o apelido está livre para mim: ninguém o protegeu, ou fui eu
+    function livre(a) { return !exists(apelido(a)) || get(apelido(a)).data.uid == request.auth.uid; }
+    function dono(a) { return exists(apelido(a)) && get(apelido(a)).data.uid == request.auth.uid; }
+
+    // Perfil e estatísticas: qualquer jogador logado lê; cada um só escreve o próprio,
+    // e não pode usar um apelido protegido por outra pessoa
     match /jogos/{jogo}/jogadores/{uid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.apelido is string && request.resource.data.apelido.size() <= 14;
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.apelido is string && request.resource.data.apelido.size() <= 14
+        && livre(request.resource.data.apelido)
+        && (request.resource.data.get('protegido', false) != true || dono(request.resource.data.apelido));
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Histórico de partidas: só quem jogou pode registrar; ninguém altera ou apaga depois
+    // Histórico de partidas: só quem jogou pode registrar; depois, cada um só pode tirar o próprio nome (apagar meus dados)
     match /jogos/{jogo}/partidas/{id} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid in request.resource.data.uids;
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid in request.resource.data.uids;
+      allow update: if signedIn() && request.auth.uid in resource.data.uids
+        && !(request.auth.uid in request.resource.data.uids)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jogadores', 'uids', 'vencedorUids']);
     }
 
     // Salas e placar: só os jogadores da sala gravam
     match /jogos/{jogo}/salas/{sala} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid in request.resource.data.uids;
-      allow update: if request.auth != null && request.auth.uid in resource.data.uids;
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid in request.resource.data.uids;
+      allow update: if signedIn() && request.auth.uid in resource.data.uids;
+    }
+
+    // Apelidos protegidos: todos leem (para saber se tem dono); só uma conta confirmada reserva,
+    // e só um apelido por conta (contas/{uid} aponta para ele na mesma gravação)
+    match /apelidos/{k} {
+      allow read: if signedIn();
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.apelido is string && request.resource.data.apelido.size() > 0
+        && request.resource.data.apelido.size() <= 14 && chave(request.resource.data.apelido) == k
+        && getAfter(/databases/$(database)/documents/contas/$(request.auth.uid)).data.chave == k;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Conta: só o dono lê e grava. Não guarda e-mail nem senha (isso fica no Firebase Authentication).
+    match /contas/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['chave', 'apelido', 'avatar', 'atualizadaEm'])
+        && request.resource.data.chave is string
+        && existsAfter(/databases/$(database)/documents/apelidos/$(request.resource.data.chave))
+        && getAfter(/databases/$(database)/documents/apelidos/$(request.resource.data.chave)).data.uid == uid
+        && (resource == null || resource.data.chave == request.resource.data.chave
+            || !existsAfter(/databases/$(database)/documents/apelidos/$(resource.data.chave)));
     }
   }
 }

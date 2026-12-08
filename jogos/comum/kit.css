@@ -87,3 +87,18 @@ details li{margin:4px 0}
 .tbar div{height:100%;width:100%;background:var(--accent);transition:width .2s linear,background .3s}
 .tbar div.low{background:var(--danger)}
 .result{background:var(--card);border-radius:12px;padding:8px 12px}
+/* conta: apelido protegido */
+.acct{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 10px;flex-wrap:wrap}
+.acct .ok{color:#1d8a4a;font-weight:700;font-size:.9rem}
+input.nick[readonly]{background:var(--soft);color:var(--muted)}
+.amsg{color:#c0392b;font-size:.9rem;margin:4px 0 10px;min-height:1.2em}
+.amsg.ok{color:#1d8a4a}
+.amsg:empty{min-height:0;margin:0}
+.alinks{text-align:center;font-size:.9rem;margin:12px 0 4px}
+.alinks a{color:var(--pri)}
+button.danger{background:#c0392b;color:#fff}
+.modal{position:fixed;inset:0;background:rgba(10,20,30,.55);display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:24px 12px}
+.modal .card{width:100%;max-width:440px}
+.modal .more{margin-top:12px}
+.modal .more p{margin:6px 0}
+#acctBox p.field{margin-bottom:10px}

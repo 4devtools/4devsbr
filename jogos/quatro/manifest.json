@@ -1,0 +1,13 @@
+{
+  "name": "Quatro em Linha",
+  "short_name": "4 em Linha",
+  "description": "Quatro em Linha: com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9eef6",
+  "theme_color": "#1d4f91",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

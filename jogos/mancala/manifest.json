@@ -1,0 +1,13 @@
+{
+  "name": "Mancala (Oware)",
+  "short_name": "Mancala",
+  "description": "Mancala Oware: com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3ece3",
+  "theme_color": "#7a4a1f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

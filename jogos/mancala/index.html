@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mancala (Oware) online – semeie e capture</title>
+<meta name="description" content="Mancala Oware online: semeie as sementes pelas casas e capture as do adversário. Jogo africano antigo para jogar com um amigo, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#7a4a1f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#f3ece3; --pri:#7a4a1f; --line:#e2d3c0; --soft:#eadfcf; }
+#boardWrap{aspect-ratio:900/700;max-height:calc(100vh - 260px);max-width:calc((100vh - 260px) * 1.286)}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS (Oware abapa) =================
+   12 casas; o lugar p é dono das casas p*6 .. p*6+5. Semeia em sentido anti-horário (índice + 1), pulando a casa
+   de origem quando tem 12 ou mais. Se a última semente cai numa casa do adversário deixando 2 ou 3, captura essa
+   e as anteriores do adversário com 2 ou 3, em sequência. Não captura se isso tirar todas as sementes do adversário.
+   Se o adversário não tem sementes, é obrigatório alimentá-lo; sem como, o jogo acaba e quem jogaria fica com o resto.
+   Vence quem capturar 25 ou mais; 24 × 24 é empate. Repetição (posição 3 vezes) ou 200 lances: cada um fica com o seu lado. */
+const COL = ['#2e7d32', '#c0392b'], CNAME = ['verde', 'vermelho'];
+const own = (p, i) => Math.floor(i / 6) === p;
+function sow(b, from) {                        // devolve { b, last, path }
+  const n = b[from], path = [];
+  b[from] = 0;
+  let i = from;
+  for (let k = 0; k < n; k++) { i = (i + 1) % 12; if (i === from) i = (i + 1) % 12; b[i]++; path.push(i); }
+  return { last: i, path };
+}
+// aplica o lance (casa) do jogador p em b; devolve { cap: sementes, caps: casas, path }
+function move(b, p, from) {
+  const { last, path } = sow(b, from);
+  const caps = [];
+  if (!own(p, last)) {
+    let i = last;
+    while (!own(p, i) && (b[i] === 2 || b[i] === 3)) { caps.push(i); i = (i + 11) % 12; }
+    const opp = 1 - p, oppLeft = [0, 1, 2, 3, 4, 5].reduce((s, k) => s + b[opp * 6 + k], 0);
+    const capSum = caps.reduce((s, c) => s + b[c], 0);
+    if (capSum === oppLeft) caps.length = 0;   // não pode zerar o adversário: semeia sem capturar
+  }
+  let cap = 0; caps.forEach(c => { cap += b[c]; b[c] = 0; });
+  return { cap, caps, path };
+}
+const sideSum = (b, p) => b.slice(p * 6, p * 6 + 6).reduce((s, v) => s + v, 0);
+function legalMoves(b, p) {
+  const ms = []; for (let k = 0; k < 6; k++) if (b[p * 6 + k]) ms.push(p * 6 + k);
+  if (sideSum(b, 1 - p) > 0) return ms;
+  return ms.filter(i => { const c = b.slice(); move(c, p, i); return sideSum(c, 1 - p) > 0; });   // precisa alimentar
+}
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const WIN = 10000;
+function negamax(b, sc, p, d, a, beta, deadline, ply) {
+  if (sc[p] >= 25) return WIN - ply;
+  if (sc[1 - p] >= 25) return -WIN + ply;
+  const ms = legalMoves(b, p);
+  if (!ms.length) { const f = sc[p] + sideSum(b, 0) + sideSum(b, 1) - sc[1 - p]; return f > 0 ? WIN - ply : f < 0 ? -WIN + ply : 0; }
+  if (d === 0) return (sc[p] - sc[1 - p]) * 10 + (sideSum(b, p) - sideSum(b, 1 - p));
+  if (deadline && Date.now() > deadline) throw 'tempo';
+  let best = -Infinity;
+  for (const i of ms) {
+    const c = b.slice(), r = move(c, p, i), s2 = sc.slice(); s2[p] += r.cap;
+    const v = -negamax(c, s2, 1 - p, d - 1, -beta, -a, deadline, ply + 1);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best;
+}
+function cpuChoose(S, lv) {
+  const p = S.turn, ms = legalMoves(S.b, p);
+  if (!ms.length) return null;
+  if (lv === 'facil' && Math.random() < .4) return { pit: Kit.pick(ms) };
+  const maxD = { facil: 1, medio: 4, dificil: 18 }[lv] ?? 4, deadline = lv === 'dificil' ? Date.now() + 1300 : 0;
+  const NOISE = lv === 'dificil' ? 1 : 6;
+  let order = ms, best = ms[0];
+  for (let d = deadline ? 2 : maxD; d <= maxD; d++) {
+    try {
+      let a = -Infinity, bestSc = -Infinity, cand = null;
+      const scored = order.map(i => {
+        const c = S.b.slice(), r = move(c, p, i), s2 = S.sc.slice(); s2[p] += r.cap;
+        const raw = -negamax(c, s2, 1 - p, d - 1, -Infinity, -(a - NOISE), deadline, 1);
+        if (raw > a) a = raw;
+        const sc = raw + Math.random() * NOISE;
+        if (sc > bestSc) { bestSc = sc; cand = i; }
+        return [sc, i];
+      });
+      best = cand ?? best;
+      order = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+      if (Math.abs(a) > WIN / 2) break;
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return { pit: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', W = 900, HT = 700, PR = 62;
+let svg, lastS = null, lastCtx = null, api = null, pits = [];
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const bottomSeat = ctx => ctx.mode === 'local' ? 0 : ctx.me;
+function pitXY(i, bot) {                     // embaixo da esquerda para a direita; em cima da direita para a esquerda
+  const p = Math.floor(i / 6), k = i % 6, x0 = 90, dx = 144;
+  return p === bot ? [x0 + k * dx, 455] : [x0 + (5 - k) * dx, 245];
+}
+// sementes com posições fixas (pseudo-aleatórias por casa)
+function seeds(g, cx, cy, n, i) {
+  const shown = Math.min(n, 18);
+  let s = i * 97 + 13;
+  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  for (let k = 0; k < shown; k++) {
+    const ang = rnd() * Math.PI * 2, rad = Math.sqrt(rnd()) * (PR - 22);
+    el('circle', { cx: cx + Math.cos(ang) * rad, cy: cy + Math.sin(ang) * rad, r: 11,
+      fill: ['#d9c7a0', '#c9b27f', '#e8dab8'][k % 3], stroke: 'rgba(0,0,0,.35)', 'stroke-width': 2 }, g);
+  }
+}
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${W} ${HT}`, 'aria-label': 'Tabuleiro de Mancala' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx; pits = [];
+    svg.innerHTML = '';
+    const bot = bottomSeat(ctx), top = 1 - bot;
+    // placares (capturas) em cima e embaixo
+    const store = (p, y) => {
+      el('rect', { x: 20, y, width: W - 40, height: 96, rx: 48, fill: '#5b3412' }, svg);
+      el('text', { x: 70, y: y + 50, 'font-size': 46, 'dominant-baseline': 'central' }, svg, S.players[p].avatar);
+      el('text', { x: 130, y: y + 50, 'font-size': 34, fill: '#f3e3c8', 'font-weight': 700, 'dominant-baseline': 'central' }, svg, S.players[p].name);
+      el('text', { x: W - 60, y: y + 50, 'font-size': 52, fill: '#fff', 'font-weight': 800, 'text-anchor': 'end', 'dominant-baseline': 'central' }, svg,
+        S.sc[p] + (S.sc[p] === 1 ? ' semente' : ' sementes'));
+      if (S.phase === 'play' && S.turn === p) el('rect', { x: 20, y, width: W - 40, height: 96, rx: 48, fill: 'none', stroke: '#f6c344', 'stroke-width': 7 }, svg);
+    };
+    store(top, 12); store(bot, HT - 108);
+    el('rect', { x: 14, y: 140, width: W - 28, height: 420, rx: 70, fill: '#a86b34', stroke: '#7a4a1f', 'stroke-width': 8 }, svg);
+    const legal = ctx.canAct && S.phase === 'play' ? new Set(legalMoves(S.b, S.turn)) : new Set();
+    const sown = new Map(); (S.path || []).forEach(i => sown.set(i, (sown.get(i) || 0) + 1));
+    const caps = new Set(S.caps || []);
+    for (let i = 0; i < 12; i++) {
+      const [cx, cy] = pitXY(i, bot);
+      pits.push([i, cx, cy]);
+      el('circle', { cx, cy, r: PR, fill: '#6e3f18', stroke: legal.has(i) ? '#f6c344' : '#5b3412', 'stroke-width': legal.has(i) ? 9 : 4,
+        class: legal.has(i) ? 'pulse' : '' }, svg);
+      if (i === S.from) el('circle', { cx, cy, r: PR - 6, fill: 'none', stroke: '#fff', 'stroke-width': 4, 'stroke-dasharray': '10 8' }, svg);
+      if (caps.has(i)) el('circle', { cx, cy, r: PR - 4, fill: 'rgba(229,57,53,.22)' }, svg);
+      seeds(svg, cx, cy, S.b[i], i);
+      const ly = Math.floor(i / 6) === bot ? cy + PR + 30 : cy - PR - 26;
+      el('text', { x: cx, y: ly, 'font-size': 34, 'font-weight': 800, fill: sown.has(i) ? '#fff6d8' : '#f3e3c8',
+        'text-anchor': 'middle', 'dominant-baseline': 'central' }, svg, S.b[i]);
+    }
+    el('text', { x: W / 2, y: 350, 'font-size': 30, fill: '#f3e3c8', 'text-anchor': 'middle', 'dominant-baseline': 'central', opacity: .8 }, svg, '⟲ sentido da semeadura');
+  }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const hit = pits.find(([, cx, cy]) => Math.hypot(x - cx, y - cy) < PR + 18);
+  if (!hit) return;
+  const i = hit[0];
+  if (!own(S.turn, i)) { api.toast('Escolha uma casa do seu lado.'); return; }
+  if (!S.b[i]) { api.toast('Essa casa está vazia.'); return; }
+  if (!legalMoves(S.b, S.turn).includes(i)) { api.toast('O adversário está sem sementes: você precisa alimentá-lo.'); return; }
+  ctx.act({ pit: i });
+}
+
+/* ================= JOGO ================= */
+function endBySides(S) { S.sc[0] += sideSum(S.b, 0); S.sc[1] += sideSum(S.b, 1); S.b.fill(0); decide(S); }
+function decide(S) { S.winner = S.sc[0] > S.sc[1] ? [0] : S.sc[1] > S.sc[0] ? [1] : []; }
+Kit.start({
+  id: 'mancala', nome: 'Mancala', sub: 'Oware: semeie e capture · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  howto: `<ul>
+    <li>Cada jogador tem as 6 casas do seu lado, com 4 sementes em cada.</li>
+    <li>Na sua vez, toque numa casa sua: as sementes são distribuídas uma a uma nas casas seguintes, no sentido <b>anti-horário</b> (casa de origem é pulada se der a volta).</li>
+    <li>Se a última semente cair numa casa do <b>adversário</b> deixando <b>2 ou 3</b>, você captura essas sementes e também as das casas anteriores do adversário que ficaram com 2 ou 3, em sequência.</li>
+    <li>Não vale capturar todas as sementes do adversário de uma vez (você semeia, mas não captura).</li>
+    <li>Se o adversário estiver sem sementes, você é obrigado a jogar de forma a dar sementes a ele. Se não der, o jogo acaba e você fica com as sementes que restam.</li>
+    <li>Vence quem capturar <b>25 ou mais</b>. Se o jogo entrar em repetição, cada um fica com as sementes do seu lado.</li></ul>`,
+  color: (S, i) => COL[i],
+  colorName: (S, i) => CNAME[i],
+  lobbyColor: i => COL[i],
+  newGame(S) { return { turn: S.starter % 2, b: Array(12).fill(4), sc: [0, 0], from: -1, path: [], caps: [], hist: [], seen: {} }; },
+  apply(S, a, actor) {
+    const i = a.pit;
+    if (!Number.isInteger(i) || !legalMoves(S.b, actor).includes(i)) return false;
+    const r = move(S.b, actor, i);
+    S.sc[actor] += r.cap; S.from = i; S.path = r.path; S.caps = r.caps; S.hist.push(i);
+    if (S.sc[actor] >= 25 || S.sc[1 - actor] >= 25 || (S.sc[0] === 24 && S.sc[1] === 24)) { decide(S); return true; }
+    const nxt = 1 - actor;
+    if (!legalMoves(S.b, nxt).length) {        // o próximo não tem lance (não pode alimentar ou não tem sementes)
+      const rest = sideSum(S.b, 0) + sideSum(S.b, 1);
+      if (sideSum(S.b, nxt) > 0) S.sc[nxt] += rest; else S.sc[actor] += rest;
+      S.b.fill(0); decide(S); return true;
+    }
+    const key = nxt + ':' + S.b.join(',');
+    S.seen[key] = (S.seen[key] || 0) + 1;
+    if (S.seen[key] >= 3 || S.hist.length >= 200) { S.fim = 'repeticao'; endBySides(S); return true; }
+    S.turn = nxt;
+    return true;
+  },
+  randomAction(S) { const ms = legalMoves(S.b, S.turn); return ms.length ? { pit: Kit.pick(ms) } : null; },
+  prompt: S => sideSum(S.b, 1 - S.turn) === 0 ? 'O adversário está sem sementes: alimente-o!' : 'Sua vez: toque numa casa do seu lado.',
+  playerInfo: (S, i) => `<span style="font-weight:800;color:var(--text)">🌰 ${S.sc[i]}</span>`,
+  endNote: S => `(${S.sc[0]} × ${S.sc[1]}${S.fim === 'repeticao' ? ', jogo repetido: cada um ficou com seu lado' : ''})`,
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 550 },
+  view,
+  record(S) { return { hist: S.hist, placar: S.sc }; }
+});
+</script>
+</body>
+</html>

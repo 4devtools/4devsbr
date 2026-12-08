@@ -17,19 +17,116 @@
         try { return !!window.localStorage; } catch (e) { return false; }
     }
 
+    /*
+     * Compactação para caber mais no localStorage (~5 MB por site).
+     * Só remove espaços e quebras de linha fora das strings: números, escapes e a
+     * ordem das chaves ficam exatamente como o usuário digitou (JSON.parse/stringify
+     * arredondaria números grandes, como IDs de 64 bits).
+     */
+    function isJson(text) {
+        if (!text || !text.trim()) return false;
+        try { JSON.parse(text); return true; } catch (e) { return false; }
+    }
+
+    function stripSpaces(text) {
+        var out = [], inStr = false, start = 0;
+        for (var i = 0; i < text.length; i++) {
+            var c = text.charAt(i);
+            if (inStr) {
+                if (c === "\\") i++;
+                else if (c === '"') inStr = false;
+            } else if (c === '"') {
+                inStr = true;
+            } else if (c === " " || c === "\n" || c === "\r" || c === "\t") {
+                if (i > start) out.push(text.slice(start, i));
+                start = i + 1;
+            }
+        }
+        if (start < text.length) out.push(text.slice(start));
+        return out.join("");
+    }
+
+    // Devolve o JSON compactado, ou o próprio texto se ele não for um JSON válido.
+    function compact(text) {
+        return isJson(text) ? stripSpaces(text) : (text || "");
+    }
+
+    // Indenta um JSON já compactado, mantendo o texto de cada valor intacto.
+    function pretty(text, size) {
+        var pad = new Array(size + 1).join(" ");
+        var out = [], depth = 0, inStr = false;
+        function nl() { out.push("\n" + new Array(depth + 1).join(pad)); }
+        for (var i = 0; i < text.length; i++) {
+            var c = text.charAt(i);
+            if (inStr) {
+                out.push(c);
+                if (c === "\\") { out.push(text.charAt(i + 1)); i++; }
+                else if (c === '"') inStr = false;
+                continue;
+            }
+            if (c === '"') { inStr = true; out.push(c); }
+            else if (c === "{" || c === "[") {
+                var close = c === "{" ? "}" : "]";
+                if (text.charAt(i + 1) === close) { out.push(c + close); i++; }
+                else { out.push(c); depth++; nl(); }
+            }
+            else if (c === "}" || c === "]") { depth--; nl(); out.push(c); }
+            else if (c === ",") { out.push(c); nl(); }
+            else if (c === ":") out.push(": ");
+            else out.push(c);
+        }
+        return out.join("");
+    }
+
+    // Indentação usada no texto (0 se estiver em uma linha só).
+    function indentOf(text) {
+        var m = /\n( +)\S/.exec(text || "");
+        return m ? Math.min(m[1].length, 8) : 0;
+    }
+
+    // Estado em memória -> forma gravada no localStorage.
+    function encode(st) {
+        return JSON.stringify({
+            active: st.active,
+            seq: st.seq,
+            tabs: st.tabs.map(function (t) {
+                var r = { id: t.id, name: t.name, input: compact(t.input), outputMode: t.outputMode };
+                if (isJson(t.output)) {
+                    r.output = stripSpaces(t.output);
+                    r.outputIndent = indentOf(t.output);
+                } else {
+                    r.output = t.output || "";
+                }
+                return r;
+            })
+        });
+    }
+
+    // Forma gravada -> estado em memória. A saída volta indentada como estava;
+    // a entrada fica compactada.
+    function decode(raw) {
+        try {
+            var s = JSON.parse(raw);
+            if (!s || !s.tabs || !s.tabs.length) return null;
+            s.tabs.forEach(function (t) {
+                if (t.outputIndent && t.output) t.output = pretty(t.output, t.outputIndent);
+                delete t.outputIndent;
+            });
+            return s;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function load() {
         if (!storageOk()) return null;
-        try {
-            var s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            if (s && s.tabs && s.tabs.length) return s;
-        } catch (e) {}
-        return null;
+        try { return decode(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; }
     }
 
     function persist() {
         if (!storageOk() || !state) return;
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(STORAGE_KEY, encode(state));
         } catch (e) {
             // Cota do localStorage estourada: avisa uma vez, o trabalho continua na memória.
             if (!persist.warned) {
@@ -261,8 +358,8 @@
         window.addEventListener("storage", function (e) {
             if (e.key !== STORAGE_KEY || !e.newValue) return;
             try {
-                var s = JSON.parse(e.newValue);
-                if (s && s.tabs && s.tabs.length) {
+                var s = decode(e.newValue);
+                if (s) {
                     var keep = state.active;
                     state = s;
                     if (findTab(keep) >= 0) {
@@ -276,6 +373,14 @@
                 }
             } catch (err) {}
         });
+    }
+
+    // O jsontools também guarda a entrada na chave antiga (#viewname): grava compactada.
+    if (typeof window.saveToLocalStorage === "function") {
+        var originalSave = window.saveToLocalStorage;
+        window.saveToLocalStorage = function (text) {
+            return originalSave.call(this, compact(text));
+        };
     }
 
     // O jsontools chama saveChanges a cada alteração no editor de entrada.

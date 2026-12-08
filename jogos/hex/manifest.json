@@ -1,0 +1,13 @@
+{
+  "name": "Hex",
+  "short_name": "Hex",
+  "description": "Hex: ligue as bordas da sua cor, com um amigo ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eceef4",
+  "theme_color": "#3a3f58",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

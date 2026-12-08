@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Reversi online – com um amigo ou contra o computador</title>
+<meta name="description" content="Reversi (Othello) online: cerque as peças do adversário para virá-las para a sua cor. Com um amigo, cada um no seu celular, ou contra o computador em três níveis.">
+<meta name="theme-color" content="#1b5e3a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#e7efe9; --pri:#1b5e3a; --line:#cddbd1; --soft:#dbe7de; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   8×8; b[i] = -1 vazio, 0 preta, 1 branca. S.pk = lugar que joga de pretas (as pretas começam).
+   Joga-se numa casa vazia que cerque, em linha reta, uma ou mais peças do adversário com uma peça sua:
+   as cercadas viram. Sem lance possível, passa a vez; se ninguém puder jogar, acaba. Ganha quem tiver mais peças. */
+const N = 8, DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const PCOL = ['#1c1f22', '#f7f7f2'], PNAME = ['pretas', 'brancas'];
+const colorOf = (S, seat) => seat === S.pk ? 0 : 1;
+const seatOf = (S, c) => c === 0 ? S.pk : 1 - S.pk;
+function flips(b, i, c) {
+  if (b[i] >= 0) return [];
+  const out = [], r0 = i >> 3, c0 = i & 7;
+  for (const [dr, dc] of DIRS) {
+    let r = r0 + dr, k = c0 + dc;
+    const line = [];
+    while (r >= 0 && r < N && k >= 0 && k < N && b[r * N + k] === 1 - c) { line.push(r * N + k); r += dr; k += dc; }
+    if (line.length && r >= 0 && r < N && k >= 0 && k < N && b[r * N + k] === c) out.push(...line);
+  }
+  return out;
+}
+function moves(b, c) { const out = []; for (let i = 0; i < 64; i++) if (b[i] < 0 && flips(b, i, c).length) out.push(i); return out; }
+function play(b, i, c) { const f = flips(b, i, c); b[i] = c; f.forEach(j => { b[j] = c; }); return f; }
+const count = (b, c) => b.reduce((n, v) => n + (v === c), 0);
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const PW = [
+  100, -20, 10,  5,  5, 10, -20, 100,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+   10,  -2,  1,  1,  1,  1,  -2,  10,
+    5,  -2,  1,  0,  0,  1,  -2,   5,
+    5,  -2,  1,  0,  0,  1,  -2,   5,
+   10,  -2,  1,  1,  1,  1,  -2,  10,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+  100, -20, 10,  5,  5, 10, -20, 100];
+const CORN = [[0, 1, 8, 9], [7, 6, 15, 14], [56, 57, 48, 49], [63, 62, 55, 54]];
+const WIN = 100000;
+function evalB(b, c) {
+  let pos = 0, empty = 0;
+  const w = PW.slice();
+  for (const [k, a, d, x] of CORN) if (b[k] >= 0) { w[a] = w[d] = 5; w[x] = 5; }   // canto ocupado: vizinhos deixam de ser ruins
+  for (let i = 0; i < 64; i++) { if (b[i] === c) pos += w[i]; else if (b[i] === 1 - c) pos -= w[i]; else empty++; }
+  const m1 = moves(b, c).length, m2 = moves(b, 1 - c).length;
+  const mob = (m1 + m2) ? 100 * (m1 - m2) / (m1 + m2 + 2) : 0;
+  const disc = empty < 14 ? (count(b, c) - count(b, 1 - c)) * (14 - empty) : 0;
+  return pos + mob * (empty > 20 ? 0.8 : 0.4) + disc;
+}
+function final(b, c) { const d = count(b, c) - count(b, 1 - c); return d > 0 ? WIN + d : d < 0 ? -WIN + d : 0; }
+function negamax(b, c, d, a, beta, deadline, passed) {
+  if (deadline && Date.now() > deadline) throw 'tempo';
+  const ms = moves(b, c);
+  if (!ms.length) {
+    if (passed || !moves(b, 1 - c).length) return final(b, c);
+    return -negamax(b, 1 - c, d, -beta, -a, deadline, true);
+  }
+  if (d === 0) return evalB(b, c);
+  ms.sort((x, y) => PW[y] - PW[x]);
+  let best = -Infinity;
+  for (const i of ms) {
+    const n = b.slice(); play(n, i, c);
+    const v = -negamax(n, 1 - c, d - 1, -beta, -a, deadline, false);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= beta) break;
+  }
+  return best;
+}
+function cpuChoose(S, lv) {
+  const c = colorOf(S, S.turn), b = S.b, ms = moves(b, c);
+  if (!ms.length) return null;
+  if (lv === 'facil') {                       // guloso com sorteio: mais posição que estratégia
+    if (Math.random() < .35) return { cell: Kit.pick(ms) };
+    let best = ms[0], bs = -Infinity;
+    for (const i of ms) { const s = flips(b, i, c).length + PW[i] / 25 + Math.random() * 2; if (s > bs) { bs = s; best = i; } }
+    return { cell: best };
+  }
+  const empty = b.filter(v => v < 0).length;
+  const maxD = lv === 'medio' ? 2 : empty <= 12 ? 20 : 10, deadline = Date.now() + (lv === 'medio' ? 500 : 1400);
+  const NOISE = lv === 'medio' ? 15 : 2;
+  let order = ms.slice().sort((x, y) => PW[y] - PW[x]), best = order[0];
+  for (let d = 1; d <= maxD; d++) {
+    try {
+      let a = -Infinity, bestSc = -Infinity, cand = null;
+      const scored = order.map(i => {
+        const n = b.slice(); play(n, i, c);
+        const raw = -negamax(n, 1 - c, d - 1, -Infinity, -(a - NOISE), deadline, false);
+        if (raw > a) a = raw;
+        const sc = raw + Math.random() * NOISE;
+        if (sc > bestSc) { bestSc = sc; cand = i; }
+        return [sc, i];
+      });
+      best = cand ?? best;
+      order = scored.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+      if (d >= empty) break;
+    } catch (e) { if (e !== 'tempo') throw e; break; }
+  }
+  return { cell: best };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', SIZE = 840, M = 20, U = (SIZE - 2 * M) / N;
+let svg, lastS = null, lastCtx = null, api = null, animN = -1;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const ctr = i => [M + (i & 7) * U + U / 2, M + (i >> 3) * U + U / 2];
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-label': 'Tabuleiro de Reversi' }, box);
+    svg.addEventListener('click', ev => {
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(svg.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+  },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    svg.innerHTML = '';
+    el('rect', { x: 0, y: 0, width: SIZE, height: SIZE, rx: 20, fill: '#14462b' }, svg);
+    el('rect', { x: M, y: M, width: SIZE - 2 * M, height: SIZE - 2 * M, fill: '#2e8b57' }, svg);
+    const g = el('g', { stroke: '#14462b', 'stroke-width': 3 }, svg);
+    for (let j = 0; j <= N; j++) {
+      el('line', { x1: M + j * U, y1: M, x2: M + j * U, y2: SIZE - M }, g);
+      el('line', { x1: M, y1: M + j * U, x2: SIZE - M, y2: M + j * U }, g);
+    }
+    for (const [r, c] of [[2, 2], [2, 6], [6, 2], [6, 6]]) el('circle', { cx: M + c * U, cy: M + r * U, r: 7, fill: '#14462b' }, svg);
+    const flipped = new Set(S.flip || []);
+    S.b.forEach((v, i) => {
+      if (v < 0) return;
+      const [x, y] = ctr(i);
+      el('circle', { cx: x + 3, cy: y + 5, r: U * .4, fill: 'rgba(0,0,0,.3)' }, svg);
+      const d = el('circle', { cx: x, cy: y, r: U * .4, fill: PCOL[v], stroke: v ? '#c9c9bf' : '#000', 'stroke-width': 3 }, svg);
+      if (flipped.has(i) && animN !== S.hist.length) {
+        el('animate', { attributeName: 'r', from: U * .08, to: U * .4, dur: '.35s' }, d);
+        el('animate', { attributeName: 'fill', from: PCOL[1 - v], to: PCOL[v], dur: '.35s' }, d);
+      }
+      if (i === S.last) el('circle', { cx: x, cy: y, r: 8, fill: '#e53935' }, svg);
+    });
+    animN = S.hist.length;
+    if (ctx.canAct && S.phase === 'play') {
+      const c = colorOf(S, S.turn);
+      moves(S.b, c).forEach(i => { const [x, y] = ctr(i);
+        el('circle', { cx: x, cy: y, r: U * .14, fill: PCOL[c], opacity: .45 }, svg); });
+    }
+  },
+  reset() { animN = -1; }
+};
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const c = Math.floor((x - M) / U), r = Math.floor((y - M) / U);
+  if (c < 0 || r < 0 || c >= N || r >= N) return;
+  const i = r * N + c;
+  if (!flips(S.b, i, colorOf(S, S.turn)).length) { api.toast(S.b[i] >= 0 ? 'Casa ocupada.' : 'Aqui não vira nenhuma peça. Jogue numa casa marcada.'); return; }
+  ctx.act({ cell: i });
+}
+
+/* ================= JOGO ================= */
+Kit.start({
+  id: 'reversi', nome: 'Reversi', sub: 'Cerque e vire as peças do adversário · com um amigo ou contra o computador',
+  players: { min: 2, max: 2 },
+  howto: `<ul>
+    <li>As <b>pretas</b> começam. Na sua vez, coloque uma peça numa casa vazia de forma a <b>cercar</b>, em linha reta (horizontal, vertical ou diagonal), uma ou mais peças do adversário entre a nova peça e outra sua.</li>
+    <li>Todas as peças cercadas <b>viram</b> para a sua cor. As casas onde dá para jogar aparecem marcadas.</li>
+    <li>Se não houver lance possível, você passa a vez. Quando ninguém puder jogar, a partida acaba.</li>
+    <li>Vence quem tiver <b>mais peças</b> no final. Dica: os cantos nunca viram!</li>
+    <li>A cada nova partida, quem começa (de pretas) troca.</li></ul>`,
+  color: (S, i) => PCOL[colorOf(S, i)],
+  colorName: (S, i) => PNAME[colorOf(S, i)],
+  newGame(S) {
+    const b = Array(64).fill(-1); b[27] = b[36] = 1; b[28] = b[35] = 0;
+    const pk = S.starter % 2;
+    return { pk, turn: pk, b, last: null, flip: [], hist: [], pass: -1 };
+  },
+  apply(S, a, actor) {
+    const c = colorOf(S, actor), i = a.cell;
+    if (!Number.isInteger(i) || i < 0 || i > 63 || !flips(S.b, i, c).length) return false;
+    S.flip = play(S.b, i, c); S.last = i; S.hist.push(i); S.pass = -1;
+    if (moves(S.b, 1 - c).length) S.turn = 1 - actor;
+    else if (moves(S.b, c).length) S.pass = 1 - actor;          // adversário passa
+    else {
+      const p = count(S.b, c), o = count(S.b, 1 - c);
+      S.winner = p > o ? [actor] : o > p ? [1 - actor] : [];
+    }
+    return true;
+  },
+  randomAction(S) { const ms = moves(S.b, colorOf(S, S.turn)); return ms.length ? { cell: Kit.pick(ms) } : null; },
+  prompt(S) {
+    const pre = S.pass >= 0 ? `${S.players[S.pass].name} não tinha lance e passou. ` : '';
+    return pre + `Sua vez (${PNAME[colorOf(S, S.turn)]}): jogue numa casa marcada.`;
+  },
+  playerInfo: (S, i) => `<span style="font-weight:800;color:var(--text)">${count(S.b, colorOf(S, i))} peças</span>`,
+  endNote: S => `(${count(S.b, 0)} × ${count(S.b, 1)})`,
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 400 },
+  view,
+  record(S) { return { hist: S.hist, pretas: S.pk, placar: [count(S.b, colorOf(S, 0)), count(S.b, colorOf(S, 1))] }; }
+});
+</script>
+</body>
+</html>

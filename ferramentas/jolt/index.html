@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Transformador JOLT Online (JSON para JSON) – 4DevsBR</title>
+    <meta name="description" content="Teste specs JOLT online: shift, default, remove, cardinality, sort e modify (overwrite, default e define) com todas as funções. Mesmo resultado da biblioteca Java, roda no navegador, com passo a passo de cada operação.">
+    <meta name="keywords" content="jolt, jolt transform, jolt online, jolt demo, jolt spec, jolt shift, modify-overwrite-beta, transformação json, json para json, digibee jolt, chainr">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/jolt/">
+    <meta property="og:title" content="Transformador JOLT Online – 4DevsBR">
+    <meta property="og:description" content="Teste transformações JOLT de JSON para JSON direto no navegador, com o passo a passo de cada operação.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/jolt/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="jolt.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body class="tema-jolt">
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
+                <a href="/ferramentas/xmlformatter/">Formatador XML</a>
+                <a href="/ferramentas/sqlformatter/">Formatador SQL</a>
+                <a href="/ferramentas/4mat/">Visualizador JSON</a>
+                <a href="/ferramentas/jolt/">JOLT</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="jolt-wrap">
+        <h1 class="jolt-title">Transformador JOLT</h1>
+        <p class="jolt-sub">Cole o JSON de entrada e o spec JOLT e veja o resultado ao lado. A transformação roda enquanto você digita (ou com <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) e dá o mesmo resultado da biblioteca Java do JOLT.</p>
+
+        <div id="jolt-tabs" class="jolt-tabs" hidden>
+            <ul class="jolt-tab-list" role="tablist" aria-label="Abas do transformador"></ul>
+            <button type="button" class="jolt-tab-add" title="Nova aba" aria-label="Nova aba">+</button>
+        </div>
+
+        <div class="jolt-bar" role="toolbar" aria-label="Ações">
+            <button type="button" class="tb pri" id="btnTransformar" title="Ctrl+Enter">Transformar</button>
+            <label class="chk"><input type="checkbox" id="optAuto" checked> Ao digitar</label>
+            <label class="chk" title="Ordena as chaves do resultado, como a opção Sort Output do jolt-demo"><input type="checkbox" id="optOrdenar"> Ordenar saída</label>
+            <label class="sel">Exemplos
+                <select id="exemplos">
+                    <option value="">Escolha um exemplo…</option>
+                </select>
+            </label>
+            <span class="jolt-bar-fim">
+                <button type="button" class="tb" id="btnCompartilhar" title="Copia um link com a entrada e o spec desta aba">Copiar link</button>
+                <button type="button" class="tb" id="btnArquivo" title="Abre um arquivo .json no quadro de entrada">Abrir arquivo</button>
+                <button type="button" class="tb" id="btnBaixar">Baixar resultado</button>
+                <button type="button" class="tb" id="btnLimpar">Limpar</button>
+                <input type="file" id="arquivo" accept=".json,.txt,application/json" hidden>
+            </span>
+        </div>
+
+        <div class="jolt-tool">
+            <section class="panel" id="painelEntrada" aria-label="JSON de entrada">
+                <div class="panel-head">
+                    <strong>Entrada (JSON)</strong>
+                    <span class="jolt-count" id="contaEntrada"></span>
+                    <button type="button" class="tb" id="fmtEntrada" title="Indenta o JSON de entrada">Formatar</button>
+                </div>
+                <div id="entrada" class="jolt-editor"></div>
+                <div class="status mini" id="statusEntrada" role="status"></div>
+            </section>
+
+            <section class="panel" id="painelSpec" aria-label="Spec JOLT">
+                <div class="panel-head">
+                    <strong>Spec JOLT</strong>
+                    <span class="jolt-count" id="contaSpec"></span>
+                    <button type="button" class="tb" id="fmtSpec" title="Indenta o spec mantendo os comentários">Formatar</button>
+                </div>
+                <div id="spec" class="jolt-editor"></div>
+                <div class="status mini" id="statusSpec" role="status"></div>
+            </section>
+
+            <section class="panel" aria-label="Resultado">
+                <div class="panel-head">
+                    <strong>Saída</strong>
+                    <button type="button" class="tb" id="verResultado" aria-pressed="true">Resultado</button>
+                    <button type="button" class="tb" id="verPassos" aria-pressed="false" title="Mostra o JSON depois de cada operação do spec">Passo a passo</button>
+                    <button type="button" class="tb" id="btnCopiar">Copiar</button>
+                </div>
+                <div id="saida" class="jolt-editor"></div>
+                <div id="passos" class="jolt-passos" hidden></div>
+                <div class="status" id="status" role="status"></div>
+            </section>
+        </div>
+
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="jolt-text">
+            <article class="article">
+                <h2>O que é JOLT</h2>
+                <p><strong>JOLT</strong> (JsOn Language for Transform) é uma biblioteca Java criada pela Bazaarvoice para transformar um JSON em outro JSON usando uma especificação, o <em>spec</em>, que também é escrita em JSON. Em vez de escrever código para renomear campos, mudar a estrutura, preencher valores padrão ou converter tipos, você descreve a transformação e a biblioteca faz o resto.</p>
+                <p>Ela é muito usada em plataformas de integração, como a <a href="https://docs.digibee.com/documentation/connectors-and-triggers/pt-br/connectors/tools/jolt-v2" rel="noopener" target="_blank">Digibee</a> (componente Transformer JOLT V2) e o Apache NiFi, para ajustar o formato das mensagens entre sistemas. O spec é uma lista de operações aplicadas em sequência: a saída de uma é a entrada da próxima.</p>
+                <h3>Como usar</h3>
+                <ol>
+                    <li>Cole o JSON no quadro <strong>Entrada</strong> (ou arraste um arquivo para ele).</li>
+                    <li>Escreva o spec no quadro <strong>Spec JOLT</strong>, ou escolha um dos <strong>Exemplos</strong> para começar.</li>
+                    <li>O resultado aparece em <strong>Saída</strong> enquanto você digita. Desmarque <em>Ao digitar</em> para transformar só no botão ou com <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</li>
+                    <li>Use <strong>Passo a passo</strong> para ver o JSON depois de cada operação. É o jeito mais rápido de achar a operação que não está fazendo o que você espera.</li>
+                    <li><strong>Copiar link</strong> gera um endereço com a entrada e o spec, para mandar para alguém da equipe.</li>
+                </ol>
+                <p>Cada aba guarda uma entrada e um spec. Use o <strong>+</strong> para abrir outra, dê um duplo clique no nome para renomear e clique no <strong>&times;</strong> para fechar. Tudo fica salvo no seu navegador.</p>
+            </article>
+
+            <article class="article">
+                <h2>Operações</h2>
+                <table class="jolt-tabela">
+                    <thead><tr><th>Operação</th><th>O que faz</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>shift</code></td><td>Copia valores da entrada para novos caminhos. Só o que está no spec vai para a saída. É a operação mais usada.</td></tr>
+                        <tr><td><code>default</code></td><td>Acrescenta campos que não existem ou são <code>null</code>. Nunca altera um valor que já existe.</td></tr>
+                        <tr><td><code>remove</code></td><td>Apaga campos. O valor no spec é sempre <code>""</code>.</td></tr>
+                        <tr><td><code>cardinality</code></td><td><code>"MANY"</code> transforma um valor único em lista; <code>"ONE"</code> troca uma lista pelo primeiro item.</td></tr>
+                        <tr><td><code>sort</code></td><td>Ordena as chaves em ordem alfabética, em todos os níveis. Chaves que começam com <code>~</code> vêm primeiro. Não tem spec.</td></tr>
+                        <tr><td><code>modify-overwrite-beta</code></td><td>Grava valores e resultados de funções, substituindo o que já existe.</td></tr>
+                        <tr><td><code>modify-default-beta</code></td><td>Como o anterior, mas só grava se o campo não existe ou é <code>null</code>.</td></tr>
+                        <tr><td><code>modify-define-beta</code></td><td>Só grava se o campo não existe (um campo com <code>null</code> conta como existente).</td></tr>
+                    </tbody>
+                </table>
+            </article>
+
+            <article class="article">
+                <h2>Curingas e referências</h2>
+                <table class="jolt-tabela">
+                    <thead><tr><th>Símbolo</th><th>Onde</th><th>Significado</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>*</code></td><td>chave</td><td>Casa com qualquer chave (ou índice de array). <code>tag-*</code> casa com chaves que começam com <code>tag-</code>.</td></tr>
+                        <tr><td><code>|</code></td><td>chave</td><td>Alternativas: <code>"nome|name"</code> casa com qualquer um dos dois.</td></tr>
+                        <tr><td><code>&amp;</code></td><td>chave e destino</td><td>O nome da chave casada. <code>&amp;1</code> é a chave um nível acima, <code>&amp;2</code> dois níveis, e <code>&amp;(0,1)</code> é o pedaço casado pelo primeiro <code>*</code>.</td></tr>
+                        <tr><td><code>@</code></td><td>chave e destino</td><td>O valor em vez da chave. <code>"@": "copia"</code> copia o objeto inteiro; <code>@(1,id)</code> lê o campo <code>id</code> um nível acima.</td></tr>
+                        <tr><td><code>$</code></td><td>chave</td><td>Grava o nome da chave como valor. <code>$1</code> pega o nome um nível acima.</td></tr>
+                        <tr><td><code>#</code></td><td>chave e destino</td><td>Na chave, <code>"#texto"</code> grava um valor fixo. No destino, <code>[#2]</code> é a posição no array contada dois níveis acima.</td></tr>
+                        <tr><td><code>[]</code></td><td>destino</td><td><code>lista[]</code> acrescenta no fim de uma lista; <code>lista[&amp;1]</code> usa o índice da entrada.</td></tr>
+                        <tr><td><code>\</code></td><td>chave e destino</td><td>Escapa um caractere especial: <code>"x\\.y"</code> é a chave literal <code>x.y</code>.</td></tr>
+                    </tbody>
+                </table>
+                <p>Quando dois valores vão para o mesmo destino no <code>shift</code>, o JOLT junta os dois numa lista. Para evitar isso, use caminhos diferentes ou <code>[]</code> de propósito.</p>
+            </article>
+
+            <article class="article">
+                <h2>Funções das operações modify</h2>
+                <p>Nas três operações <code>modify-*</code>, um valor que começa com <code>=</code> chama uma função. Sem parênteses (<code>"=toUpper"</code>) a função age sobre o próprio campo; com parênteses recebe argumentos, que podem ser textos entre aspas simples, números ou referências como <code>@(1,campo)</code>.</p>
+                <table class="jolt-tabela">
+                    <thead><tr><th>Grupo</th><th>Funções</th></tr></thead>
+                    <tbody>
+                        <tr><td>Texto</td><td><code>toLower</code>, <code>toUpper</code>, <code>trim</code>, <code>concat</code>, <code>join</code>, <code>split</code> (separador em expressão regular), <code>substring</code>, <code>leftPad</code>, <code>rightPad</code></td></tr>
+                        <tr><td>Números</td><td><code>min</code>, <code>max</code>, <code>abs</code>, <code>avg</code>, <code>intSum</code>, <code>longSum</code>, <code>doubleSum</code>, <code>intSubtract</code>, <code>longSubtract</code>, <code>doubleSubtract</code>, <code>divide</code>, <code>divideAndRound</code></td></tr>
+                        <tr><td>Tipos</td><td><code>toInteger</code>, <code>toLong</code>, <code>toDouble</code>, <code>toBoolean</code>, <code>toString</code>, <code>size</code></td></tr>
+                        <tr><td>Listas</td><td><code>firstElement</code>, <code>lastElement</code>, <code>elementAt</code>, <code>toList</code>, <code>sort</code>, <code>squashNulls</code>, <code>recursivelySquashNulls</code>, <code>squashDuplicates</code></td></tr>
+                        <tr><td>Controle</td><td><code>noop</code>, <code>isPresent</code>, <code>notNull</code>, <code>isNull</code></td></tr>
+                    </tbody>
+                </table>
+                <p>Um valor em lista, como <code>["=toInteger", 0]</code>, tenta cada item em ordem e usa o primeiro que der certo. Um <code>?</code> no fim da chave (<code>"preco?"</code>) só aplica a regra se o campo existir, e um prefixo <code>+</code>, <code>~</code> ou <code>_</code> troca o modo só daquela chave (overwrite, default ou define).</p>
+                <p>Os números seguem os tipos do Java: <code>=divide(50,2)</code> devolve <code>25.0</code> (decimal), enquanto <code>=intSum(20,5)</code> devolve <code>25</code> (inteiro). A ferramenta mostra os números exatamente como o JOLT da sua integração vai mostrar.</p>
+            </article>
+
+            <article class="article">
+                <h2>Compatibilidade com a biblioteca Java</h2>
+                <p>A transformação roda no seu navegador, em JavaScript, com um porte linha a linha da versão 0.1.8 do JOLT (a mais recente). Para conferir, todos os casos de teste do repositório oficial e milhares de specs gerados ao acaso foram executados nas duas versões, e os resultados batem, inclusive a ordem das chaves, os tipos dos números e as mensagens de erro.</p>
+                <p>A única diferença conhecida é a ordem das chaves novas criadas pela operação <code>default</code>: no Java essa ordem depende de detalhes internos da máquina virtual e pode mudar de uma execução para outra. Aqui elas seguem a ordem em que aparecem no spec. Os valores são sempre os mesmos.</p>
+            </article>
+
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Meu JSON é enviado para algum servidor?</strong><br>
+                Não. A transformação é feita no navegador. A entrada e o spec ficam só no armazenamento local do seu navegador. O link de <em>Copiar link</em> leva os dados dentro do próprio endereço, depois do <code>#</code>, parte que o navegador não envia ao servidor.</p>
+                <p><strong>A saída deu <code>null</code>. O que aconteceu?</strong><br>
+                O <code>shift</code> não encontrou nada para copiar. Confira se os nomes das chaves do spec batem com os da entrada, inclusive maiúsculas e minúsculas, e se cada nível do spec corresponde a um nível do JSON.</p>
+                <p><strong>Posso usar comentários no spec?</strong><br>
+                Sim. Assim como a biblioteca original, a ferramenta aceita comentários <code>//</code> e <code>/* */</code> na entrada e no spec. Alguns sistemas recusam comentários ao salvar o spec; nesse caso, apague-os antes de copiar.</p>
+                <p>Precisa formatar ou validar o JSON antes? Use o <a href="/ferramentas/jsonformatter/">Formatador de JSON</a> ou o <a href="/ferramentas/4mat/">Visualizador de JSON em árvore</a>. Outras ferramentas estão na <a href="/">página inicial do 4DevsBR</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+            </div>
+        </div>
+    </footer>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/ace.js"></script>
+    <script src="jolt.js"></script>
+    <script src="exemplos.js"></script>
+    <script src="jolt-ui.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

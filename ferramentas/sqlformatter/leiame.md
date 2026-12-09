@@ -1,6 +1,6 @@
 # Formatador de SQL
 
-Página: https://4devsbr.com.br/sqlformatter/
+Página: https://4devsbr.com.br/ferramentas/sqlformatter/
 
 ## Arquivos
 

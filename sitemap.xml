@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://4devsbr.com.br/</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://4devsbr.com.br/jsonformatter/</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://4devsbr.com.br/sqlformatter/</loc><lastmod>2026-12-08</lastmod></url>
-  <url><loc>https://4devsbr.com.br/4mat/</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://4devsbr.com.br/capturar_ruido.html</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/jsonformatter/</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/sqlformatter/</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/4mat/</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://4devsbr.com.br/aplicativos/capturarruido/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/</loc><lastmod>2026-12-06</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/quatro/</loc><lastmod>2026-12-08</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/reversi/</loc><lastmod>2026-12-08</lastmod></url>

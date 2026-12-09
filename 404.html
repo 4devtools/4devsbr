@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Página não encontrada – 4DevsBR</title>
+<script>
+// Endereços antigos que mudaram de pasta: redireciona para o novo lugar.
+(function () {
+  var mapa = [
+    ['/capturar_ruido.html', '/aplicativos/capturarruido/'],
+    ['/jsonformatter/', '/ferramentas/jsonformatter/'],
+    ['/sqlformatter/', '/ferramentas/sqlformatter/'],
+    ['/4mat/', '/ferramentas/4mat/'],
+    ['/cursoespanhol/', '/aplicativos/cursoespanhol/'],
+    ['/inventario/', '/aplicativos/inventario/'],
+    ['/trilha/', '/jogos/trilha/']
+  ];
+  var p = location.pathname;
+  for (var i = 0; i < mapa.length; i++) {
+    var de = mapa[i][0], para = mapa[i][1];
+    if (p === de || p + '/' === de || p.indexOf(de) === 0) {
+      location.replace(para + (p.length > de.length ? p.slice(de.length) : '') + location.search + location.hash);
+      return;
+    }
+  }
+})();
+</script>
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<main style="max-width:640px;margin:4rem auto;padding:0 1rem;text-align:center">
+  <h1>Página não encontrada</h1>
+  <p>O endereço que você abriu não existe ou mudou de lugar.</p>
+  <p><a href="/">Voltar à página inicial do 4DevsBR</a></p>
+</main>
+</body>
+</html>

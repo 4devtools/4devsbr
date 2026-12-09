@@ -13,6 +13,7 @@ ferramentas/
   jsonformatter/   Formatador e validador de JSON
   xmlformatter/    Formatador e validador de XML
   sqlformatter/    Formatador de SQL
+  jolt/            Transformador JOLT (spec + entrada → saída)
   4mat/            Visualizador de JSON em árvore
 jogos/             Jogos multijogador (kit comum em jogos/comum)
 css/, js/          Estilos e scripts compartilhados do site

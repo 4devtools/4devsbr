@@ -23,6 +23,8 @@ Kit.start({
   view: { mount(el, api), render(S, ctx), reset() }   // ctx: { me, mode, online, canAct, act(a), toast, who }
   record(S)             -> campos extras para o documento da partida (sem arrays aninhados)
   offTurn(S, i)         -> opcional: true deixa o lugar i agir fora da vez (ex.: posicionar a frota ao mesmo tempo)
+  regrasNoJogo          -> opcional: true mostra o botão “📖 Como jogar” na partida: abre o howto por cima do tabuleiro,
+                           para o relógio de quem tem a vez e, online, avisa o adversário (S.lendo; convidado envia {t:'rules', on}).
   mask(S, i)            -> opcional: estado que o convidado i recebe (esconde informação secreta; recebe também a sala)
   endNote(S)            -> opcional: texto depois do resultado (vitória ou empate)
   playerStats(S, i, F)  -> opcional: campos extras somados no perfil do jogador no fim (ex.: { territorio: F.increment(n) })

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Formatador e Validador de XML Online – 4DevsBR</title>
+    <meta name="description" content="Formatador e validador de XML online e gratuito: indente, valide (com a linha do erro), minifique, veja em árvore e converta XML para JSON. Trabalhe com vários XMLs em abas, direto no navegador.">
+    <meta name="keywords" content="formatador xml, validador xml, xml online, formatar xml, xml beautifier, xml formatter, xml viewer, visualizador xml, minificar xml, xml para json, indentar xml">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/xmlformatter/">
+    <meta property="og:title" content="Formatador e Validador de XML Online – 4DevsBR">
+    <meta property="og:description" content="Formate, valide, minifique e visualize XML em árvore. Grátis e direto no navegador.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/xmlformatter/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="xmlformatter.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body class="tema-xml">
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
+                <a href="/ferramentas/xmlformatter/">Formatador XML</a>
+                <a href="/ferramentas/sqlformatter/">Formatador SQL</a>
+                <a href="/ferramentas/4mat/">Visualizador JSON</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="xmlf-wrap">
+        <h1 class="xmlf-title">Formatador e Validador de XML</h1>
+        <p class="xmlf-sub">Cole o XML à esquerda e clique em <strong>Formatar</strong> (ou <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). O XML é validado enquanto você digita e os erros mostram a linha e a coluna.</p>
+
+        <div id="xmlf-tabs" class="xmlf-tabs" hidden>
+            <ul class="xmlf-tab-list" role="tablist" aria-label="Abas do formatador"></ul>
+            <button type="button" class="xmlf-tab-add" title="Nova aba" aria-label="Nova aba">+</button>
+        </div>
+
+        <div class="xmlf-tool">
+            <section class="panel" id="painelEntrada" aria-label="XML de entrada">
+                <div class="panel-head">
+                    <strong>XML</strong>
+                    <span class="xmlf-count" id="contaEntrada"></span>
+                </div>
+                <div id="entrada" class="xmlf-editor"></div>
+            </section>
+
+            <aside class="xmlf-controls" aria-label="Ações e opções">
+                <button type="button" class="tb pri" id="btnFormatar" title="Ctrl+Enter">Formatar</button>
+                <button type="button" class="tb" id="btnValidar">Validar</button>
+                <button type="button" class="tb" id="btnMinificar" title="Remove a indentação e as quebras de linha entre as tags">Minificar</button>
+                <button type="button" class="tb" id="btnJson">Converter para JSON</button>
+
+                <div class="grp"><label for="optIndent">Indentação</label>
+                    <select id="optIndent">
+                        <option value="2">2 espaços</option>
+                        <option value="3">3 espaços</option>
+                        <option value="4">4 espaços</option>
+                        <option value="tab">Tabulação</option>
+                    </select></div>
+
+                <div class="grp"><label for="optAttrs">Atributos</label>
+                    <select id="optAttrs">
+                        <option value="inline">Na mesma linha da tag</option>
+                        <option value="wrap">Um por linha nas tags longas</option>
+                    </select></div>
+
+                <details class="xmlf-mais" id="maisOpcoes">
+                <summary>Mais opções</summary>
+                <div class="xmlf-mais-corpo">
+                <div class="grp">
+                    <label class="chk"><input type="checkbox" id="optWrap"> Quebra automática de linha</label>
+                    <label class="chk"><input type="checkbox" id="optRemoveComments"> Remover comentários</label>
+                </div>
+                <button type="button" class="tb" id="btnArquivo">Abrir arquivo</button>
+                <button type="button" class="tb" id="btnBaixar">Baixar resultado</button>
+                <button type="button" class="tb" id="btnExemplo">Exemplo</button>
+                <button type="button" class="tb" id="btnLimpar">Limpar</button>
+                <input type="file" id="arquivo" accept=".xml,.xsd,.xsl,.xslt,.svg,.wsdl,.rss,.atom,.config,.plist,.txt,text/xml,application/xml" hidden>
+                </div>
+                </details>
+            </aside>
+
+            <section class="panel" aria-label="Resultado">
+                <div class="panel-head">
+                    <strong>Resultado</strong>
+                    <button type="button" class="tb" id="verCodigo" aria-pressed="true">Código</button>
+                    <button type="button" class="tb" id="verArvore" aria-pressed="false">Árvore</button>
+                    <button type="button" class="tb" id="btnCopiar">Copiar</button>
+                </div>
+                <div id="saida" class="xmlf-editor"></div>
+                <div id="arvore" class="xmlf-tree" hidden></div>
+                <div class="status" id="status" role="status"></div>
+            </section>
+        </div>
+
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="xmlf-text">
+            <article class="article">
+                <h2>Formatador de XML online</h2>
+                <p>XML costuma chegar numa linha só: respostas de serviços SOAP, notas fiscais eletrônicas, feeds RSS, arquivos de configuração e exportações de sistemas. O formatador do 4DevsBR coloca cada elemento na sua linha, indenta os filhos e mantém comentários, blocos <code>CDATA</code>, instruções de processamento e o <code>DOCTYPE</code> no lugar.</p>
+                <h3>Como usar</h3>
+                <ol>
+                    <li>Cole o XML no quadro da esquerda, arraste um arquivo para ele ou use <strong>Abrir arquivo</strong>.</li>
+                    <li><strong>Formatar</strong> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>): indenta o XML com 2, 3 ou 4 espaços ou com tabulação.</li>
+                    <li><strong>Validar</strong>: confere se o XML é bem formado e mostra a linha e a coluna do primeiro erro. Clique na mensagem de erro para ir até o ponto no editor.</li>
+                    <li><strong>Minificar</strong>: tira a indentação e as quebras de linha entre as tags, deixando o XML no menor tamanho.</li>
+                    <li><strong>Converter para JSON</strong>: transforma o XML em JSON (veja as regras abaixo).</li>
+                    <li><strong>Árvore</strong>: mostra o XML como uma árvore que abre e fecha, boa para entender documentos grandes.</li>
+                </ol>
+                <h3>Abas</h3>
+                <p>Use o botão <strong>+</strong> acima dos quadros para abrir uma nova aba e trabalhar com vários XMLs ao mesmo tempo. Dê um duplo clique no nome da aba para renomeá-la (ou tecle <kbd>F2</kbd>) e clique no <strong>&times;</strong> para fechá-la. As abas, o XML e o resultado de cada uma ficam salvos no seu navegador e continuam lá quando você voltar à página.</p>
+            </article>
+
+            <article class="article">
+                <h2>O que o validador confere</h2>
+                <p>O validador verifica se o XML é <strong>bem formado</strong>, ou seja, se segue as regras de sintaxe do XML 1.0:</p>
+                <ul>
+                    <li>toda tag aberta é fechada, na ordem certa (<code>&lt;a&gt;&lt;b&gt;&lt;/b&gt;&lt;/a&gt;</code>, nunca <code>&lt;a&gt;&lt;b&gt;&lt;/a&gt;&lt;/b&gt;</code>);</li>
+                    <li>existe um único elemento raiz;</li>
+                    <li>os valores dos atributos estão entre aspas e nenhum atributo se repete na mesma tag;</li>
+                    <li><code>&amp;</code> e <code>&lt;</code> no texto estão escritos como <code>&amp;amp;</code> e <code>&amp;lt;</code>; entidades como <code>&amp;nbsp;</code> só valem se o documento tiver um DTD que as declare;</li>
+                    <li>a declaração <code>&lt;?xml ...?&gt;</code>, quando existe, está no começo do arquivo, sem espaços antes;</li>
+                    <li>comentários, <code>CDATA</code> e instruções de processamento estão fechados.</li>
+                </ul>
+                <p>Ele não confere o XML contra um XSD ou DTD (validação de esquema): o foco é encontrar os erros de sintaxe que fazem um sistema recusar o arquivo.</p>
+            </article>
+
+            <article class="article">
+                <h2>Como a formatação trata cada parte</h2>
+                <ul>
+                    <li><strong>Elementos só com texto</strong> ficam numa linha: <code>&lt;nome&gt;Ana&lt;/nome&gt;</code>. Os espaços nas pontas do texto são removidos; os do meio ficam.</li>
+                    <li><strong>Conteúdo misto</strong> (texto com tags no meio, como <code>&lt;p&gt;Olá &lt;b&gt;mundo&lt;/b&gt;&lt;/p&gt;</code>) fica numa linha quando cabe em 100 colunas.</li>
+                    <li><strong>CDATA, DOCTYPE</strong> e elementos com <code>xml:space="preserve"</code> são mantidos exatamente como estão.</li>
+                    <li><strong>Atributos</strong> mantêm a ordem, os valores e o tipo de aspas. Na opção <em>Um por linha nas tags longas</em>, tags que passam de 100 colunas ficam com um atributo por linha, alinhados.</li>
+                </ul>
+            </article>
+
+            <article class="article">
+                <h2>Conversão de XML para JSON</h2>
+                <p>Não existe uma conversão oficial entre XML e JSON. O 4DevsBR usa a convenção mais comum:</p>
+                <ul>
+                    <li>atributos viram chaves com <code>@</code> na frente: <code>id="7"</code> vira <code>"@id": "7"</code>;</li>
+                    <li>um elemento só com texto vira uma string; se ele também tiver atributos ou filhos, o texto vai para <code>"#text"</code>;</li>
+                    <li>elementos repetidos com o mesmo nome viram um array;</li>
+                    <li>os valores ficam sempre como texto (<code>"29.90"</code>), para não perder zeros à esquerda nem precisão;</li>
+                    <li>comentários e instruções de processamento são ignorados.</li>
+                </ul>
+<pre>&lt;pedido id="1042"&gt;&lt;item&gt;A1&lt;/item&gt;&lt;item&gt;B7&lt;/item&gt;&lt;/pedido&gt;</pre>
+                <p>vira</p>
+<pre>{
+  "pedido": {
+    "@id": "1042",
+    "item": ["A1", "B7"]
+  }
+}</pre>
+            </article>
+
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Meu XML é enviado para algum servidor?</strong><br>
+                Não. Formatar, validar, minificar e converter rodam no seu navegador, com JavaScript. O XML e as abas ficam guardados só no armazenamento local do navegador.</p>
+                <p><strong>Funciona com nota fiscal eletrônica (NF-e), SOAP e SVG?</strong><br>
+                Sim. Qualquer documento XML bem formado pode ser formatado, inclusive com namespaces (<code>xmlns</code>, <code>soap:Envelope</code>, <code>nfe:infNFe</code>).</p>
+                <p><strong>A formatação muda o conteúdo do XML?</strong><br>
+                Ela só mexe nos espaços e quebras de linha entre as tags e nas pontas dos textos. Em documentos em que esses espaços importam, use <code>xml:space="preserve"</code> no elemento para que ele fique intacto.</p>
+                <p>Trabalha com APIs? Use também o <a href="/ferramentas/jsonformatter/">Formatador de JSON</a> e o <a href="/ferramentas/sqlformatter/">Formatador de SQL</a>. Outras ferramentas estão na <a href="/">página inicial do 4DevsBR</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+            </div>
+        </div>
+    </footer>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/ace.js"></script>
+    <script src="xmlformat.js"></script>
+    <script src="xmlformatter.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

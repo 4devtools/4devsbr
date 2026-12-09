@@ -11,6 +11,7 @@ aplicativos/
   inventario/      Inventário de ativo fixo (PWA)
 ferramentas/
   jsonformatter/   Formatador e validador de JSON
+  xmlformatter/    Formatador e validador de XML
   sqlformatter/    Formatador de SQL
   4mat/            Visualizador de JSON em árvore
 jogos/             Jogos multijogador (kit comum em jogos/comum)

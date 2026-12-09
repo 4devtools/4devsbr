@@ -4,7 +4,7 @@
       (texto de apresentação/regras em cada jogo e na página /jogos/), para reaproveitar o conteúdo.
 - [ ] Definir os títulos das publicações do blog.
 - [x] Trilha e Wall Go migrados para o kit comum (com o botão “Esse apelido é meu!”).
-- [ ] Velha de Totens: rever as regras com o usuário numa próxima rodada (ele quer revisar). Em aberto: o tamanho da sequência no 4×4/5×5 (padrão: linha inteira) e se o movimento pode ir para qualquer casa (hoje sim) ou só vizinha.
+- [x] Velha de Totens: regras revistas com o usuário (altura 3, colocar até 3 de uma vez, N+2 totens, movimento para casa vizinha, empate com duas linhas, botões Confirmar/Cancelar).
 - [x] Lista de jogos concluída: Damas, Ludo, Jogo da Velha, Velha de Totens, Quatro em Linha, Reversi, Batalha Naval,
       Pontinhos, Mancala, Gamão e Hex.
 - [x] Apelido protegido com e-mail e senha (Firebase Authentication), recuperar senha, apagar conta e dados.

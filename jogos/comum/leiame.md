@@ -29,7 +29,23 @@ Kit.start({
   endNote(S)            -> opcional: texto depois do resultado (vitória ou empate)
   playerStats(S, i, F)  -> opcional: campos extras somados no perfil do jogador no fim (ex.: { territorio: F.increment(n) })
   statsNote(d)          -> opcional: texto extra do perfil d no ranking e em "Seu perfil"
+  relogio               -> opcional: true (ou lista [['5+3', '5 min + 3 s'], …]) troca o “Tempo por jogada” por um relógio de
+                           partida com acréscimo (opção `relogio`, ex.: '10+0'; '0' = sem relógio); relogioDef = valor padrão
+  timeout(S, i)         -> opcional, com relogio: vencedores quando o tempo do lugar i acaba (padrão: os outros)
+  abandono              -> opcional: true mostra “🏳 Abandonar” e “🤝 Propor empate” (até 3 propostas por partida; jogar = recusar)
+  semPontos(S)          -> opcional: true = partida contra o computador que não vale pontos (ex.: usou dica ou desfez lance)
 });
+```
+
+- `apply` pode devolver `'meta'`: ação válida que não é lance (não conta em `lances` nem dá acréscimo no relógio).
+- `cpu.choose` pode devolver uma `Promise` (ex.: busca num Web Worker); se a partida mudar nesse meio tempo, a resposta é ignorada.
+  `cpu.acceptDraw(S, nivel)` (opcional, pode ser `Promise`) decide se o computador aceita o empate proposto.
+- Relógio: `S.clock[lugar]` (ms que sobravam no começo da vez), `S.tstamp` (início da vez, relógio do anfitrião), `S.inc`.
+  Quem valida é o anfitrião (ou o próprio aparelho, no mesmo celular/contra o computador); o convidado só mostra, corrigindo
+  a diferença de relógio com o `now` que vem em cada estado.
+- Fim por ação do kit: `S.fimPor` = 'abandono' | 'tempo' | 'acordo' e `S.quem` = quem abandonou ou ficou sem tempo.
+
+```
 ```
 
 Firestore (mesmas regras de `../firestore.rules`):
@@ -38,7 +54,14 @@ Firestore (mesmas regras de `../firestore.rules`):
 jogos/{id}/jogadores/{uid}   apelido, avatar, pontos, vitorias, empates, derrotas, partidas, cpuVitorias, cpuDerrotas, cpu.{nivel}
 jogos/{id}/partidas/{id}     modo, nivel, sala, jogadores, uids, vencedores, lances, regras, inicio, fim, duracaoSeg + record(S)
 jogos/{id}/salas/{CODIGO}    jogadores, uids, regras, vitorias, partidas, expiraEm
+jogos/{id}/resumo/ranking    j.{uid}: { a apelido, v avatar, s protegido, p pontos, vi, e, d, cv, cd }   (só jogos em RESUMO)
+jogos/{id}/resumo/partidas   l: [{ j: [{a, v, u}], u uids, w vencedores, m modo, n lances, f fim (ms) }]  (até 15, a mais nova primeiro)
 ```
+
+Ranking resumido (`RESUMO` no kit, hoje só o xadrez): abrir o ranking custa 2 leituras em vez de ~25. No fim da partida,
+quem pontuou grava a própria entrada em `resumo/ranking` (as regras conferem apelido, pontos e protegido com o perfil) e quem
+grava a partida acrescenta uma linha em `resumo/partidas`. Para ligar em outro jogo é preciso popular o resumo antes
+(um script com acesso de administrador), senão o ranking começa vazio.
 
 Pontos: online vitória 3, empate 1; contra o computador, os pontos do nível. Mesmo celular não conta.
 

@@ -112,13 +112,18 @@ function start(G) {
   <div class="players" id="players"></div>
   <div class="trow" id="tbar"><div class="tbar"><div id="tfill"></div></div><span class="clock" id="tsec"></span></div>
   <div class="msg" id="msg"></div>
+  <div class="conn hidden" id="lendoMsg"></div>
   <div id="gameTop"></div>
   <div id="boardWrap"></div>
   <div class="result hidden" id="result"><ul class="list" id="resList"></ul></div>
   <div class="conn" id="conn"></div>
   <div class="row"><button class="sec small" style="flex:1" id="btnNew">Nova partida</button>
     <button class="sec small" style="flex:1" id="btnExit">Sair</button></div>
+  ${G.regrasNoJogo ? '<button class="sec small" id="btnRules">📖 Como jogar</button>' : ''}
 </div>
+${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:var(--bg)"><div class="card"><h2>📖 Como jogar</h2>
+  <p class="field" id="rulesPause" style="margin:0 0 8px"></p>${G.howto || ''}<div class="gap"></div>
+  <button id="btnRulesClose">Voltar ao jogo</button></div></div>` : ''}
 <div class="toast" id="toast"></div>`;
 
   /* ---------- estado ---------- */
@@ -242,6 +247,9 @@ function start(G) {
       d.querySelector('.nm').textContent = p.name + (p.prot ? ' ✔' : '') + (mode !== 'local' && !isCpu(i) && i === me ? ' (você)' : '');
       pls.appendChild(d);
     });
+    const lendo = isOnline() ? (S.lendo || []).filter(i => i !== me) : [];
+    $('lendoMsg').classList.toggle('hidden', !lendo.length);
+    $('lendoMsg').textContent = lendo.length ? `📖 ${lendo.map(who).join(' e ')} está consultando as regras do jogo${lendo.includes(S.turn) && S.opt.tlimit ? ' (tempo parado)' : ''}.` : '';
     const m = $('msg'); m.className = 'msg';
     if (S.phase === 'end') {
       m.classList.add('win');
@@ -307,6 +315,7 @@ function start(G) {
     return true;
   }
   function changed() {
+    if (G.regrasNoJogo && mode === 'host' && rulesOpen && S && S.phase !== 'lobby' && !(S.lendo || []).includes(me)) S.lendo = (S.lendo || []).concat(me);
     if (S && S.phase === 'lobby') { S.np = S.players.length; S.opt = fixOpts(S.opt, Math.max(MIN, S.np)); }
     save(); broadcast(); render(); onGameEnd();
   }
@@ -334,6 +343,7 @@ function start(G) {
     try { if (mode === 'host') conns.forEach(c => c.open && c.send({ t: 'bye' })); } catch (e) {}
     clearTimeout(guestRetryTimer); clearTimeout(cpuTimer); cpuTimer = null;
     const p = peer; setTimeout(() => { try { p && p.destroy(); } catch (e) {} }, 300);
+    if (G.regrasNoJogo) { rulesOpen = false; $('rulesModal').classList.add('hidden'); }
     conns.clear(); peer = hostConn = null; mode = null; S = null; code = null; G.view.reset && G.view.reset();
     clearSave(); history.replaceState(null, '', location.pathname);
     show('menu');
@@ -406,6 +416,9 @@ function start(G) {
       } else if (d.t === 'act' && cid) {
         const seat = seatOf(cid);
         if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: masked(S, seat), you: seat });
+      } else if (d.t === 'rules' && cid) {
+        const seat = seatOf(cid);
+        if (seat >= 0 && S.phase !== 'lobby') setLendo(seat, !!d.on);
       } else if (d.t === 'bye' && cid) dropGuest(cid, c, true);
     });
     c.on('close', () => dropGuest(cid, c, false));
@@ -416,6 +429,7 @@ function start(G) {
     conns.delete(cid);
     const seat = seatOf(cid);
     if (seat < 0) return;
+    if (S.lendo && S.lendo.includes(seat)) S.lendo = S.lendo.filter(i => i !== seat);
     if (S.phase === 'lobby') { const p = S.players.splice(seat, 1)[0]; toast(`${p.name} saiu da sala.`); }
     else if (bye) toast(`${S.players[seat].name} saiu do jogo.`);
     refreshOnline(); updateHostConnText(); changed();
@@ -451,7 +465,7 @@ function start(G) {
         if (!before || before.gid !== S.gid || before.seq !== S.seq) G.view.reset && G.view.reset();
         if (before && before.phase === 'lobby' && S.phase === 'play') toast('A partida começou!');
         if (before && before.phase !== 'lobby' && S.phase === 'lobby') toast('O anfitrião voltou para a sala.');
-        save(); render(); onGameEnd();
+        save(); render(); onGameEnd(); syncRules();
         if (!wasMine && myTurn() && navigator.vibrate) navigator.vibrate([40, 60, 40]);
       } else if (d.t === 'full') { toast('Essa sala está cheia.'); leave(); }
       else if (d.t === 'started') { toast('Essa partida já começou.'); leave(); }
@@ -897,7 +911,40 @@ function start(G) {
       o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.18);
     }
   }
-  let turnKey = null, turnStart = 0, alerted = {};
+  /* ---------- “Como jogar” durante a partida (G.regrasNoJogo) ----------
+     Esconde o tabuleiro e para o relógio de quem tem a vez enquanto lê; online, S.lendo lista quem está lendo
+     (o anfitrião mantém e repassa) para avisar o adversário. */
+  let rulesOpen = false, rulesSent = null;
+  const readingSeat = () => mode === 'local' ? -1 : me;
+  function setLendo(seat, on) {
+    const cur = S.lendo || [];
+    if (on === cur.includes(seat)) return;
+    S.lendo = on ? cur.concat(seat) : cur.filter(i => i !== seat);
+    save(); broadcast(); render();
+  }
+  function syncRules() {
+    if (!G.regrasNoJogo || !S || mode !== 'guest' || !hostConn || !hostConn.open) return;
+    const on = rulesOpen && S.phase !== 'lobby', has = (S.lendo || []).includes(me);
+    if (on !== has && rulesSent !== on + ':' + S.seq) { rulesSent = on + ':' + S.seq; hostConn.send({ t: 'rules', on }); }
+  }
+  function clockPaused() {
+    if (!G.regrasNoJogo) return false;
+    if (mode === 'local' || mode === 'cpu') return rulesOpen && !isCpu(S.turn);
+    return (rulesOpen && S.turn === me) || (S.lendo || []).includes(S.turn);
+  }
+  function showRules(on) {
+    rulesOpen = on;
+    $('rulesModal').classList.toggle('hidden', !on);
+    if (on) { $('rulesModal').scrollTop = 0;
+      $('rulesPause').textContent = playing() && (S.opt.tlimit || 0) ? '⏱ O tempo da jogada fica parado enquanto você lê, e o tabuleiro fica escondido.' : ''; }
+    if (mode === 'host' && S && S.phase !== 'lobby') setLendo(me, on);
+    else { rulesSent = null; syncRules(); render(); }
+  }
+  if (G.regrasNoJogo) {
+    $('btnRules').onclick = () => showRules(true);
+    $('btnRulesClose').onclick = () => showRules(false);
+  }
+  let turnKey = null, turnStart = 0, alerted = {}, pausedAt = 0;
   function autoPlay() {
     const a = G.randomAction(S);
     if (!a) return;
@@ -908,7 +955,14 @@ function start(G) {
   function clockTick() {
     if (!playing() || $('game').classList.contains('hidden')) { $('tbar').classList.add('hidden'); return; }
     const key = S.gid + ':' + S.seq;
-    if (key !== turnKey) { turnKey = key; turnStart = Date.now(); alerted = {}; }
+    if (key !== turnKey) { turnKey = key; turnStart = Date.now(); alerted = {}; if (pausedAt) pausedAt = Date.now(); }
+    if (clockPaused()) {
+      if (!pausedAt) pausedAt = Date.now();
+      const tl = S.opt.tlimit || 0;
+      if (tl) { $('tbar').classList.remove('hidden'); $('tsec').textContent = `⏱ parado · ${Math.max(0, Math.ceil(tl - (pausedAt - turnStart) / 1000))}s`; }
+      return;
+    }
+    if (pausedAt) { turnStart += Date.now() - pausedAt; pausedAt = 0; }
     const tl = S.opt.tlimit || 0, el = (Date.now() - turnStart) / 1000;
     if (mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
     $('tbar').classList.toggle('hidden', !tl);

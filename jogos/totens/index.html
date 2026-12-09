@@ -327,19 +327,37 @@ Kit.start({
   players: { min: 2, max: 2 },
   options: [
     { id: 'tab', label: 'Tabuleiro', type: 'select', def: 3, values: [[3, '3×3'], [4, '4×4'], [5, '5×5']] },
-    { id: 'tot', label: 'Totens por jogador', type: 'select', def: 0,
-      values: [[0, 'normal (5 · 6 · 7)'], [-1, 'poucos (4 · 5 · 6)'], [1, 'muitos (6 · 7 · 8)']] },
+    { id: 'tot', label: 'Totens por jogador', type: 'select', def: 0, values: [[0, 'normal'], [-1, 'mínimo'], [1, 'máximo']] },
     { id: 'col', label: 'Colocar de uma vez', type: 'select', def: 3, values: [[3, 'até 3 totens'], [2, 'até 2 totens']] },
-    { id: 'seq', label: 'Sequência', type: 'select', def: 0,
-      values: [[0, 'padrão (3; 4 no 5×5)'], [3, '3 em linha'], [4, '4 em linha (4×4 e 5×5)']] }],
-  howto: `<ul>
-    <li>Cada jogador tem uma reserva de totens: <b>5</b> no 3×3, <b>6</b> no 4×4 e <b>7</b> no 5×5 (dá para jogar com um a menos ou a mais). Uma pilha tem no máximo <b>3</b> totens; cheia, fica travada.</li>
-    <li>Na sua vez, faça uma coisa só: <b>coloque</b> 1, 2 ou 3 totens da reserva, todos empilhados na mesma casa (vazia ou em cima de qualquer pilha), <b>ou mova</b> o totem do topo de uma pilha, se for seu, para uma casa vizinha (também na diagonal). A casa de onde ele saiu pode ficar vazia.</li>
+    { id: 'seq', label: 'Sequência', type: 'select', def: 0, values: [[0, 'padrão'], [3, '3 em linha'], [4, '4 em linha']] }],
+  regrasNoJogo: true,
+  howto: `<h3>Objetivo</h3>
+    <p>Fazer uma linha (horizontal, vertical ou diagonal) só com a <b>sua cor no topo</b> das pilhas. Só o totem de cima de cada casa conta.</p>
+    <h3>Na sua vez, faça uma coisa só</h3>
+    <ul>
+    <li><b>Colocar:</b> pegue 1, 2 ou 3 totens da reserva e empilhe todos na <b>mesma casa</b>, vazia ou em cima de qualquer pilha (até as do adversário).</li>
+    <li><b>Mover:</b> pegue o totem do topo de uma pilha, se for seu, e leve para uma <b>casa vizinha</b> (também na diagonal). A casa de onde ele saiu pode ficar vazia.</li>
+    <li>Uma pilha tem no máximo <b>3 totens</b>. Cheia, fica <b>travada</b> 🔒: ninguém coloca nem move nada para ela.</li>
     <li>Totem coberto fica preso até alguém descobri-lo.</li>
-    <li>Vale a <b>cor do topo</b>. Vence quem fizer <b>3 em linha</b> (<b>4</b> no 5×5) com a sua cor no topo, na horizontal, vertical ou diagonal.</li>
-    <li>Se o seu movimento descobrir a linha do adversário, ele vence. Se o lance formar a linha dos dois ao mesmo tempo, é empate.</li>
-    <li><b>Como jogar:</b> toque numa casa para pôr um totem; toque de novo nela para pôr mais um. Para mover, toque num totem seu do topo e depois na casa vizinha. Confira e toque em <b>Confirmar</b> (ou <b>Cancelar</b>).</li>
-    <li>Quem não tiver lance passa a vez. Empate se a mesma posição se repetir 3 vezes ou após 300 lances.</li></ul>`,
+    <li>Quem não tem lance passa a vez.</li></ul>
+    <h3>Fim da partida</h3>
+    <ul>
+    <li>Vence quem fizer a linha com a sua cor no topo.</li>
+    <li>Se o seu movimento descobrir a linha do adversário, ele vence.</li>
+    <li>Se o lance formar a linha dos dois ao mesmo tempo, é empate.</li>
+    <li>Também é empate se a mesma posição se repetir 3 vezes ou após 300 lances.</li></ul>
+    <h3>Regras da partida</h3>
+    <ul>
+    <li><b>Tabuleiro:</b> 3×3, 4×4 ou 5×5.</li>
+    <li><b>Totens por jogador:</b> <i>normal</i> = 5 no 3×3, 6 no 4×4, 7 no 5×5; <i>mínimo</i> = um a menos; <i>máximo</i> = um a mais.</li>
+    <li><b>Colocar de uma vez:</b> até 3 totens (como no programa) ou até 2.</li>
+    <li><b>Sequência:</b> <i>padrão</i> = 3 em linha no 3×3 e no 4×4, e 4 em linha no 5×5; ou escolha 3 ou 4 em linha (4 em linha não vale no 3×3).</li>
+    <li><b>Tempo por jogada:</b> se acabar, o jogo faz uma jogada automática. O tempo para enquanto quem tem a vez lê o “Como jogar”.</li></ul>
+    <h3>Como tocar</h3>
+    <ul>
+    <li>Toque numa casa para pôr um totem; toque de novo nela para pôr mais um.</li>
+    <li>Para mover, toque num totem seu do topo e depois na casa vizinha.</li>
+    <li>Confira a jogada e toque em <b>Confirmar</b>, ou em <b>Cancelar</b>.</li></ul>`,
   color: (S, i) => COL[i],
   colorName: (S, i) => CNAME[i],
   lobbyColor: i => COL[i],

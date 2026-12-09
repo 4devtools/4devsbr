@@ -7,6 +7,14 @@
 const AVATARS = ['😀','😎','🤠','🥷','🧙','👸','🤴','🦊','🐱','🐶','🐼','🦁','🐸','🐵','🦄','🐙','🐢','🦉','👽','🤖','👻','🐯','🐧','🦖',
                  '🐻','🐰','🐨','🦈','🧛','🧚'];
 const TIMES = [[0, 'Sem limite'], [30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min']];
+// relógio de partida (G.relogio): 'minutos+acréscimo em segundos'
+const CLOCKS = [['0', 'Sem relógio'], ['1+0', '1 min (bullet)'], ['3+0', '3 min (blitz)'], ['3+2', '3 min + 2 s'], ['5+0', '5 min'],
+                ['10+0', '10 min (rápida)'], ['15+10', '15 min + 10 s'], ['30+0', '30 min']];
+const clockOf = v => { const [m, i] = String(v || '0').split('+').map(Number); return m > 0 ? { ms: m * 60000, inc: (i || 0) * 1000 } : null; };
+const fmtClock = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000);
+  return s < 20 && ms > 0 ? (ms / 1000).toFixed(1) : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+// jogos que mantêm o ranking num documento resumo (jogos/{id}/resumo/ranking e .../partidas)
+const RESUMO = ['xadrez'];
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const FB_CONFIG = {
   apiKey: 'AIzaSyDr3lb7_t7RGBCK5mc5l6geudgbzr259GY',
@@ -19,7 +27,7 @@ const FB_CONFIG = {
 const FB_DATABASE = '(default)';
 const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
 // jogos com perfil no Firestore (para apagar os dados e atualizar o apelido protegido em todos)
-const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex'];
+const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez'];
 // chave do apelido: minúsculas, sem acento, espaços simples (a mesma conta é feita nas regras do Firestore)
 const norm = a => String(a || '').toLowerCase().trim().replace(/[áàâãä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i')
   .replace(/[óòôõö]/g, 'o').replace(/[úùûü]/g, 'u').replace(/ç/g, 'c').replace(/ñ/g, 'n').replace(/\s+/g, ' ').replace(/\//g, '_');
@@ -54,7 +62,9 @@ function start(G) {
   const $ = id => document.getElementById(id);
   const MIN = G.players.min || 2, MAX = G.players.max || 2;
   const PREFIX = G.id + '-4devsbr-', KEY = 'jogo-' + G.id;
-  const OPTS = (G.options || []).concat([{ id: 'tlimit', label: 'Tempo por jogada', type: 'select', values: TIMES, def: 60 }]);
+  const OPTS = (G.options || []).concat([G.relogio
+    ? { id: 'relogio', label: 'Relógio', type: 'select', values: Array.isArray(G.relogio) ? G.relogio : CLOCKS, def: G.relogioDef || '10+0' }
+    : { id: 'tlimit', label: 'Tempo por jogada', type: 'select', values: TIMES, def: 60 }]);
   const CPU = G.cpu || null;
 
   /* ---------- tela ---------- */
@@ -81,7 +91,9 @@ function start(G) {
     <div id="locPlayers"></div><div class="gap"></div>
     <button id="btnLocal" class="sec">Começar no mesmo celular</button></div>
   <div class="card"><h2>Regras da partida</h2><div id="menuOpts"></div>
-    <p class="field" style="margin:8px 0 0">Online, valem as regras escolhidas na sala por quem a criou. Se o tempo acabar, o jogo faz uma jogada automática.</p></div>
+    <p class="field" style="margin:8px 0 0">Online, valem as regras escolhidas na sala por quem a criou. ${G.relogio
+      ? 'Quem deixar o relógio zerar perde a partida (empate se o adversário não tiver peças para dar mate).'
+      : 'Se o tempo acabar, o jogo faz uma jogada automática.'}</p></div>
   <div class="card"><button id="btnStats" class="sec">🏆 Ranking e últimas partidas</button></div>
   <div class="card"><details><summary>Como jogar</summary>${G.howto || ''}</details></div>
   <p class="field center"><a href="/jogos/">← Outros jogos</a></p>
@@ -113,10 +125,14 @@ function start(G) {
   <div class="trow" id="tbar"><div class="tbar"><div id="tfill"></div></div><span class="clock" id="tsec"></span></div>
   <div class="msg" id="msg"></div>
   <div class="conn hidden" id="lendoMsg"></div>
+  <div class="offer hidden" id="offer"><span id="offerTxt"></span>
+    <span class="row" id="offerBtns"><button class="small ok" id="btnDrawYes">Aceitar</button><button class="small sec" id="btnDrawNo">Recusar</button></span></div>
   <div id="gameTop"></div>
   <div id="boardWrap"></div>
   <div class="result hidden" id="result"><ul class="list" id="resList"></ul></div>
   <div class="conn" id="conn"></div>
+  ${G.abandono ? `<div class="row hidden" id="kitAct"><button class="sec small" style="flex:1" id="btnResign">🏳 Abandonar</button>
+    <button class="sec small" style="flex:1" id="btnDraw">🤝 Propor empate</button></div>` : ''}
   <div class="row"><button class="sec small" style="flex:1" id="btnNew">Nova partida</button>
     <button class="sec small" style="flex:1" id="btnExit">Sair</button></div>
   ${G.regrasNoJogo ? '<button class="sec small" id="btnRules">📖 Como jogar</button>' : ''}
@@ -208,24 +224,63 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
   function startGame(L) {
     const np = L.players.length;
     const base = { ...clone(L), phase: 'play', np, starter: L.starter % np, winner: null, lances: 0,
-                   inicio: Date.now(), gid: gidNew(), seq: (L.seq || 0) + 1 };
+                   inicio: Date.now(), gid: gidNew(), seq: (L.seq || 0) + 1, oferta: null, fimPor: null, quem: null };
+    const ck = G.relogio && clockOf(L.opt.relogio);
+    if (ck) { base.clock = L.players.map(() => ck.ms); base.inc = ck.inc; base.tstamp = Date.now(); } else delete base.clock;
     return Object.assign(base, G.newGame(base));      // o jogo devolve seus campos, incluindo turn
   }
   // aplica a ação do jogador `actor` (o jogo valida e muda o clone); devolve o novo estado ou null
   function applyAction(S0, a, actor) {
     if (!S0 || S0.phase !== 'play' || !a || typeof a !== 'object') return null;
+    if (a.kit) return kitAction(S0, a.kit, actor);
     if (actor !== S0.turn && !(G.offTurn && G.offTurn(S0, actor))) return null;
-    const s = clone(S0);
+    const s = clone(S0), now = Date.now();
+    if (s.clock && clockLeft(S0, S0.turn, now) <= 0) return null;          // o tempo já acabou (clockTick encerra)
     let ok = false;
     try { ok = G.apply(s, a, actor); } catch (e) { console.warn(e); ok = false; }
     if (!ok) return null;
-    s.seq++; s.lances = (s.lances || 0) + 1;
-    if (Array.isArray(s.winner)) {                   // fim: lista de vencedores ([] = empate)
-      s.phase = 'end'; s.fim = Date.now();
+    s.seq++;
+    if (ok !== 'meta') s.lances = (s.lances || 0) + 1;    // 'meta': ação que não é lance (ex.: pedir dica)
+    if (s.clock) {                                   // relógio: desconta o tempo de quem tinha a vez; acréscimo para quem jogou
+      s.clock[S0.turn] = clockLeft(S0, S0.turn, now);
+      if (ok !== 'meta' && actor === S0.turn) s.clock[actor] += s.inc || 0;
+      s.tstamp = now;
+    }
+    if (ok !== 'meta' && s.oferta !== null && s.oferta !== undefined && s.oferta !== actor) s.oferta = null;   // jogar = recusar o empate
+    return finish(s);
+  }
+  // fim: lista de vencedores ([] = empate)
+  function finish(s) {
+    if (Array.isArray(s.winner)) {
+      s.phase = 'end'; s.fim = Date.now(); s.oferta = null;
+      if (s.clock && s.tstamp) { s.clock[s.turn] = clockLeft(s, s.turn, s.fim); s.tstamp = 0; }
       s.winner.forEach(i => { const k = s.players[i].cid; s.wins[k] = (s.wins[k] || 0) + 1; });
     }
     return s;
   }
+  // ações do kit (G.abandono): abandonar, propor, aceitar e recusar empate
+  function kitAction(S0, k, actor) {
+    if (!G.abandono || !Number.isInteger(actor) || actor < 0 || actor >= S0.np) return null;
+    const s = clone(S0), others = s.players.map((p, i) => i).filter(i => i !== actor), off = s.oferta ?? null;
+    if (k === 'resign') { s.winner = others; s.fimPor = 'abandono'; s.quem = actor; }
+    else if (k === 'draw') {
+      if (off !== null) return null;
+      s.ofertas = s.ofertas || {}; s.ofertas[actor] = (s.ofertas[actor] || 0) + 1;
+      if (s.ofertas[actor] > 3) return null;       // no máximo 3 propostas por partida
+      s.oferta = actor;
+    } else if (k === 'drawYes') { if (off === null || off === actor) return null; s.winner = []; s.fimPor = 'acordo'; }
+    else if (k === 'drawNo') { if (off === null || off === actor) return null; s.oferta = null; }
+    else return null;
+    s.seq++;
+    return finish(s);
+  }
+  // relógio: tempo que sobra para o lugar i agora (só corre o de quem tem a vez)
+  function clockLeft(s, i, now) {
+    if (!s.clock) return Infinity;
+    const run = s.phase === 'play' && i === s.turn && s.tstamp ? (now ?? Date.now()) + (mode === 'guest' ? clockSkew : 0) - s.tstamp : 0;
+    return s.clock[i] - Math.max(0, run);
+  }
+  let clockSkew = 0;                                  // convidado: relógio do anfitrião - relógio deste aparelho
 
   /* ---------- desenho ---------- */
   G.view.mount($('boardWrap'), { toast });
@@ -241,7 +296,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
       d.className = 'pl' + (off ? ' off' : '');
       d.style.borderColor = playing() && S.turn === i ? (G.turnColor ? G.turnColor(S, i) : 'var(--accent)') : 'transparent';
       d.innerHTML = `<div class="name"><span class="chip"></span><span class="av"></span><span class="nm"></span></div>
-        <div class="info">${G.playerInfo ? G.playerInfo(S, i) : ''}<span>🏆 ${S.wins[p.cid] || 0}</span>${off ? '<span>📴</span>' : ''}</div>`;
+        <div class="info">${S.clock ? `<span class="pclk" data-i="${i}"></span>` : ''}${G.playerInfo ? G.playerInfo(S, i) : ''}<span>🏆 ${S.wins[p.cid] || 0}</span>${off ? '<span>📴</span>' : ''}</div>`;
       d.querySelector('.chip').style.background = G.color(S, i);
       d.querySelector('.av').textContent = p.avatar;
       d.querySelector('.nm').textContent = p.name + (p.prot ? ' ✔' : '') + (mode !== 'local' && !isCpu(i) && i === me ? ' (você)' : '');
@@ -254,8 +309,10 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     if (S.phase === 'end') {
       m.classList.add('win');
       const w = S.winner;
-      m.textContent = !w.length ? '🤝 Empate!' + (G.endNote ? ' ' + G.endNote(S) : '') : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
-        : (mode !== 'local' && w[0] === me ? '🏆 Você venceu!' : `🏆 ${who(w[0])} venceu!`) + (G.endNote ? ' ' + G.endNote(S) : '');
+      const note = S.fimPor === 'abandono' ? ` ${who(S.quem)} abandonou.` : S.fimPor === 'tempo' ? ` ⏱ Acabou o tempo de ${who(S.quem)}.`
+        : S.fimPor === 'acordo' ? ' Empate combinado.' : G.endNote ? ' ' + G.endNote(S) : '';
+      m.textContent = !w.length ? '🤝 Empate!' + note : w.length > 1 ? '🤝 Empate: ' + w.map(who).join(' e ')
+        : (mode !== 'local' && w[0] === me ? '🏆 Você venceu!' : `🏆 ${who(w[0])} venceu!`) + note;
     } else if (!myTurn() && !offTurn()) {
       m.textContent = isCpu(S.turn) ? `${who(S.turn)} está pensando…` : `Vez de ${who(S.turn)}…`;
     } else {
@@ -268,7 +325,22 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
       li(rl, '', [['chip', ''], ['av', S.players[i].avatar], ['grow', S.players[i].name + (S.winner.includes(i) ? ' 🏆' : '')], ['meta', txt]]);
       rl.lastChild.firstChild.style.background = G.color(S, i); }); }
     $('btnNew').classList.toggle('hidden', mode === 'guest');
+    renderOffer();
+    clockTick();
     scheduleCpu();
+  }
+  // proposta de empate e botões Abandonar/Propor empate (G.abandono)
+  function renderOffer() {
+    if (!G.abandono) return;
+    const on = playing(), off = on ? S.oferta ?? null : null, mine = mode === 'local' ? -1 : me;
+    $('kitAct').classList.toggle('hidden', !on);
+    $('btnDraw').disabled = off !== null;
+    const box = $('offer');
+    box.classList.toggle('hidden', off === null);
+    if (off === null) return;
+    const toMe = off !== mine && mode !== 'cpu';
+    $('offerTxt').textContent = off === mine ? '🤝 Você propôs empate. Aguardando a resposta…' : `🤝 ${who(off)} propõe empate.`;
+    $('offerBtns').classList.toggle('hidden', !toMe);
   }
   function renderLobby() {
     show('lobby');
@@ -308,8 +380,8 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
   }
   function commit(a, actor) {
     const ns = applyAction(S, a, actor);
-    if (!ns) { toast('Jogada inválida.'); return false; }
-    S = ns; G.view.reset && G.view.reset();
+    if (!ns) { if (!a || !a.kit) toast('Jogada inválida.'); return false; }
+    S = ns; if (!a.kit) G.view.reset && G.view.reset();
     if (navigator.vibrate) navigator.vibrate(15);
     changed();
     return true;
@@ -319,14 +391,46 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     if (S && S.phase === 'lobby') { S.np = S.players.length; S.opt = fixOpts(S.opt, Math.max(MIN, S.np)); }
     save(); broadcast(); render(); onGameEnd();
   }
+  // o computador joga; CPU.choose pode devolver uma Promise (ex.: busca num Web Worker)
   function scheduleCpu() {
     if (mode !== 'cpu' || !playing() || !isCpu(S.turn) || cpuTimer) return;
     cpuTimer = setTimeout(() => {
       cpuTimer = null;
       if (mode !== 'cpu' || !playing() || !isCpu(S.turn)) return;
-      const a = CPU.choose(clone(S), S.players[S.turn].cpu) || G.randomAction(S);
-      if (a) commit(a, S.turn);
-    }, CPU.delay || 550);
+      const key = S.gid + ':' + S.seq;
+      cpuTimer = 'busy';
+      Promise.resolve().then(() => CPU.choose(clone(S), S.players[S.turn].cpu)).then(a => {
+        if (cpuTimer === 'busy') cpuTimer = null;
+        if (mode !== 'cpu' || !playing() || S.gid + ':' + S.seq !== key) { scheduleCpu(); return; }
+        a = a || G.randomAction(S);
+        if (a) commit(a, S.turn);
+      }).catch(e => { console.warn(e); if (cpuTimer === 'busy') cpuTimer = null; });
+    }, CPU.delay ?? 550);
+  }
+  // Abandonar / Propor empate / Aceitar / Recusar
+  function kitAct(k) {
+    if (!playing()) return;
+    if (mode === 'guest') { if (hostConn && hostConn.open) hostConn.send({ t: 'act', a: { kit: k }, seq: S.seq }); else toast('Sem conexão com o anfitrião.'); return; }
+    if (mode === 'local') {
+      if (k === 'draw') { if (!confirm('Combinar empate?')) return; commit({ kit: 'draw' }, S.turn); commit({ kit: 'drawYes' }, (S.turn + 1) % S.np); }
+      else if (k === 'resign') commit({ kit: k }, S.turn);
+      return;
+    }
+    if (!commit({ kit: k }, me)) { if (k === 'draw') toast('Não dá para propor empate agora.'); return; }
+    if (k === 'draw' && mode === 'cpu') {
+      const cs = S.players.findIndex(p => p.cpu), key = S.gid + ':' + S.seq;
+      setTimeout(() => Promise.resolve(CPU.acceptDraw ? CPU.acceptDraw(clone(S), S.players[cs].cpu) : false).then(yes => {
+        if (!playing() || S.gid + ':' + S.seq !== key) return;
+        commit({ kit: yes ? 'drawYes' : 'drawNo' }, cs);
+        if (!yes) toast('🤖 O computador recusou o empate.');
+      }), 700);
+    }
+  }
+  if (G.abandono) {
+    $('btnResign').onclick = () => { if (confirm('Abandonar a partida? Você perde.')) kitAct('resign'); };
+    $('btnDraw').onclick = () => kitAct('draw');
+    $('btnDrawYes').onclick = () => kitAct('drawYes');
+    $('btnDrawNo').onclick = () => kitAct('drawNo');
   }
   $('btnNew').onclick = () => {
     if (playing() && S.lances > 0 && !confirm('Começar uma nova partida? A atual será perdida.')) return;
@@ -356,7 +460,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
   const seatOf = cid => S.players.findIndex(p => p.cid === cid);
   function broadcast() {
     if (mode !== 'host') return;
-    conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: masked(S, you), you }); } });
+    conns.forEach((c, cid) => { if (c.open) { const you = seatOf(cid); if (you >= 0) c.send({ t: 'state', s: masked(S, you), you, now: Date.now() }); } });
   }
   function refreshOnline() { if (S && mode === 'host') S.on = S.players.map((p, i) => i === 0 || !!(conns.get(p.cid) && conns.get(p.cid).open)); }
   function updateHostConnText() {
@@ -415,7 +519,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
         refreshOnline(); updateHostConnText(); changed();
       } else if (d.t === 'act' && cid) {
         const seat = seatOf(cid);
-        if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: masked(S, seat), you: seat });
+        if (seat >= 0 && !commit(d.a, seat)) c.send({ t: 'state', s: masked(S, seat), you: seat, now: Date.now() });
       } else if (d.t === 'rules' && cid) {
         const seat = seatOf(cid);
         if (seat >= 0 && S.phase !== 'lobby') setLendo(seat, !!d.on);
@@ -462,6 +566,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
       if (d.t === 'state' && d.s) {
         const before = S, wasMine = myTurn();
         S = d.s; me = d.you;
+        if (typeof d.now === 'number') clockSkew = d.now - Date.now();
         if (!before || before.gid !== S.gid || before.seq !== S.seq) G.view.reset && G.view.reset();
         if (before && before.phase === 'lobby' && S.phase === 'play') toast('A partida começou!');
         if (before && before.phase !== 'lobby' && S.phase === 'lobby') toast('O anfitrião voltou para a sala.');
@@ -597,8 +702,9 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     if (done.includes(key)) return;
     localStorage.setItem('jogos-fim', JSON.stringify(done.concat(key).slice(-80)));
     const m = mode, snap = clone(S), room = code, seat = me;
+    const semPontos = m === 'cpu' && G.semPontos && G.semPontos(snap);    // ex.: usou dica ou desfez lance contra o computador
     fbSafe(async (f, F) => {
-      if (m !== 'local') {
+      if (m !== 'local' && !semPontos) {
         const w = snap.winner, won = w.includes(seat), draw = w.length !== 1 && (won || !w.length), meP = snap.players[seat];
         const upd = { apelido: meP.name, avatar: meP.avatar, protegido: !!(conta && norm(meP.name) === conta.chave), ultimoAcesso: F.serverTimestamp() };
         if (m === 'cpu') {
@@ -613,7 +719,8 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
         }
         if (G.playerStats) Object.assign(upd, G.playerStats(snap, seat, F));   // campos extras do jogo (ex.: casas conquistadas)
         await F.setDoc(fref('jogadores', f.uid), upd, { merge: true });
-        loadMyStats();
+        const d = await loadMyStats();
+        if (RESUMO.includes(G.id) && d && d.pontos > 0) await F.setDoc(fref('resumo', 'ranking'), { j: { [f.uid]: rankEntry(d) } }, { merge: true });
       }
       if (m === 'guest') return;
       if (m === 'host') snap.players[0].uid = f.uid;
@@ -625,23 +732,48 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
         modo: online ? 'online' : m, nivel: lv, sala: room || null, jogadores: jog, uids: jog.map(p => p.uid).filter(Boolean),
         vencedores: snap.winner, vencedorUids: snap.winner.map(i => jog[i].uid).filter(Boolean), lances: snap.lances,
         regras: snap.opt, inicio: new Date(snap.inicio || Date.now()), fim: F.serverTimestamp(),
-        duracaoSeg: Math.round(((snap.fim || Date.now()) - (snap.inicio || Date.now())) / 1000) }, G.record ? G.record(snap) : {}));
+        duracaoSeg: Math.round(((snap.fim || Date.now()) - (snap.inicio || Date.now())) / 1000),
+        ...(snap.fimPor ? { fimPor: snap.fimPor } : {}), ...(semPontos ? { semPontos: true } : {}) }, G.record ? G.record(snap) : {}));
+      if (RESUMO.includes(G.id)) {                     // últimas partidas no documento resumo (1 leitura e 1 gravação)
+        const ref = fref('resumo', 'partidas');
+        await F.runTransaction(f.db, async tx => {
+          const cur = await tx.get(ref), l = (cur.exists() && Array.isArray(cur.data().l) ? cur.data().l : []);
+          const e = { j: jog.map(p => ({ a: p.apelido, v: p.avatar, u: p.uid || null })), u: jog.map(p => p.uid).filter(Boolean), w: snap.winner,
+                      m: online ? 'online' : m, n: snap.lances, f: Date.now() };
+          tx.set(ref, { l: [e].concat(l).slice(0, 15) });
+        });
+      }
       if (m === 'host') await F.setDoc(fref('salas', room), { vitorias: snap.players.map(p => snap.wins[p.cid] || 0),
         partidas: F.increment(1), atualizadaEm: F.serverTimestamp(), expiraEm: inDays(30) }, { merge: true });
     });
   }
+  // entrada do jogador no ranking resumo (as regras conferem apelido e pontos com jogos/{id}/jogadores/{uid})
+  const rankEntry = d => ({ a: d.apelido, v: d.avatar || '🙂', s: !!d.protegido, p: d.pontos || 0, vi: d.vitorias || 0, e: d.empates || 0,
+    d: d.derrotas || 0, cv: d.cpuVitorias || 0, cd: d.cpuDerrotas || 0 });
   async function loadMyStats() {
     const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
-    if (!d || d.pontos === undefined) return;
+    if (!d || d.pontos === undefined) return d;
     $('myStats').textContent = `🏆 ${d.pontos || 0} pontos · Online: ${d.vitorias || 0}V ${d.empates || 0}E ${d.derrotas || 0}D` +
       (CPU ? ` · CPU: ${d.cpuVitorias || 0}V ${d.cpuDerrotas || 0}D` : '') + (G.statsNote ? ' · ' + G.statsNote(d) : '');
     $('myStats').classList.remove('hidden');
+    return d;
   }
   async function openStats() {
     show('stats');
     const rk = $('rankList'), hs = $('histList');
     rk.innerHTML = hs.innerHTML = '<li>Carregando…</li>';
     const r = await fbSafe(async (f, F) => {
+      if (RESUMO.includes(G.id)) {                     // 2 leituras: ranking e últimas partidas resumidos
+        const [rk, pt] = await Promise.all([F.getDoc(fref('resumo', 'ranking')), F.getDoc(fref('resumo', 'partidas'))]);
+        const j = (rk.exists() && rk.data().j) || {};
+        const top = Object.entries(j).filter(([, x]) => x && x.p > 0).sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, x]) => ({ id,
+          data: () => ({ apelido: x.a, avatar: x.v, protegido: x.s, pontos: x.p, vitorias: x.vi, empates: x.e, derrotas: x.d, cpuVitorias: x.cv, cpuDerrotas: x.cd }) }));
+        const l = (pt.exists() && pt.data().l) || [];
+        const last = l.map(x => ({ data: () => ({ jogadores: (x.j || []).map(p => ({ apelido: p.a, avatar: p.v })), uids: x.u, vencedores: x.w,
+          modo: x.m, lances: x.n, fim: { toDate: () => new Date(x.f) } }) }));
+        last.size = last.length;
+        return { top, last, uid: f.uid };
+      }
       const c = name => F.collection(f.db, 'jogos', G.id, name);
       const [top, last] = await Promise.all([
         F.getDocs(F.query(c('jogadores'), F.orderBy('pontos', 'desc'), F.limit(10))),
@@ -700,7 +832,9 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     localStorage.removeItem('jogos-pendente');
     applyConta(); renderAcct();
     await everyGame(async g => { const r = gdoc('jogos', g, 'jogadores', u.uid);
-      if ((await F.getDoc(r)).exists()) await F.updateDoc(r, { apelido: nome, avatar, protegido: true }); });
+      if ((await F.getDoc(r)).exists()) await F.updateDoc(r, { apelido: nome, avatar, protegido: true });
+      if (RESUMO.includes(g)) { const d = (await F.getDoc(r)).data(), rk = gdoc('jogos', g, 'resumo', 'ranking');
+        if (d && d.pontos > 0) await F.setDoc(rk, { j: { [u.uid]: rankEntry(d) } }, { merge: true }); } });
   }
   function renderAcct() {
     const u = user(), b = $('btnAcct'), t = $('acctTxt');
@@ -876,6 +1010,14 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     const F = fb.F;
     await everyGame(async g => {
       await F.deleteDoc(gdoc('jogos', g, 'jogadores', uid));
+      if (RESUMO.includes(g)) {
+        const rk = gdoc('jogos', g, 'resumo', 'ranking'), pt = gdoc('jogos', g, 'resumo', 'partidas');
+        if ((await F.getDoc(rk)).exists()) await F.updateDoc(rk, new F.FieldPath('j', uid), F.deleteField());
+        const ps = await F.getDoc(pt);
+        if (ps.exists() && (ps.data().l || []).some(x => (x.u || []).includes(uid)))
+          await F.setDoc(pt, { l: ps.data().l.map(x => !(x.u || []).includes(uid) ? x : { ...x, u: x.u.filter(v => v !== uid),
+            j: (x.j || []).map(p => p && p.u === uid ? { a: '(conta apagada)', v: '👤', u: null } : p) }) });
+      }
       for (const n of ['partidas', 'salas']) {
         const qs = await F.getDocs(F.query(F.collection(fb.db, 'jogos', g, n), F.where('uids', 'array-contains', uid)));
         await Promise.all(qs.docs.map(d => { const x = d.data();
@@ -952,7 +1094,27 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     G.view.reset && G.view.reset();
     if (commit(a, S.turn)) toast(`⏱ Jogada automática para ${name}.`);
   }
+  // relógio de partida (G.relogio): mostra o tempo de cada um, avisa quando está acabando e encerra quando zera
+  let lowWarn = '';
+  function gameClockTick() {
+    const now = Date.now();
+    document.querySelectorAll('.pclk').forEach(el => {
+      const i = +el.dataset.i, left = clockLeft(S, i, now);
+      el.textContent = '⏱ ' + fmtClock(left);
+      el.classList.toggle('run', playing() && S.turn === i); el.classList.toggle('low', left < 20000);
+    });
+    if (!playing()) return;
+    if (mode === 'guest' && !(hostConn && hostConn.open)) return;
+    const left = clockLeft(S, S.turn, now), k = S.gid + ':' + S.seq;
+    if (myTurn() && left <= 10000 && lowWarn !== k) { lowWarn = k; beep(2, 880); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+    if (left > 0 || mode === 'guest') return;
+    const s = clone(S), t = S.turn;
+    s.clock[t] = 0; s.tstamp = 0; s.seq++; s.fimPor = 'tempo'; s.quem = t;
+    s.winner = G.timeout ? G.timeout(s, t) : s.players.map((p, i) => i).filter(i => i !== t);
+    S = finish(s); G.view.reset && G.view.reset(); changed();
+  }
   function clockTick() {
+    if (S && S.clock) { $('tbar').classList.add('hidden'); if (S.phase !== 'lobby') gameClockTick(); return; }
     if (!playing() || $('game').classList.contains('hidden')) { $('tbar').classList.add('hidden'); return; }
     const key = S.gid + ':' + S.seq;
     if (key !== turnKey) { turnKey = key; turnStart = Date.now(); alerted = {}; if (pausedAt) pausedAt = Date.now(); }
@@ -964,7 +1126,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     }
     if (pausedAt) { turnStart += Date.now() - pausedAt; pausedAt = 0; }
     const tl = S.opt.tlimit || 0, el = (Date.now() - turnStart) / 1000;
-    if (mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
+    if (!G.relogio && mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
     $('tbar').classList.toggle('hidden', !tl);
     if (!tl) return;
     if (mode === 'guest' && !(hostConn && hostConn.open)) { $('tsec').textContent = ''; $('tfill').style.width = '100%'; turnStart = Date.now(); return; }

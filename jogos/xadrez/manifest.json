@@ -1,0 +1,13 @@
+{
+  "name": "Xadrez",
+  "short_name": "Xadrez",
+  "description": "Xadrez online: com um amigo ou contra o computador, do iniciante ao mestre",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eceee6",
+  "theme_color": "#2f3a2c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

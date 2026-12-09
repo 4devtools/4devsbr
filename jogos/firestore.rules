@@ -41,6 +41,27 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jogadores', 'uids', 'vencedorUids']);
     }
 
+    // Ranking resumido (jogos com RESUMO no kit, ex.: xadrez): abrir o ranking custa 1 leitura.
+    // Cada um só mexe na própria entrada (j.{uid}), que precisa bater com o próprio perfil (apelido, pontos, protegido).
+    function entradaOk(jogo, e) {
+      let d = get(/databases/$(database)/documents/jogos/$(jogo)/jogadores/$(request.auth.uid)).data;
+      return e.keys().hasOnly(['a', 'v', 's', 'p', 'vi', 'e', 'd', 'cv', 'cd'])
+        && e.a == d.apelido && e.p == d.get('pontos', 0) && e.s == d.get('protegido', false);
+    }
+    match /jogos/{jogo}/resumo/ranking {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['j']) && request.resource.data.j is map
+        && request.resource.data.j.diff(resource == null ? {} : resource.data.j).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.j) || entradaOk(jogo, request.resource.data.j[request.auth.uid]));
+    }
+    // Últimas partidas resumidas: lista com no máximo 15 (a mais nova primeiro)
+    match /jogos/{jogo}/resumo/partidas {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['l']) && request.resource.data.l is list && request.resource.data.l.size() <= 15;
+    }
+
     // Salas e placar: só os jogadores da sala gravam
     match /jogos/{jogo}/salas/{sala} {
       allow read: if signedIn();

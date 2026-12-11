@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Wall Go online – barreiras e território, 2 a 4 jogadores</title>
-<meta name="description" content="Wall Go online: mova seus peões, levante barreiras e conquiste território. De 2 a 4 jogadores, cada um no seu celular ou no mesmo celular.">
+<title>Wall Go online – barreiras e território, 2 a 4 jogadores ou contra o computador</title>
+<meta name="description" content="Wall Go online: mova seus peões, levante barreiras e conquiste território. De 2 a 4 jogadores, cada um no seu celular, no mesmo celular ou contra o computador.">
 <meta name="theme-color" content="#2d3e50">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -205,6 +205,102 @@ function randomAction(S) {
     if (acts.length) break;
   }
   return acts.length ? Kit.pick(acts) : null;
+}
+
+/* ================= COMPUTADOR =================
+   Avalia a posição do ponto de vista do jogador P: casas de áreas só dele (garantidas, peso 1) + casas de áreas
+   disputadas a que ele chega antes de todos (influência, peso 0,6), menos o melhor adversário.
+   Fácil: às vezes joga ao acaso e erra bastante. Médio: melhor jogada pela avaliação.
+   Difícil: entre as melhores, escolhe a que fica melhor depois que cada adversário responder com a melhor jogada para ele. */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1, rnd: .3, noise: 5 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2, rnd: 0,  noise: 1 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3, rnd: 0,  noise: .1, deep: 10 } };
+const INFL = 0.6;
+// cópia leve do estado para simular (sem histórico)
+const simCopy = S => ({ ...S, pcs: S.pcs.map(a => a.slice()), W: S.W.slice(), wl: S.wl.slice(), brk: S.brk.slice(), hist: [], winner: null });
+function simulate(S, a) { const s = simCopy(S); return apply(s, a, s.turn) ? s : null; }
+// todas as jogadas do jogador da vez
+function allActions(S) {
+  const pl = S.turn, acts = [];
+  if (S.stage === 'place') {
+    const occ = occupied(S);
+    for (let c = 0; c < S.N * S.N; c++) if (!occ.has(c)) acts.push({ k: 'place', cell: c });
+    return acts;
+  }
+  for (let t = 0; t < S.pcs[pl].length; t++) {
+    const from = S.pcs[pl][t];
+    if (from < 0) continue;
+    const bs = [-1].concat(canBreak(S, pl) ? wallsAround(S, from) : []);
+    for (const b of bs) for (const to of reach(S, from, b)) {
+      if (!hasWalls(S, pl)) { if (b < 0) acts.push({ k: 'move', t, b, to, w: -1 }); continue; }
+      for (const w of freeSides(S, to, b)) acts.push({ k: 'move', t, b, to, w });
+    }
+  }
+  return acts;
+}
+// distância (em passos, respeitando barreiras; peões não bloqueiam) dos peões de cada jogador até cada casa
+function distances(S) {
+  const N = S.N, n = N * N;
+  return S.pcs.map(a => {
+    const d = new Array(n).fill(1e9), q = [];
+    a.forEach(c => { if (c >= 0 && d[c]) { d[c] = 0; q.push(c); } });
+    for (let h = 0; h < q.length; h++) {
+      const x = q[h];
+      for (let s = 0; s < 4; s++) {
+        const e = edgeOf(N, x, s);
+        if (e < 0 || S.W[e] >= 0) continue;
+        const y = neigh(N, x, s);
+        if (d[y] > d[x] + 1) { d[y] = d[x] + 1; q.push(y); }
+      }
+    }
+    return d;
+  });
+}
+function scores(S) {
+  if (S.winner) return S.terr.map(v => v);
+  const rg = regions(S), D = distances(S), v = Array(S.np).fill(0);
+  for (let c = 0; c < S.N * S.N; c++) {
+    const R = rg.info[rg.reg[c]];
+    if (R.pls.size === 1) { v[[...R.pls][0]] += 1; continue; }
+    if (R.pls.size < 2) continue;
+    let best = 1e9, who = -1;
+    for (let p = 0; p < S.np; p++) { const x = D[p][c]; if (x < best) { best = x; who = p; } else if (x === best) who = -1; }
+    if (who >= 0) v[who] += INFL;
+  }
+  return v;
+}
+function evalFor(S, P) {
+  const v = scores(S);
+  let o = -Infinity; v.forEach((x, i) => { if (i !== P && x > o) o = x; });
+  if (S.winner) return S.winner.includes(P) ? (S.winner.length === 1 ? 1000 : 500) + v[P] - o : -1000 + v[P] - o;
+  return v[P] - o;
+}
+function cpuChoose(S, level) {
+  const L = LEVELS[level] || LEVELS.medio, P = S.turn, acts = allActions(S);
+  if (!acts.length) return null;
+  if (Math.random() < L.rnd) return Kit.pick(acts);
+  const scored = [];
+  for (const a of acts) { const s = simulate(S, a); if (s) scored.push([evalFor(s, P) + Math.random() * L.noise, a, s]); }
+  if (!scored.length) return null;
+  scored.sort((x, y) => y[0] - x[0]);
+  if (!L.deep || S.stage === 'place') return scored[0][1];
+  // difícil: confere a melhor resposta do próximo jogador para as melhores jogadas
+  let best = null, bv = -Infinity;
+  for (const [v1, a, s] of scored.slice(0, L.deep)) {
+    // cada adversário responde com a jogada que é melhor para ele, até a vez voltar
+    let cur = s;
+    for (let k = 0; k < S.np - 1 && !cur.winner && cur.turn !== P; k++) {
+      const o = cur.turn;
+      let ov = -Infinity, os = null;
+      for (const r of allActions(cur)) { const s2 = simulate(cur, r); if (!s2) continue; const x = evalFor(s2, o); if (x > ov) { ov = x; os = s2; } }
+      if (!os) break;
+      cur = os;
+    }
+    const v = cur === s ? v1 : evalFor(cur, P) + Math.random() * L.noise;
+    if (v > bv) { bv = v; best = a; }
+  }
+  return best;
 }
 
 /* ================= TABULEIRO (SVG) ================= */
@@ -471,6 +567,7 @@ Kit.start({
     return S.players.map((p, i) => i).sort((a, b) => S.terr[b] - S.terr[a] || S.big[b] - S.big[a])
       .map(i => [i, `${S.terr[i]} casas · maior área ${S.big[i]}`]);
   },
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 600, opponents: 3 },
   view,
   record(S) {
     return { tabuleiro: S.N, territorio: S.terr, maiorArea: S.big, hist: S.hist,

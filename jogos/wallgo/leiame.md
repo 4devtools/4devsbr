@@ -1,6 +1,6 @@
 # Wall Go
 
-Jogo de barreiras e território para 2 a 4 pessoas, cada uma no seu celular (ou todas no mesmo celular).
+Jogo de barreiras e território para 2 a 4 pessoas, cada uma no seu celular (ou todas no mesmo celular), ou contra até 3 computadores.
 
 - Acesse `/jogos/wallgo/` e toque em **Criar sala**. Compartilhe o link ou o código de 5 letras.
 - Os outros abrem o link (ou digitam o código e tocam em **Entrar na sala**). Cabem até 4 jogadores.
@@ -30,6 +30,14 @@ Jogo de barreiras e território para 2 a 4 pessoas, cada uma no seu celular (ou 
   Vence o maior território; empate → maior área única; persistindo, todos os empatados vencem.
 - Jogador que não tem jogada possível passa a vez. Se o tempo acabar, ou se o jogador da vez estiver desconectado
   por 20 s, o anfitrião faz uma jogada aleatória por ele.
+
+## Computador
+
+Três níveis (fácil 1 ponto, médio 2, difícil 3 no ranking), com 1 a 3 adversários. A avaliação soma as casas das áreas
+só de um jogador (peso 1) e as casas de áreas disputadas a que ele chega antes de todos (peso 0,6), menos o melhor
+adversário. Fácil: 30% das jogadas ao acaso e muito ruído. Médio: melhor jogada pela avaliação. Difícil: entre as 10
+melhores, simula a rodada (cada adversário responde com a melhor jogada para ele) e escolhe a que termina melhor.
+Simulações: médio vence o fácil 18 de 20; difícil vence o médio 15 de 16 (2 jogadores) e 11 de 20 contra três médios.
 
 ## Rede e kit
 

@@ -58,6 +58,7 @@
         width: 100,             // largura usada para decidir o que cabe em uma linha
         dialect: "padrao",      // padrao | mysql
         removeComments: false,
+        fixGlued: true,         // separa palavras-chave coladas: ZPDWHERE -> ZPD WHERE (SQL copiado de log)
         linesBetween: 2         // linhas em branco entre comandos
     };
 
@@ -193,7 +194,7 @@
     function tokenize(src, opt) {
         opt = opt || {};
         var mysql = opt.dialect === "mysql";
-        var toks = [], warnings = [];
+        var toks = [], warnings = [], repairs = [];
         var i = 0, n = src.length, nl = 0, sp = false, lineStart = 0;
 
         function push(type, end) {
@@ -294,6 +295,12 @@
             if ((m = /^(0x[0-9A-Fa-f]+|\d+(\.\d*)?([eE][+-]?\d+)?|\.\d+([eE][+-]?\d+)?)/.exec(src.slice(i, i + 400)))) {
                 j = i + m[0].length;
                 while (j < n && isWordChar(src.charAt(j))) j++; // 1st, 10k: deixa colado
+                // 7500ROWS, 1AND: número colado numa palavra-chave
+                var suf = src.slice(i + m[0].length, j);
+                if (opt.fixGlued && suf && /^[A-Za-z_]+$/.test(suf) && KEYWORDS[suf.toUpperCase()] && !/^0x/i.test(m[0])) {
+                    repairs.push(src.slice(i, j) + " \u2192 " + m[0] + " " + suf);
+                    j = i + m[0].length;
+                }
                 push("num", j);
                 continue;
             }
@@ -324,8 +331,80 @@
             toks[t].upper = toks[t].text.toUpperCase();
             if ((toks[t + 1] && toks[t + 1].type === ".") || (toks[t - 1] && toks[t - 1].type === ".")) toks[t].ident = true;
         }
+        if (opt.fixGlued) repairGlued(toks, repairs);
         toks.warnings = warnings;
+        toks.repairs = repairs;
         return toks;
+    }
+
+    /*
+     * SQL copiado de logs às vezes perde as quebras de linha e a palavra-chave gruda no nome:
+     *   ... ZPD_XDIGB1FROM VW_CLIENTES ZPDWHERE FIL = '01'
+     * Só separa quando o contexto não deixa dúvida, porque há nomes que terminam assim de verdade
+     * (VALIDFROM, ANYWHERE):
+     *   - ...FROM: dentro de um SELECT que não tem outro FROM depois, seguido de um nome de tabela;
+     *   - ...WHERE: depois de FROM/JOIN/UPDATE/SET, sem outro WHERE depois, seguido de mais SQL;
+     *   - ...ORDER / ...GROUP: seguidos de BY.
+     */
+    var STOP_SCAN = set("UNION INTERSECT EXCEPT MINUS");
+    var WHERE_CTX = set("FROM JOIN UPDATE SET DELETE USING");
+
+    function repairGlued(toks, repairs) {
+        var stack = [{ clause: null }];
+
+        function sigAfter(i) {
+            for (var k = i + 1; k < toks.length; k++) if (!isComment(toks[k])) return toks[k];
+            return null;
+        }
+        // existe a palavra w mais adiante, no mesmo nível de parênteses e no mesmo comando?
+        function later(i, w) {
+            var depth = 0;
+            for (var k = i + 1; k < toks.length; k++) {
+                var t = toks[k];
+                if (t.type === "(") depth++;
+                else if (t.type === ")") { if (--depth < 0) return false; }
+                else if (t.type === ";") return false;
+                else if (depth === 0 && t.type === "word" && !t.ident) {
+                    if (t.upper === w) return true;
+                    if (STOP_SCAN[t.upper]) return false;
+                }
+            }
+            return false;
+        }
+        function split(i, kw) {
+            var t = toks[i], cut = t.text.length - kw.length;
+            var a = { type: "word", text: t.text.slice(0, cut), nl: t.nl, sp: t.sp, col: t.col, start: t.start, end: t.start + cut };
+            var b = { type: "word", text: t.text.slice(cut), nl: 0, sp: false, col: t.col + cut, start: t.start + cut, end: t.end };
+            a.upper = a.text.toUpperCase();
+            b.upper = b.text.toUpperCase();
+            repairs.push(t.text + " \u2192 " + a.text + " " + b.text);
+            toks.splice(i, 1, a, b);
+        }
+
+        for (var i = 0; i < toks.length; i++) {
+            var t = toks[i], st = stack[stack.length - 1];
+            if (t.type === "(") { stack.push({ clause: null }); continue; }
+            if (t.type === ")") { if (stack.length > 1) stack.pop(); continue; }
+            if (t.type === ";") { st.clause = null; continue; }
+            if (t.type !== "word" || t.ident || /^[@#:$]/.test(t.text)) continue;
+            var up = t.upper, next = sigAfter(i);
+            if (KEYWORDS[up]) {
+                if (up === "JOIN" || up === "FROM" || up === "WHERE" || up === "SELECT" || up === "UPDATE" ||
+                    up === "SET" || up === "DELETE" || up === "USING" || up === "ORDER" || up === "GROUP" || STOP_SCAN[up]) st.clause = up;
+                continue;
+            }
+            var m;
+            if (up.length > 4 && /FROM$/.test(up) && st.clause === "SELECT" && !later(i, "FROM") &&
+                next && (next.type === "word" || next.type === "qid" || next.type === "(") && !(next.type === "word" && KEYWORDS[next.upper] && next.upper !== "LATERAL")) {
+                split(i, "FROM");
+            } else if (up.length > 5 && /WHERE$/.test(up) && WHERE_CTX[st.clause] && !later(i, "WHERE") &&
+                next && next.type !== ";" && next.type !== ")") {
+                split(i, "WHERE");
+            } else if ((m = /(ORDER|GROUP)$/.exec(up)) && up.length > 5 && next && next.type === "word" && next.upper === "BY") {
+                split(i, m[1]);
+            }
+            // a palavra separada (FROM, WHERE...) é tratada na próxima volta e muda o contexto
+        }
     }
 
     function isComment(n) { return n && (n.type === "lc" || n.type === "bc"); }
@@ -1179,8 +1258,9 @@
     function prepare(sql, o) {
         var toks = tokenize(String(sql || ""), o);
         var warnings = toks.warnings.slice();
+        var repairs = toks.repairs.slice();
         if (o.removeComments) toks = toks.filter(function (t) { return !isComment(t); });
-        return { toks: toks, warnings: warnings };
+        return { toks: toks, warnings: warnings, repairs: repairs };
     }
 
     function format(sql, opts) {
@@ -1201,7 +1281,7 @@
             parts.push(stripMark(t));
         });
         var out = vis(parts.join(""));
-        return { text: out, warnings: uniq(p.warnings) };
+        return { text: out, warnings: uniq(p.warnings), repairs: p.repairs };
     }
 
     function uniq(a) {
@@ -1246,7 +1326,7 @@
             prev = t;
         });
         if (s.trim()) lines.push(s);
-        return { text: lines.join("\n"), warnings: uniq(p.warnings) };
+        return { text: lines.join("\n"), warnings: uniq(p.warnings), repairs: p.repairs };
     }
 
     /*

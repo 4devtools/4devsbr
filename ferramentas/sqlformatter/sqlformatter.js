@@ -73,6 +73,7 @@
         $("optWrap").checked = !!prefs.wrap;
         $("maisOpcoes").open = !!prefs.painel;
         $("optRemoveComments").checked = !!prefs.removeComments;
+        $("optFixGlued").checked = !!prefs.fixGlued;
         var t = template(prefs.template);
         $("descTemplate").textContent = t.desc;
         entrada.classList.toggle("quebra", !!prefs.wrap);
@@ -89,6 +90,7 @@
         prefs.linesBetween = +sel.linesBetween.value;
         prefs.wrap = $("optWrap").checked;
         prefs.removeComments = $("optRemoveComments").checked;
+        prefs.fixGlued = $("optFixGlued").checked;
         storageSet(PREFS_KEY, prefs);
     }
 
@@ -101,6 +103,7 @@
         return {
             template: prefs.template, keywordCase: prefs.keywordCase, indent: prefs.indent,
             width: prefs.width, dialect: prefs.dialect, removeComments: prefs.removeComments,
+            fixGlued: prefs.fixGlued,
             linesBetween: prefs.linesBetween
         };
     }
@@ -205,6 +208,9 @@
             setStatus("Atenção: o resultado ficou diferente do SQL de entrada além dos espaços. Confira antes de usar e, se puder, nos mande o exemplo pela página de contato.", "erro");
         } else if (r.warnings.length) {
             setStatus("Formatado, mas confira o SQL: " + r.warnings.join(" "), "aviso");
+        } else if (r.repairs && r.repairs.length) {
+            var lista = r.repairs.slice(0, 6).join(", ") + (r.repairs.length > 6 ? " e mais " + (r.repairs.length - 6) : "");
+            setStatus("Formatado. Separei palavras-chave que estavam coladas: " + lista + ". Confira.", "aviso");
         } else {
             var nome = newMode === "minify" ? "uma linha por comando" : "estilo " + template(prefs.template).nome;
             setStatus("Formatado (" + nome + ") · " + plural(linhas, "linha", "linhas") + " · " + (Date.now() - t0) + " ms", "ok");
@@ -227,6 +233,22 @@
             try { document.execCommand("copy"); done(); } catch (e) { setStatus("Não foi possível copiar. Selecione o texto e use Ctrl+C.", "erro"); }
             document.body.removeChild(ta);
         }
+    }
+
+    // Leva o resultado para o quadro de entrada (Ctrl+Z no quadro desfaz).
+    function aplicar() {
+        if (!outText) { setStatus("Nada para aplicar: formate um SQL primeiro.", "aviso"); return; }
+        if (entrada.value === outText) { setStatus("O quadro de entrada já está igual ao resultado.", "ok"); return; }
+        entrada.focus();
+        entrada.select();
+        var ok = false;
+        try { ok = document.execCommand("insertText", false, outText); } catch (e) {}
+        if (!ok || entrada.value !== outText) entrada.value = outText;
+        entrada.setSelectionRange(0, 0);
+        entrada.scrollTop = 0;
+        countInput();
+        saveSoon();
+        setStatus("Resultado aplicado no quadro de entrada. Use Ctrl+Z no quadro para desfazer.", "ok");
     }
 
     function download() {
@@ -543,6 +565,7 @@
     $("btnMinificar").addEventListener("click", function () { run("minify"); });
     $("btnCopiar").addEventListener("click", copy);
     $("btnCopiar2").addEventListener("click", copy);
+    $("btnAplicar").addEventListener("click", aplicar);
     $("btnBaixar").addEventListener("click", download);
     $("btnArquivo").addEventListener("click", function () { $("arquivo").value = ""; $("arquivo").click(); });
     $("arquivo").addEventListener("change", function () { openFile(this.files[0]); });
@@ -568,6 +591,7 @@
         storageSet(PREFS_KEY, prefs);
     });
     $("optRemoveComments").addEventListener("change", onOptionChange);
+    $("optFixGlued").addEventListener("change", onOptionChange);
 
     entrada.addEventListener("keydown", function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run("format"); return; }

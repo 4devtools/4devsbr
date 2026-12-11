@@ -22,4 +22,12 @@ css/, js/          Estilos e scripts compartilhados do site
 Na raiz ficam a página inicial (`index.html`), as páginas institucionais
 (`contact.html`, `policy.html`, `cookies.html`), `404.html` (redireciona os
 endereços antigos para as novas pastas) e os arquivos de controle
-(`CNAME`, `ads.txt`, `robots.txt`, `sitemap.xml`).
+(`CNAME`, `ads.txt`, `robots.txt`, `sitemap.xml`, `sitemap-pages.xml`).
+
+## Blog
+
+`_blog/` guarda os posts do [blog](https://4devsbr.blogspot.com/), um arquivo
+por página do site (não é servido no site). Um agente agendado escreve e
+atualiza esses arquivos no dia seguinte a cada publicação, e o workflow
+`.github/workflows/blog-rascunhos.yml` os envia ao Blogger como rascunhos.
+Veja `_blog/AGENTE.md`.

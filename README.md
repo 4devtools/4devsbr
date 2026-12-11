@@ -24,6 +24,19 @@ Na raiz ficam a página inicial (`index.html`), as páginas institucionais
 endereços antigos para as novas pastas) e os arquivos de controle
 (`CNAME`, `ads.txt`, `robots.txt`, `sitemap.xml`, `sitemap-pages.xml`).
 
+## Sitemap
+
+`sitemap.xml` é o índice (referenciado no `robots.txt`) e aponta para
+`sitemap-pages.xml`, que lista as páginas públicas. Depois de criar ou
+alterar páginas, regenere os dois com:
+
+```
+python3 scripts/gerar_sitemap.py
+```
+
+Páginas com `noindex` entram fora automaticamente; outras exclusões ficam na
+lista `EXCLUIR` do script.
+
 ## Blog
 
 `_blog/` guarda os posts do [blog](https://4devsbr.blogspot.com/), um arquivo

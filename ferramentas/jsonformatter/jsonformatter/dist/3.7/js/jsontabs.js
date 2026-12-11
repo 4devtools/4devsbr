@@ -375,6 +375,19 @@
         });
     }
 
+    // Botão "Apply": copia o resultado (painel da direita) para o painel de entrada,
+    // exatamente como está, sem reprocessar o JSON.
+    window.applyOutput = function () {
+        if (typeof inputEditor === "undefined" || typeof outputEditor === "undefined") return;
+        var text = "";
+        try { text = outputEditor.getText(); } catch (e) {}
+        if (!text || !text.trim()) return;
+        try { if (window.hideMessage) hideMessage(); } catch (e) {}
+        inputEditor.setText(text);
+        try { if (window.saveToLocalStorage) saveToLocalStorage(text); } catch (e) {}
+        if (ready) { capture(); persist(); }
+    };
+
     // O jsontools também guarda a entrada na chave antiga (#viewname): grava compactada.
     if (typeof window.saveToLocalStorage === "function") {
         var originalSave = window.saveToLocalStorage;

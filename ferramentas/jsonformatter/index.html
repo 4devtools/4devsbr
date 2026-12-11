@@ -222,6 +222,11 @@
                             onclick="beautifyJSON();"
                             title="JSON Formatter">Format / Beautify</button>
                         <button
+                            type="button" id="applyaction"
+                            class="btn btn-xs btn-outline btn-block"
+                            onclick="applyOutput();"
+                            title="Copia o resultado do painel da direita para o painel de entrada">Apply</button>
+                        <button
                             type="button"
                             class="btn btn-xs btn-outline btn-block"
                             onclick="minifyJSON();"
@@ -301,6 +306,7 @@
                             <li><strong>Upload Data</strong>: carrega um JSON a partir de um arquivo do seu computador ou de uma URL.</li>
                             <li><strong>Validate</strong>: verifica se o JSON é válido e indica a linha do erro, se houver.</li>
                             <li><strong>Format / Beautify</strong>: indenta o JSON com o número de espaços escolhido.</li>
+                            <li><strong>Apply</strong>: copia o resultado do painel da direita para o painel de entrada, para você continuar trabalhando a partir dele.</li>
                             <li><strong>Minify / Compact</strong>: remove espaços e quebras de linha, deixando o JSON no menor tamanho possível.</li>
                             <li><strong>Convert JSON to</strong>: converte o conteúdo para XML, CSV ou YAML.</li>
                             <li><strong>Download</strong>: salva o resultado em um arquivo <code>.json</code>.</li>

@@ -15,6 +15,7 @@ Arquivos que não mudaram desde o último envio são ignorados.
 
 Variáveis de ambiente: BLOGGER_CLIENT_ID, BLOGGER_CLIENT_SECRET,
 BLOGGER_REFRESH_TOKEN e, opcional, BLOGGER_BLOG_ID.
+Use --verificar para só testar o token (usado na checagem semanal).
 Use --simular para só mostrar o que seria feito (não precisa de credenciais
 se combinado com --sem-blog).
 """
@@ -77,8 +78,30 @@ def token():
         "refresh_token": os.environ["BLOGGER_REFRESH_TOKEN"],
         "grant_type": "refresh_token",
     }).encode()
-    with urllib.request.urlopen("https://oauth2.googleapis.com/token", dados) as r:
-        return json.load(r)["access_token"]
+    try:
+        with urllib.request.urlopen("https://oauth2.googleapis.com/token", dados) as r:
+            return json.load(r)["access_token"]
+    except urllib.error.HTTPError as e:
+        detalhe = e.read().decode()[:300]
+        if "invalid_grant" in detalhe or "invalid_client" in detalhe:
+            msg = ("TOKEN DO BLOGGER EXPIRADO OU REVOGADO. Gere um novo com "
+                   "'python3 _blog/obter_token.py CLIENT_ID CLIENT_SECRET' e "
+                   "atualize o segredo BLOGGER_REFRESH_TOKEN no GitHub "
+                   "(Settings > Secrets and variables > Actions).")
+        else:
+            msg = f"Falha ao obter o token do Google: {e.code} {detalhe}"
+        avisar(msg)
+        sys.exit(msg)
+
+
+def avisar(msg):
+    """Destaca o erro no GitHub Actions (anotação + resumo da execução)."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::error title=Blogger::{msg}")
+        resumo = os.environ.get("GITHUB_STEP_SUMMARY")
+        if resumo:
+            with open(resumo, "a", encoding="utf-8") as f:
+                f.write(f"## ❌ Blogger\n\n{msg}\n")
 
 
 def chamar(tk, metodo, url, corpo=None):
@@ -117,6 +140,9 @@ def principal():
         return
     tk = token()
     existentes = listar(tk)
+    if "--verificar" in sys.argv:
+        print(f"Token válido; {len(existentes)} posts no blog (publicados + rascunhos).")
+        return
 
     def achar(tipo, pagina, rascunho):
         for x in existentes:

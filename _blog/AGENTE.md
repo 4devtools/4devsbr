@@ -58,6 +58,11 @@ no site: o conteúdo do blog não pode virar página duplicada do site.
    gh api "repos/4devtools/4devsbr/actions/runs?branch=claude/blog-rascunhos&per_page=1" \
      --jq '.workflow_runs[0] | {status, conclusion, html_url}'
    ```
+   Se o workflow falhou, leia o log
+   (`gh api repos/4devtools/4devsbr/actions/runs/<id>/jobs --jq '.jobs[].steps[]|select(.conclusion=="failure")'`
+   e os logs do job). Se a falha for **"TOKEN DO BLOGGER EXPIRADO OU REVOGADO"**,
+   comece a resposta final com esse aviso em destaque e as instruções que a
+   mensagem traz.
    Se nada mudou, não faça commit e diga apenas que não houve publicação
    relevante ontem.
 

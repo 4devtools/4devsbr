@@ -101,6 +101,7 @@
                 <div class="grp">
                     <label class="chk"><input type="checkbox" id="optWrap"> Quebra automática de linha</label>
                     <label class="chk"><input type="checkbox" id="optRemoveComments"> Remover comentários</label>
+                    <label class="chk" title="Para SQL copiado de log sem quebras de linha: ZPDWHERE vira ZPD WHERE"><input type="checkbox" id="optFixGlued"> Separar palavras-chave coladas</label>
                 </div>
 
                 <button type="button" class="tb" id="btnMinificar" title="Um comando por linha, sem quebras">Uma linha</button>
@@ -117,6 +118,7 @@
             <section class="panel" aria-label="Resultado">
                 <div class="panel-head">
                     <strong>Resultado</strong>
+                    <button type="button" class="tb" id="btnAplicar" title="Copia o resultado para o quadro de entrada">Aplicar</button>
                     <button type="button" class="tb" id="btnCopiar2">Copiar</button>
                 </div>
                 <div id="saida" class="sqlf-out" tabindex="0" aria-label="SQL formatado"><div class="vazio">O SQL formatado aparece aqui.</div></div>
@@ -138,7 +140,7 @@
                     <li>Cole o SQL no quadro da esquerda, ou use <strong>Abrir arquivo</strong> para carregar um <code>.sql</code>.</li>
                     <li>Escolha o <strong>estilo</strong> e as opções na coluna do meio. Ao mudar uma opção, o resultado é refeito na hora.</li>
                     <li>Clique em <strong>Formatar</strong> ou tecle <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</li>
-                    <li>Use <strong>Copiar resultado</strong> ou <strong>Baixar .sql</strong> para levar o SQL formatado.</li>
+                    <li>Use <strong>Copiar resultado</strong> ou <strong>Baixar .sql</strong> para levar o SQL formatado, ou <strong>Aplicar</strong> para trazê-lo de volta ao quadro de entrada e continuar editando.</li>
                 </ol>
                 <p>O estilo e as opções escolhidas ficam salvos no seu navegador e são usados da próxima vez que você abrir a página. Use o botão <strong>+</strong> acima dos quadros para trabalhar com vários SQLs em abas; dê um duplo clique no nome da aba para renomeá-la.</p>
             </article>
@@ -155,6 +157,7 @@
                     <li><strong>Comentários são preservados.</strong> Comentários de linha (<code>-- ...</code>) e de bloco (<code>/* ... */</code>) continuam no lugar: o que estava no fim de uma linha continua no fim da linha, e o que estava numa linha própria continua sozinho. Um comentário de linha nunca fica com código depois dele, o que mudaria o significado do SQL. No MySQL, <code>#</code> também é reconhecido como comentário.</li>
                     <li><strong>Strings com quebra de linha</strong> são mantidas exatamente como estão, assim como identificadores entre aspas (<code>"Nome"</code>, <code>`nome`</code>, <code>[Nome]</code>) e blocos <code>$$ ... $$</code> do PostgreSQL.</li>
                     <li><strong>Linhas longas:</strong> listas e parênteses que não cabem na largura escolhida são quebrados em várias linhas. Listas de valores, como <code>IN (1, 2, 3, ...)</code>, são preenchidas até a largura. Para o que não dá para quebrar, como uma string comprida, ative a <strong>Quebra automática de linha</strong>: a linha continua uma só no SQL, mas é exibida quebrada e com recuo, sem barra de rolagem.</li>
+                    <li><strong>SQL copiado de log:</strong> algumas ferramentas tiram as quebras de linha do SQL e a palavra-chave fica grudada no nome, como em <code>ZPD_XDIGB1FROM CLIENTES ZPDWHERE FILIAL = '01'</code>. Com a opção <em>Separar palavras-chave coladas</em> (ligada por padrão), o formatador separa <code>FROM</code>, <code>WHERE</code>, <code>ORDER BY</code> e <code>GROUP BY</code> quando o contexto não deixa dúvida, e mostra no rodapé do resultado o que foi separado. Nomes que terminam assim de verdade, como <code>VALIDFROM</code> seguido do <code>FROM</code> da consulta, não são tocados.</li>
                     <li><strong>Vários comandos de uma vez:</strong> cole quantos comandos quiser. Eles são separados por linhas em branco (2 por padrão, ajustável em <em>Mais opções</em>), mesmo quando não há <code>;</code> entre eles. Consultas ligadas por <code>UNION</code>, <code>INTERSECT</code> ou <code>EXCEPT</code> continuam juntas, assim como <code>INSERT INTO ... SELECT</code>.</li>
                     <li><strong>Sempre espaços, nunca tabulações.</strong> Com espaços, o alinhamento das colunas e das condições fica igual em qualquer editor, terminal ou ferramenta de revisão de código. Tabulações no SQL de entrada são convertidas; tecle <kbd>Tab</kbd> no quadro de entrada e ele insere espaços.</li>
                 </ul>

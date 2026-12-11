@@ -1,0 +1,40 @@
+name: Blog - rascunhos no Blogger
+
+# Envia _blog/posts/*.html para o 4devsbr.blogspot.com como RASCUNHOS.
+# Nada é publicado automaticamente.
+on:
+  push:
+    branches: [main, claude/blog-rascunhos]
+    paths: ['_blog/posts/**', '_blog/publicar.py']
+  workflow_dispatch:
+  # Checagem semanal do token (segunda, ~08:20 BRT): se expirar, a execução
+  # falha e o GitHub manda e-mail de "Run failed".
+  schedule:
+    - cron: '20 11 * * 1'
+
+concurrency:
+  group: blog-rascunhos
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rascunhos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enviar rascunhos
+        env:
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python3 _blog/publicar.py --verificar
+          elif [ -z "$BLOGGER_REFRESH_TOKEN" ]; then
+            echo "::warning::Segredos do Blogger não configurados; só validando os arquivos."
+            python3 _blog/publicar.py --sem-blog
+          else
+            python3 _blog/publicar.py
+          fi

@@ -25,6 +25,7 @@ EXCLUIR = [
     "aplicativos/cursoespanhol",  # área de cadastro/administração
     "aplicativos/inventario",     # aplicativo interno (PWA)
     "ferramentas/jsonformatter/jsonformatter",  # cópia antiga (noindex)
+    "_blog",                      # posts do blog (não são páginas do site)
     "scripts",
     "css",
     "js",

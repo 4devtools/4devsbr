@@ -36,3 +36,11 @@ python3 scripts/gerar_sitemap.py
 
 Páginas com `noindex` entram fora automaticamente; outras exclusões ficam na
 lista `EXCLUIR` do script.
+
+## Blog
+
+`_blog/` guarda os posts do [blog](https://4devsbr.blogspot.com/), um arquivo
+por página do site (não é servido no site). Um agente agendado escreve e
+atualiza esses arquivos no dia seguinte a cada publicação, e o workflow
+`.github/workflows/blog-rascunhos.yml` os envia ao Blogger como rascunhos.
+Veja `_blog/AGENTE.md`.

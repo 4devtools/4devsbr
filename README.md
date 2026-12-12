@@ -34,6 +34,9 @@ alterar páginas, regenere os dois com:
 python3 scripts/gerar_sitemap.py
 ```
 
+O workflow `.github/workflows/sitemap.yml` faz isso sozinho a cada push na
+`main` que altere o site, e grava o resultado na `main`.
+
 Páginas com `noindex` entram fora automaticamente; outras exclusões ficam na
 lista `EXCLUIR` do script.
 

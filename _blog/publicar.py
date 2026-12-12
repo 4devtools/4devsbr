@@ -25,6 +25,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -104,16 +105,29 @@ def avisar(msg):
                 f.write(f"## ❌ Blogger\n\n{msg}\n")
 
 
+class LimiteBlogger(Exception):
+    """O Blogger recusou por limite de uso (429) mesmo depois de esperar."""
+
+
 def chamar(tk, metodo, url, corpo=None):
-    req = urllib.request.Request(url, method=metodo, headers={
-        "Authorization": f"Bearer {tk}",
-        "Content-Type": "application/json; charset=utf-8",
-    }, data=json.dumps(corpo).encode() if corpo is not None else None)
-    try:
-        with urllib.request.urlopen(req) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        sys.exit(f"Blogger {metodo} {url}: {e.code} {e.read().decode()[:500]}")
+    for tentativa in range(4):
+        req = urllib.request.Request(url, method=metodo, headers={
+            "Authorization": f"Bearer {tk}",
+            "Content-Type": "application/json; charset=utf-8",
+        }, data=json.dumps(corpo).encode() if corpo is not None else None)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            detalhe = e.read().decode()[:500]
+            if e.code == 429:
+                if tentativa < 3:
+                    espera = 60 * (tentativa + 1)
+                    print(f"    limite do Blogger (429); aguardando {espera}s")
+                    time.sleep(espera)
+                    continue
+                raise LimiteBlogger(detalhe)
+            sys.exit(f"Blogger {metodo} {url}: {e.code} {detalhe}")
 
 
 def listar(tk):
@@ -151,6 +165,7 @@ def principal():
                 return x, m.group(3)
         return None, None
 
+    pendentes = []
     for a in arquivos:
         p = ler_post(a)
         marca = lambda tipo: f"\n<!-- 4devsbr:{tipo}={p['pagina']} v={p['versao']} -->"
@@ -172,14 +187,30 @@ def principal():
             print(f"=   {p['arquivo']}: rascunho já atualizado")
             continue
         dados = {"title": titulo, "content": p["corpo"] + marca(tipo), "labels": p["marcadores"]}
-        if rascunho:
-            print(f"~   {p['arquivo']}: atualiza rascunho '{titulo}'")
-            if not simular:
-                chamar(tk, "PATCH", f"{API}/{rascunho['id']}", dados)
-        else:
-            print(f"+   {p['arquivo']}: cria rascunho '{titulo}'")
-            if not simular:
-                chamar(tk, "POST", API + "?isDraft=true", dict(dados, kind="blogger#post"))
+        if pendentes:  # já bateu no limite: não insiste nos próximos
+            pendentes.append(p["arquivo"])
+            continue
+        try:
+            if rascunho:
+                print(f"~   {p['arquivo']}: atualiza rascunho '{titulo}'")
+                if not simular:
+                    chamar(tk, "PATCH", f"{API}/{rascunho['id']}", dados)
+            else:
+                print(f"+   {p['arquivo']}: cria rascunho '{titulo}'")
+                if not simular:
+                    criado = chamar(tk, "POST", API + "?isDraft=true", dict(dados, kind="blogger#post"))
+                    existentes.append(criado)  # evita duplicar na mesma execução
+        except LimiteBlogger:
+            pendentes.append(p["arquivo"])
+            print(f"!   {p['arquivo']}: limite do Blogger; fica para o próximo envio")
+
+    if pendentes:
+        msg = ("Limite de uso do Blogger atingido. Ficaram para o próximo envio: "
+               + ", ".join(pendentes) + ". Mais tarde, abra esta execução em Actions e use "
+               "'Re-run jobs'; os já enviados não são duplicados. Se nada for "
+               "feito, o próximo push do agente reenvia o que faltou.")
+        avisar(msg)
+        sys.exit(msg)
 
 
 if __name__ == "__main__":

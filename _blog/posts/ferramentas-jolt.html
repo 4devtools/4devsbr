@@ -1,0 +1,59 @@
+<!-- Título: Transformador JOLT online: teste specs JSON para JSON no navegador
+     Marcadores: ferramentas, jolt, json, integração, digibee, apache nifi, desenvolvimento
+     Página: https://4devsbr.com.br/ferramentas/jolt/
+-->
+<p><b>JOLT</b> é uma biblioteca Java que transforma um JSON em outro a partir de uma especificação, o <i>spec</i>, também escrita em JSON. Ela é muito usada em plataformas de integração, como a Digibee (Transformer JOLT V2) e o Apache NiFi. O <b>Transformador JOLT</b> do 4DevsBR deixa você testar specs no navegador, com o mesmo resultado da biblioteca Java, de graça e sem cadastro.</p>
+
+<p style="text-align:center"><a href="https://4devsbr.com.br/ferramentas/jolt/" style="display:inline-block;padding:12px 22px;background:#2d3e50;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Transformador JOLT</a></p>
+
+<h3>Como usar</h3>
+<ol>
+  <li>Cole o JSON no quadro <b>Entrada</b> (ou arraste um arquivo para ele).</li>
+  <li>Escreva o spec no quadro <b>Spec JOLT</b>, ou escolha um dos <b>Exemplos</b> para começar.</li>
+  <li>O resultado aparece em <b>Saída</b> enquanto você digita. Desmarque <b>Ao digitar</b> para transformar só no botão ou com <b>Ctrl + Enter</b>.</li>
+  <li>Use <b>Passo a passo</b> para ver o JSON depois de cada operação e achar a que não faz o que você espera.</li>
+  <li><b>Copiar link</b> gera um endereço com a entrada e o spec para mandar para alguém da equipe.</li>
+</ol>
+
+<h3>Exemplo</h3>
+<p>Entrada:</p>
+<pre>{"cliente":{"id":42,"nome":"ana souza"},"itens":[{"sku":"A1","qtd":2},{"sku":"B7","qtd":1}]}</pre>
+<p>Spec: um <code>shift</code> que muda a estrutura e um <code>modify-overwrite-beta</code> que passa o nome para maiúsculas.</p>
+<pre>[
+  {
+    "operation": "shift",
+    "spec": {
+      "cliente": { "id": "clienteId", "nome": "nome" },
+      "itens": { "*": { "sku": "skus[]" } }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": { "nome": "=toUpper" }
+  }
+]</pre>
+<p>Saída:</p>
+<pre>{
+  "clienteId" : 42,
+  "nome" : "ANA SOUZA",
+  "skus" : [ "A1", "B7" ]
+}</pre>
+
+<h3>Operações suportadas</h3>
+<ul>
+  <li><b>shift</b>: copia valores para novos caminhos (só o que está no spec vai para a saída).</li>
+  <li><b>default</b>: acrescenta campos que não existem ou são <code>null</code>.</li>
+  <li><b>remove</b>, <b>cardinality</b> (<code>"ONE"</code>/<code>"MANY"</code>) e <b>sort</b>.</li>
+  <li><b>modify-overwrite-beta</b>, <b>modify-default-beta</b> e <b>modify-define-beta</b>, com funções de texto, números, tipos e listas (<code>toUpper</code>, <code>concat</code>, <code>split</code>, <code>toInteger</code>, <code>divide</code>, <code>firstElement</code> e outras).</li>
+</ul>
+<p>A página traz uma tabela com os curingas e referências (<code>*</code>, <code>&amp;</code>, <code>@</code>, <code>$</code>, <code>#</code>, <code>[]</code>…) e explica cada um.</p>
+
+<h3>Recursos</h3>
+<ul>
+  <li>Porte linha a linha da versão 0.1.8 do JOLT, conferido com os testes do repositório oficial: mesma ordem de chaves, mesmos tipos de número (<code>=divide(50,2)</code> dá <code>25.0</code>) e mesmas mensagens de erro.</li>
+  <li>Aceita comentários <code>//</code> e <code>/* */</code> na entrada e no spec, como a biblioteca original.</li>
+  <li>Opção <b>Ordenar saída</b>, <b>Abrir arquivo</b>, <b>Baixar resultado</b> e abas, salvas no navegador.</li>
+  <li>Nada é enviado para servidor: até o link de compartilhamento leva os dados depois do <code>#</code>.</li>
+</ul>
+
+<p>Precisa conferir o JSON antes? Use o <a href="https://4devsbr.com.br/ferramentas/jsonformatter/">Formatador de JSON</a> ou o <a href="https://4devsbr.com.br/ferramentas/4mat/">Visualizador de JSON em árvore</a>.</p>

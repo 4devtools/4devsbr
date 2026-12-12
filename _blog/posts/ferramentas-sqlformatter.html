@@ -1,0 +1,54 @@
+<!-- Título: Formatador de SQL online: deixe suas consultas legíveis em um clique
+     Marcadores: ferramentas, sql, formatador de sql, banco de dados, desenvolvimento, gratuito
+     Página: https://4devsbr.com.br/ferramentas/sqlformatter/
+-->
+<p>Consultas SQL costumam chegar numa linha só: copiadas de um log, geradas por um ORM ou escritas às pressas. O <b>Formatador de SQL</b> do 4DevsBR quebra o comando em cláusulas, coloca cada coluna e cada condição na sua linha e indenta subconsultas, <code>CASE</code> e listas longas. Funciona no navegador, de graça, sem cadastro.</p>
+
+<p style="text-align:center"><a href="https://4devsbr.com.br/ferramentas/sqlformatter/" style="display:inline-block;padding:12px 22px;background:#2d3e50;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Formatador de SQL</a></p>
+
+<h3>Como usar</h3>
+<ol>
+  <li>Cole o SQL no quadro da esquerda, ou use <b>Abrir arquivo</b> para carregar um <code>.sql</code>.</li>
+  <li>Escolha o estilo e as opções na coluna do meio: palavras-chave em MAIÚSCULAS, minúsculas ou como estão; indentação de 2, 3 ou 4 espaços; largura da linha de 60 a 160 colunas.</li>
+  <li>Clique em <b>Formatar</b> ou tecle <b>Ctrl + Enter</b>. Ao mudar uma opção, o resultado é refeito na hora.</li>
+  <li>Use <b>Copiar resultado</b> ou <b>Baixar .sql</b>, ou <b>Aplicar</b> para trazer o resultado de volta ao quadro de entrada e continuar editando.</li>
+</ol>
+
+<h3>Exemplo</h3>
+<p>Entrada:</p>
+<pre>select c.nome, count(*) as pedidos from clientes c join pedidos p on p.cliente_id = c.id where p.status = 'PAGO' and p.total &gt; 100 group by c.nome order by pedidos desc</pre>
+<p>Saída no estilo <b>Padrão (blocos)</b>:</p>
+<pre>SELECT
+    c.nome,
+    COUNT(*) AS pedidos
+FROM
+    clientes c
+    JOIN pedidos p ON p.cliente_id = c.id
+WHERE
+    p.status = 'PAGO'
+    AND p.total &gt; 100
+GROUP BY c.nome
+ORDER BY pedidos DESC</pre>
+<p>A mesma consulta no estilo <b>Rio</b>, com as palavras-chave alinhadas à direita:</p>
+<pre>SELECT c.nome,
+       COUNT(*) AS pedidos
+  FROM clientes c
+       JOIN pedidos p ON p.cliente_id = c.id
+ WHERE p.status = 'PAGO'
+   AND p.total &gt; 100
+ GROUP BY c.nome
+ ORDER BY pedidos DESC</pre>
+<p>Há também os estilos Compacto, Vírgula à esquerda, Tabular (coluna fixa), Blocos com vírgula à esquerda e Blocos com AND/OR no fim.</p>
+
+<h3>Recursos</h3>
+<ul>
+  <li><b>Comentários preservados</b>: <code>--</code> e <code>/* ... */</code> continuam no lugar (no MySQL, <code>#</code> também).</li>
+  <li><b>SQL copiado de log</b>: com <b>Separar palavras-chave coladas</b>, um trecho como <code>ZPDWHERE FILIAL = '01'</code> vira <code>ZPD WHERE ...</code> quando o contexto não deixa dúvida. O que foi separado aparece no rodapé do resultado.</li>
+  <li><b>Vários comandos de uma vez</b>, separados por linhas em branco (0 a 3, em Mais opções), mesmo sem <code>;</code>.</li>
+  <li>Opções <b>Uma linha</b>, <b>Remover comentários</b>, <b>Quebra automática de linha</b> e dialeto <b>MySQL / MariaDB</b>.</li>
+  <li><b>Abas</b> para trabalhar com vários SQLs; o estilo e as opções ficam salvos no navegador.</li>
+  <li>Depois de formatar, a ferramenta confere se a saída tem os mesmos elementos da entrada e avisa se encontrar diferença.</li>
+  <li>Tudo roda no seu navegador: o SQL não é enviado para nenhum servidor.</li>
+</ul>
+
+<p>Trabalha com APIs? Use também o <a href="https://4devsbr.com.br/ferramentas/jsonformatter/">Formatador de JSON</a> e o <a href="https://4devsbr.com.br/ferramentas/xmlformatter/">Formatador de XML</a>.</p>

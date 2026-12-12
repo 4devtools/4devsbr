@@ -1,0 +1,34 @@
+<!-- Título: Visualizador de JSON em árvore online: navegue e copie o caminho
+     Marcadores: ferramentas, json, visualizador de json, jsonpath, tree view, desenvolvimento
+     Página: https://4devsbr.com.br/ferramentas/4mat/
+-->
+<p>Respostas de APIs e arquivos de configuração costumam ter centenas de campos aninhados. No <b>Visualizador de JSON em árvore</b> do 4DevsBR, cada objeto e cada array vira um nó que abre e fecha, com a contagem de campos ao lado, e um clique mostra o caminho de qualquer campo. Funciona no navegador, de graça, sem cadastro.</p>
+
+<p style="text-align:center"><a href="https://4devsbr.com.br/ferramentas/4mat/" style="display:inline-block;padding:12px 22px;background:#2d3e50;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Visualizador de JSON</a></p>
+
+<h3>Como usar</h3>
+<ol>
+  <li>Cole o JSON no quadro, use <b>Abrir arquivo</b> para ler um <code>.json</code> ou clique em <b>Exemplo</b>.</li>
+  <li>Clique em <b>Visualizar</b> (ou <b>Ctrl + Enter</b>). O JSON é validado e a árvore é montada com os dois primeiros níveis abertos.</li>
+  <li>Use <b>Expandir tudo</b>, <b>Recolher</b> e <b>Buscar</b> para encontrar chaves e valores: só os ramos com resultado se abrem.</li>
+  <li>Clique em qualquer linha para ver o caminho dela e use <b>Copiar</b>.</li>
+</ol>
+
+<h3>Entendendo o caminho (JSONPath)</h3>
+<p>O caminho começa em <code>$</code>, a raiz do documento. Depois vêm os passos até o campo:</p>
+<ul>
+  <li><code>.nome</code>: a chave <code>nome</code> de um objeto;</li>
+  <li><code>[0]</code>: o primeiro item de um array (a contagem começa em zero);</li>
+  <li><code>["data de entrega"]</code>: forma usada quando a chave tem espaço, hífen ou acento.</li>
+</ul>
+<p>Com o JSON de exemplo, <code>$.cliente.email</code> leva ao e-mail do cliente e <code>$.itens[0].sku</code> ao código do primeiro produto. Esses caminhos servem para testes de API, filtros no jq e configuração de integrações.</p>
+
+<h3>Recursos</h3>
+<ul>
+  <li>Cores por tipo de valor: texto, número, <code>true/false</code> e <code>null</code>.</li>
+  <li><b>Erros com posição</b>: linha e coluna do problema, com o cursor indo direto ao ponto.</li>
+  <li><b>Formatar</b> com 2 espaços, 4 espaços ou tab, e <b>Minificar</b> numa linha só.</li>
+  <li>Roda inteiro no navegador: o JSON não sai do seu computador.</li>
+</ul>
+
+<p>Para validar, converter para XML, CSV ou YAML ou baixar o resultado, use o <a href="https://4devsbr.com.br/ferramentas/jsonformatter/">Formatador de JSON</a>. Para transformar um JSON em outro, veja o <a href="https://4devsbr.com.br/ferramentas/jolt/">Transformador JOLT</a>.</p>

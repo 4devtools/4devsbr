@@ -1,0 +1,56 @@
+<!-- Título: Formatador e validador de XML online, com árvore e conversão para JSON
+     Marcadores: ferramentas, xml, formatador de xml, validador de xml, nf-e, desenvolvimento
+     Página: https://4devsbr.com.br/ferramentas/xmlformatter/
+-->
+<p>Respostas SOAP, notas fiscais eletrônicas, feeds RSS e exportações de sistemas costumam chegar com o XML numa linha só. O <b>Formatador e Validador de XML</b> do 4DevsBR coloca cada elemento na sua linha, indenta os filhos e mostra a linha e a coluna de qualquer erro de sintaxe. Funciona no navegador, de graça, sem cadastro.</p>
+
+<p style="text-align:center"><a href="https://4devsbr.com.br/ferramentas/xmlformatter/" style="display:inline-block;padding:12px 22px;background:#2d3e50;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Formatador de XML</a></p>
+
+<h3>Como usar</h3>
+<ol>
+  <li>Cole o XML no quadro da esquerda, arraste um arquivo para ele ou use <b>Abrir arquivo</b>.</li>
+  <li><b>Formatar</b> (<b>Ctrl + Enter</b>) indenta com 2, 3 ou 4 espaços ou com tabulação.</li>
+  <li><b>Validar</b> confere se o XML é bem formado. Clique na mensagem de erro para ir até o ponto no editor. O XML também é validado enquanto você digita.</li>
+  <li><b>Minificar</b> tira a indentação e as quebras de linha entre as tags; <b>Converter para JSON</b> transforma o documento em JSON.</li>
+  <li>A aba <b>Árvore</b> mostra o XML como uma árvore que abre e fecha, boa para documentos grandes.</li>
+</ol>
+
+<h3>Exemplo</h3>
+<p>Entrada:</p>
+<pre>&lt;pedido id="1042"&gt;&lt;cliente&gt;Ana&lt;/cliente&gt;&lt;item&gt;A1&lt;/item&gt;&lt;item&gt;B7&lt;/item&gt;&lt;/pedido&gt;</pre>
+<p>Formatado:</p>
+<pre>&lt;pedido id="1042"&gt;
+  &lt;cliente&gt;Ana&lt;/cliente&gt;
+  &lt;item&gt;A1&lt;/item&gt;
+  &lt;item&gt;B7&lt;/item&gt;
+&lt;/pedido&gt;</pre>
+<p>Convertido para JSON: atributos ganham <code>@</code>, elementos repetidos viram array e os valores ficam como texto, para não perder zeros à esquerda.</p>
+<pre>{
+  "pedido": {
+    "@id": "1042",
+    "cliente": "Ana",
+    "item": [
+      "A1",
+      "B7"
+    ]
+  }
+}</pre>
+
+<h3>O que o validador confere</h3>
+<ul>
+  <li>Toda tag aberta é fechada, na ordem certa, e existe um único elemento raiz.</li>
+  <li>Atributos entre aspas e sem repetição na mesma tag.</li>
+  <li><code>&amp;</code> e <code>&lt;</code> no texto escritos como <code>&amp;amp;</code> e <code>&amp;lt;</code>.</li>
+  <li>Declaração <code>&lt;?xml ...?&gt;</code> no começo do arquivo; comentários, CDATA e instruções de processamento fechados.</li>
+</ul>
+<p>Ele não valida contra XSD ou DTD: o foco são os erros de sintaxe que fazem um sistema recusar o arquivo.</p>
+
+<h3>Recursos</h3>
+<ul>
+  <li>Comentários, blocos CDATA, instruções de processamento e DOCTYPE ficam no lugar; elementos com <code>xml:space="preserve"</code> não são tocados.</li>
+  <li>Atributos na mesma linha da tag ou um por linha nas tags longas.</li>
+  <li>Funciona com namespaces: NF-e, SOAP, SVG e qualquer XML bem formado.</li>
+  <li><b>Abas</b> para vários XMLs ao mesmo tempo, salvas no navegador. Nada é enviado para servidor.</li>
+</ul>
+
+<p>Veja também o <a href="https://4devsbr.com.br/ferramentas/jsonformatter/">Formatador de JSON</a> e o <a href="https://4devsbr.com.br/ferramentas/sqlformatter/">Formatador de SQL</a>.</p>

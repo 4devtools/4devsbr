@@ -6,6 +6,7 @@
 <title>Jogo da Velha de Totens online – empilhe e bloqueie</title>
 <meta name="description" content="Jogo da velha com totens que se empilham: coloque até 3 de uma vez, cubra o adversário, mova seus totens e faça a linha com a cor do topo. 3×3, 4×4 ou 5×5, com um amigo ou contra o computador.">
 <meta name="theme-color" content="#4a3f6b">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/totens/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -387,5 +388,52 @@ Kit.start({
   record(S) { return { hist: S.hist, tabuleiro: S.opt.tab, sequencia: L_(S), totens: total(N_(S), S.opt.tot), colocar: Q_(S) }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre a Velha de Totens</h2>
+<p>A Velha de Totens é uma variação do jogo da velha em que as peças <b>se empilham</b>. Cada jogador tem um número limitado de totens e pode colocá-los em casas vazias ou em cima de pilhas que já existem, inclusive as do adversário. Só a cor do totem do topo conta para formar a linha, então uma linha que parecia garantida pode desaparecer num único lance.</p>
+<p>Com tabuleiros de 3×3 a 5×5 e a possibilidade de mover totens, o jogo fica bem mais estratégico que o jogo da velha tradicional e as partidas raramente terminam empatadas.</p>
+<h2>Como jogar Velha de Totens no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (dois jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra o computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras da Velha de Totens</h2>
+<p><b>Objetivo:</b> fazer uma linha completa (horizontal, vertical ou diagonal) só com a <b>sua cor no topo</b> das pilhas.</p>
+<p><b>Na sua vez, faça uma coisa só:</b></p>
+<ul>
+<li><b>Colocar:</b> pegue 1, 2 ou 3 totens da sua reserva e empilhe todos na <b>mesma casa</b>, vazia ou sobre qualquer pilha.</li>
+<li><b>Mover:</b> pegue o totem do topo de uma pilha, se for seu, e leve para uma casa vizinha (também na diagonal).</li>
+</ul>
+<ul>
+<li>Uma pilha tem no máximo <b>3 totens</b>. Quando enche, fica <b>travada</b>: ninguém coloca nem move nada nela.</li>
+<li>Um totem coberto fica preso até que alguém tire o que está em cima.</li>
+<li>Se o seu movimento descobrir uma linha do adversário, ele vence. Se o lance formar a linha dos dois ao mesmo tempo, é empate. Também é empate se a mesma posição se repetir 3 vezes.</li>
+</ul>
+<p>Em <b>Regras da partida</b> é possível escolher o tamanho do tabuleiro (3×3, 4×4 ou 5×5), o número de totens por jogador, quantos totens podem ser colocados de uma vez e se a linha é de 3 ou de 4.</p>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>Totens são limitados.</b> Colocar 3 de uma vez trava a casa para sempre, mas gasta a sua reserva; use isso para proteger uma casa-chave, como o centro.</li>
+<li><b>Cubra a peça certa.</b> Cobrir um totem adversário que fazia parte de uma linha quase pronta é muitas vezes melhor do que avançar a sua.</li>
+<li><b>Cuidado ao mover.</b> Tirar um totem do topo pode revelar a cor de baixo e entregar a linha ao adversário.</li>
+<li><b>Pilhas travadas são definitivas.</b> Uma pilha cheia com a sua cor no topo é uma casa que ninguém tira de você.</li>
+<li><b>Guarde totens para o fim.</b> Quando as reservas acabam, só sobram movimentos, e quem ainda tem totens para colocar tem mais opções.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Posso empilhar em cima da peça do adversário?</h3>
+<p>Sim. Você pode colocar totens sobre qualquer pilha que ainda não tenha 3 totens, inclusive as do adversário.</p>
+<h3>O que conta para formar a linha?</h3>
+<p>Só a cor do totem de cima de cada casa. Totens cobertos não contam.</p>
+<h3>Posso ler as regras durante a partida?</h3>
+<p>Sim. O botão 📖 Como jogar abre as regras por cima do tabuleiro e para o relógio de quem tem a vez; online, o adversário vê um aviso de que você está consultando as regras.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/velha/">Jogo da Velha</a>, <a href="/jogos/quatro/">Quatro em Linha</a>, <a href="/jogos/wallgo/">Wall Go</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

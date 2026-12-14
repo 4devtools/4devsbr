@@ -84,3 +84,10 @@ Abaixo do apelido fica o botão **“🔒 Esse apelido é meu!”**. É opcional
 - “Apagar minha conta” (com a senha) ou “Apagar meus dados” (sem conta): apaga o perfil em todos os jogos (`GAMES`),
   troca o nome nas partidas e salas por “(conta apagada)”, apaga `apelidos`/`contas` e o usuário do Firebase Authentication.
 - Testes: com `window.__FB_EMU__ = true` antes de carregar, o kit usa os emuladores (auth 127.0.0.1:9099, Firestore 127.0.0.1:8085).
+
+## Guia estático da página
+
+Cada `index.html` de jogo tem, antes de `</body>`, um bloco entre `<!-- guia:inicio -->` e `<!-- guia:fim -->`:
+um `<article class="guia">` (sobre o jogo, como jogar aqui, regras, dicas, perguntas frequentes) e o rodapé do site.
+É texto em HTML puro para leitores e buscadores (o menu do kit é montado por JavaScript). O `kit.css` mostra o guia
+abaixo do menu e o esconde na sala, na partida e no ranking. Ao mudar regras, opções ou níveis, revise também o guia.

@@ -6,6 +6,7 @@
 <title>Hex online – ligue os seus lados do tabuleiro</title>
 <meta name="description" content="Hex online: ligue os dois lados da sua cor com um caminho de casas hexagonais. Sem empate e de regras mínimas. Com um amigo, cada um no seu celular, ou contra o computador.">
 <meta name="theme-color" content="#3a3f58">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/hex/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -288,5 +289,47 @@ Kit.start({
   record(S) { return { hist: S.hist.map(String), tabuleiro: S.opt.tam, vermelho: S.cor.indexOf(0) }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o Hex</h2>
+<p>O Hex foi inventado de forma independente por dois matemáticos: o dinamarquês Piet Hein, em 1942, e o norte-americano John Nash, em 1948, quando ainda era estudante em Princeton. É jogado num tabuleiro em forma de losango feito de casas hexagonais, e cada jogador tenta ligar os dois lados da sua cor.</p>
+<p>As regras cabem em uma frase, mas o jogo é profundo. Ele tem uma propriedade curiosa: <b>nunca empata</b>, porque, com o tabuleiro cheio, sempre existe um caminho ligando os lados de um dos jogadores. Também é possível provar matematicamente que quem começa tem vantagem, e por isso existe a regra da troca.</p>
+<h2>Como jogar Hex no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (dois jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra o computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras do Hex</h2>
+<ul>
+<li>O tabuleiro é um losango de casas hexagonais (7×7, 9×9 ou 11×11). Dois lados opostos são do vermelho e os outros dois, do azul.</li>
+<li>O vermelho começa. Na sua vez, pinte uma casa vazia qualquer com a sua cor. As peças nunca se movem nem saem do tabuleiro.</li>
+<li>Vence quem formar um <b>caminho contínuo</b> de casas da sua cor ligando os seus dois lados.</li>
+<li><b>Regra da troca</b> (opcional, ligada por padrão): depois do primeiro lance, o segundo jogador pode trocar e ficar com aquela pedra, espelhada para o lado dele. Assim quem começa não tem motivo para jogar no centro, que seria forte demais.</li>
+<li>A cada nova partida, as cores trocam de jogador. Nos tabuleiros maiores, a jogada é confirmada com um segundo toque.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>O centro é forte.</b> Casas centrais ajudam a ir para os dois lados ao mesmo tempo; com a regra da troca, abra numa casa nem forte nem fraca demais.</li>
+<li><b>Use a “ponte”.</b> Duas pedras suas separadas por duas casas vazias em comum estão praticamente ligadas: se o adversário ocupar uma, você ocupa a outra.</li>
+<li><b>Bloquear e ligar são a mesma coisa.</b> Como não há empate, impedir o caminho do adversário é, ao mesmo tempo, construir o seu.</li>
+<li><b>Bloqueie de longe.</b> Colocar uma pedra colada no caminho do adversário é fácil de contornar; bloquear a algumas casas de distância é mais eficiente.</li>
+<li><b>Garanta a ligação com a borda.</b> Uma pedra na segunda fileira, com duas casas livres na borda, já está ligada a ela.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>O Hex pode empatar?</h3>
+<p>Não. Com o tabuleiro cheio, sempre um dos dois jogadores terá ligado os seus lados. Isso é um teorema matemático.</p>
+<h3>Para que serve a regra da troca?</h3>
+<p>Para equilibrar a vantagem de quem começa: se o primeiro lance for forte demais, o segundo jogador fica com ele. Ela pode ser desligada em Regras da partida.</p>
+<h3>Qual tabuleiro escolher?</h3>
+<p>O 7×7 é bom para aprender e jogar rápido. O 9×9 é o padrão. O 11×11 é o tamanho usado em competições e dá partidas mais longas e estratégicas.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/xadrez/">Xadrez</a>, <a href="/jogos/reversi/">Reversi</a>, <a href="/jogos/wallgo/">Wall Go</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

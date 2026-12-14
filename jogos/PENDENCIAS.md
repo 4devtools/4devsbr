@@ -1,6 +1,6 @@
 # Pendências dos jogos
 
-- [ ] Usar o conteúdo das publicações do blog (4devsbr.blogspot.com) também nas páginas de jogos do site
+- [x] Usar o conteúdo das publicações do blog (4devsbr.blogspot.com) também nas páginas de jogos do site
       (texto de apresentação/regras em cada jogo e na página /jogos/), para reaproveitar o conteúdo.
 - [ ] Definir os títulos das publicações do blog.
 - [x] Trilha e Wall Go migrados para o kit comum (com o botão “Esse apelido é meu!”).

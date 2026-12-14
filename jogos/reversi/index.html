@@ -6,6 +6,7 @@
 <title>Reversi online – com um amigo ou contra o computador</title>
 <meta name="description" content="Reversi (Othello) online: cerque as peças do adversário para virá-las para a sua cor. Com um amigo, cada um no seu celular, ou contra o computador em três níveis.">
 <meta name="theme-color" content="#1b5e3a">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/reversi/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -225,5 +226,47 @@ Kit.start({
   record(S) { return { hist: S.hist, pretas: S.pk, placar: [count(S.b, colorOf(S, 0)), count(S.b, colorOf(S, 1))] }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o Reversi</h2>
+<p>O Reversi foi criado na Inglaterra no fim do século XIX e ficou famoso no mundo inteiro na década de 1970, quando uma versão com posição inicial fixa foi lançada no Japão com o nome de Othello. As regras são as mesmas que você joga aqui: peças de duas cores que <b>viram</b> quando são cercadas.</p>
+<p>O jogo é conhecido pelo lema “um minuto para aprender, uma vida para dominar”: a posição pode mudar completamente em poucos lances, e quem tem mais peças no meio da partida muitas vezes acaba perdendo.</p>
+<h2>Como jogar Reversi no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (dois jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra o computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras do Reversi</h2>
+<ul>
+<li>O tabuleiro tem 8×8 casas e a partida começa com 4 peças no centro, duas de cada cor, em diagonal. As <b>pretas</b> começam, e quem começa troca a cada nova partida.</li>
+<li>Na sua vez, coloque uma peça numa casa vazia de forma a <b>cercar</b>, em linha reta (horizontal, vertical ou diagonal), uma ou mais peças do adversário entre a peça nova e outra peça sua.</li>
+<li>Todas as peças cercadas, em todas as direções, <b>viram</b> para a sua cor. As casas onde é possível jogar aparecem marcadas no tabuleiro.</li>
+<li>Se você não tiver nenhum lance que vire peças, passa a vez. Quando nenhum dos dois puder jogar, a partida acaba.</li>
+<li>Vence quem tiver <b>mais peças</b> da sua cor no tabuleiro no final.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>Os cantos são as melhores casas.</b> Uma peça no canto nunca pode ser virada e serve de apoio para conquistar as bordas.</li>
+<li><b>Evite as casas vizinhas aos cantos</b> enquanto o canto estiver vazio, principalmente a casa na diagonal do canto: ela costuma entregar o canto ao adversário.</li>
+<li><b>Menos peças no começo pode ser melhor.</b> Virar muitas peças cedo dá mais opções de lance ao adversário. O que importa é ter mais <b>jogadas possíveis</b> do que ele (mobilidade).</li>
+<li><b>Jogue “por dentro”.</b> Prefira lances que virem peças no interior e não abram casas novas na fronteira entre as cores.</li>
+<li><b>Planeje o final.</b> Nos últimos 10 a 15 lances, dá para contar quem fica com cada casa; é a hora de calcular com cuidado.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Reversi e Othello são iguais?</h3>
+<p>As regras de jogo são as mesmas. Othello é o nome comercial de uma versão com posição inicial fixa; o Reversi tradicional é o nome genérico do jogo.</p>
+<h3>O que acontece se eu não tiver jogada?</h3>
+<p>Você passa a vez e o adversário joga de novo. A partida só termina quando nenhum dos dois consegue jogar.</p>
+<h3>Posso jogar numa casa que não vira nenhuma peça?</h3>
+<p>Não. Todo lance precisa cercar e virar pelo menos uma peça do adversário.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/xadrez/">Xadrez</a>, <a href="/jogos/quatro/">Quatro em Linha</a>, <a href="/jogos/hex/">Hex</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

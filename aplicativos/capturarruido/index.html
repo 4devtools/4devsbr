@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitor de Ruído</title>
+  <title>Monitor de Ruído e Alarme de Silêncio online – 4DevsBR</title>
+  <meta name="description" content="Monitor de ruído online pelo microfone do computador ou do celular: veja o nível de som em tempo real e receba um alarme quando o ambiente ficar em silêncio. Grátis e sem gravar áudio.">
+  <link rel="canonical" href="https://4devsbr.com.br/aplicativos/capturarruido/">
+  <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
   <style>
     body {
       font-family: Arial, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       min-height: 100vh;
       margin: 0;
       transition: background-color 0.3s, color 0.3s;
@@ -80,15 +83,33 @@
     .dark-theme canvas {
       border-color: #555;
     }
+    .topo { width: 100%; max-width: 760px; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; box-sizing: border-box; font-size: 15px; }
+    .topo a { color: inherit; }
+    .topo .marca { font-weight: 800; font-size: 20px; text-decoration: none; }
+    .topo .marca span { color: #4caf50; }
+    .guia { max-width: 760px; margin: 28px 16px 0; padding: 20px 24px; border-radius: 10px; line-height: 1.6; box-sizing: border-box; }
+    .guia h2 { font-size: 1.25rem; margin: 24px 0 8px; }
+    .guia h2:first-child { margin-top: 0; }
+    .guia h3 { font-size: 1rem; margin: 16px 0 4px; }
+    .guia a { color: inherit; }
+    .light-theme .guia { background: #fff; border: 1px solid #ccc; }
+    .dark-theme .guia { background: #2c2c2c; border: 1px solid #444; }
+    .rodape { max-width: 760px; margin: 16px; text-align: center; font-size: 14px; line-height: 1.9; opacity: .8; }
+    .rodape a { color: inherit; }
   </style>
 </head>
 <body class="dark-theme">
+  <header class="topo">
+    <a class="marca" href="/">4Devs<span>BR</span></a>
+    <nav><a href="/">Ferramentas</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html">Contato</a></nav>
+  </header>
   <div class="container">
     <h1>Monitor de Ruído</h1>
+    <p>Mede o som do ambiente pelo microfone e toca um alarme quando fica silêncio.</p>
     <label for="themeSelect">Tema:</label>
     <select id="themeSelect" onchange="changeTheme()">
-      <option value="dark">Dark Theme</option>
-      <option value="light">Light Theme</option>
+      <option value="dark">Escuro</option>
+      <option value="light">Claro</option>
     </select>
     <p>Nível de Ruído: <span id="decibelOutput">0</span> dB</p>
     <label for="thresholdInput">Limiar de Ruído Mínimo (dB):</label>
@@ -108,6 +129,56 @@
     <p id="status"></p>
     <canvas id="volumeGraph" width="300" height="100"></canvas>
   </div>
+
+  <article class="guia">
+    <h2>O que é o Monitor de Ruído</h2>
+    <p>O Monitor de Ruído usa o microfone do computador ou do celular para acompanhar, em tempo real, o nível de som do ambiente. O número em <b>dB</b> e a barra colorida mostram quanto barulho o microfone está captando, e a linha vertical marca o limiar que você escolheu.</p>
+    <p>A função principal é o <b>alarme de silêncio</b>: se o som ficar abaixo do limiar por mais tempo do que o configurado, o aplicativo toca um alarme. Isso é útil para perceber quando algo que deveria estar fazendo barulho parou, por exemplo:</p>
+    <ul>
+      <li>uma máquina, bomba d'água, compressor ou ventilador que desligou sozinho;</li>
+      <li>uma transmissão de rádio, música ambiente ou som de evento que caiu;</li>
+      <li>um equipamento de laboratório ou de oficina que terminou o ciclo;</li>
+      <li>uma aula ou reunião em que o áudio parou e ninguém percebeu.</li>
+    </ul>
+    <p>Ele também serve simplesmente para ver, de forma aproximada, se um ambiente está mais ou menos barulhento ao longo do tempo.</p>
+
+    <h2>Como usar</h2>
+    <ol>
+      <li>Toque em <b>Iniciar Monitoramento</b> e permita o acesso ao microfone quando o navegador pedir.</li>
+      <li>Observe o número em dB com o ambiente no seu estado “normal” (a máquina ligada, a música tocando) e com ele em silêncio.</li>
+      <li>Ajuste o <b>Limiar de Ruído Mínimo</b> para um valor entre os dois. Abaixo dele a barra fica vermelha; acima, verde.</li>
+      <li>Em <b>Tempo para Silêncio</b>, defina quantos segundos de silêncio contínuo disparam o alarme. Valores maiores evitam alarmes falsos em pausas curtas.</li>
+      <li>Escolha o <b>Tom do Alarme</b> em hertz (440 Hz é a nota lá) ou selecione um arquivo de áudio seu para tocar no lugar do tom.</li>
+    </ol>
+    <p>O alarme toca em ciclos de 5 segundos com 1 segundo de pausa, por no máximo 30 ciclos. Para interromper, toque em <b>Parar Monitoramento</b>.</p>
+
+    <h2>Sobre a medição em decibéis</h2>
+    <p>O valor mostrado é uma <b>escala relativa</b>, calculada a partir da intensidade do sinal que chega do microfone. Ele não é calibrado: cada aparelho tem um microfone, um ganho e um filtro de ruído diferentes, e o navegador pode ajustar o volume automaticamente. Por isso o mesmo ambiente pode mostrar números diferentes em dois celulares.</p>
+    <p>Na prática, isso não atrapalha o alarme de silêncio, porque o limiar é ajustado olhando o próprio aparelho. Mas o Monitor de Ruído <b>não substitui um decibelímetro</b>: para medições oficiais, como as de conforto acústico, perturbação do sossego ou exposição ao ruído no trabalho, é preciso um medidor de nível sonoro calibrado e um profissional habilitado.</p>
+    <p>Como referência geral, um quarto silencioso tem por volta de 30 dB, uma conversa normal fica perto de 60 dB e uma rua movimentada passa de 70 dB. Exposições longas a níveis acima de 85 dB podem prejudicar a audição.</p>
+
+    <h2>Dicas para funcionar bem</h2>
+    <ul>
+      <li>Deixe o aparelho perto da fonte de som que você quer acompanhar e longe de outras fontes de barulho.</li>
+      <li>Mantenha a tela ligada e a aba aberta e em primeiro plano: muitos celulares suspendem o microfone de páginas em segundo plano.</li>
+      <li>Ligue o carregador em monitoramentos longos.</li>
+      <li>Teste o alarme antes de confiar nele: inicie o monitoramento, faça silêncio pelo tempo configurado e confira se o som toca alto o bastante.</li>
+    </ul>
+
+    <h2>Privacidade</h2>
+    <p>O áudio do microfone é analisado só no seu navegador, quadro a quadro, para calcular o nível de som. Nada é gravado e nenhum som é enviado para os servidores do 4DevsBR. O arquivo de alarme que você escolher também é lido apenas no seu aparelho. Saiba mais na <a href="/policy.html">Política de Privacidade</a>.</p>
+
+    <h2>Perguntas frequentes</h2>
+    <h3>Por que o navegador não deixa usar o microfone?</h3>
+    <p>O acesso ao microfone só funciona em páginas seguras (HTTPS) e depois que você dá permissão. Se você recusou por engano, libere o microfone nas configurações do site, no ícone ao lado do endereço.</p>
+    <h3>Funciona no celular?</h3>
+    <p>Sim, nos navegadores atuais de Android e iPhone. Mantenha a tela ligada durante o monitoramento.</p>
+    <h3>O alarme pode avisar quando estiver barulhento demais?</h3>
+    <p>Não nesta versão: o alarme dispara apenas por silêncio. O nível de ruído alto aparece na tela, na barra verde.</p>
+  </article>
+  <footer class="rodape">
+    <a href="/">4DevsBR</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+  </footer>
 
   <script>
     let audioContext;

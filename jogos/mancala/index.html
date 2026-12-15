@@ -6,6 +6,7 @@
 <title>Mancala (Oware) online – semeie e capture</title>
 <meta name="description" content="Mancala Oware online: semeie as sementes pelas casas e capture as do adversário. Jogo africano antigo para jogar com um amigo, cada um no seu celular, ou contra o computador.">
 <meta name="theme-color" content="#7a4a1f">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/mancala/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -231,5 +232,48 @@ Kit.start({
   record(S) { return { hist: S.hist, placar: S.sc }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre a Mancala</h2>
+<p><i>Mancala</i> é o nome de uma grande família de jogos de “semear e colher”, jogados há séculos na África, no Oriente Médio e na Ásia, muitas vezes com buracos cavados no chão e sementes ou pedrinhas. A versão que você joga aqui é o <b>Oware</b> (também chamado de Awalé ou Ayò), originário da África Ocidental e uma das variantes mais praticadas no mundo, inclusive em torneios.</p>
+<p>Não há dados nem sorte: todas as sementes estão à vista e cada jogada pode ser calculada. É um jogo excelente para treinar contas e pensar alguns lances à frente.</p>
+<h2>Como jogar Mancala no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (dois jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra o computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras do Oware</h2>
+<ul>
+<li>O tabuleiro tem duas fileiras de 6 casas. Cada jogador controla as 6 casas do seu lado, que começam com <b>4 sementes</b> cada (48 no total).</li>
+<li><b>Semear:</b> na sua vez, escolha uma casa sua com sementes. Elas são distribuídas uma a uma nas casas seguintes, no sentido anti-horário. Se a volta passar pela casa de origem, ela é pulada.</li>
+<li><b>Capturar:</b> se a última semente cair numa casa do adversário e ela ficar com <b>2 ou 3</b> sementes, você captura essas sementes. Também captura as das casas anteriores do adversário que tenham ficado com 2 ou 3, em sequência.</li>
+<li>Não é permitido capturar <b>todas</b> as sementes do adversário de uma vez: nesse caso você semeia, mas não captura.</li>
+<li>Se o adversário estiver sem sementes, você é obrigado a jogar de forma a dar sementes a ele. Se não houver como, a partida termina e você fica com as sementes do seu lado.</li>
+<li>Vence quem capturar <b>25 ou mais</b> sementes. Se a partida entrar em repetição, cada um fica com as sementes que estão do seu lado.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>Conte antes de jogar.</b> O número de sementes de uma casa diz exatamente onde a última vai cair. Contar é metade do jogo.</li>
+<li><b>Cuidado com casas de 1 e 2 sementes.</b> Do seu lado, elas são alvos: uma semente a mais do adversário as transforma em 2 ou 3.</li>
+<li><b>Acumule uma casa grande.</b> Uma casa com 12 ou mais sementes dá a volta completa e pode capturar várias casas de uma vez no momento certo.</li>
+<li><b>Não esvazie seu lado cedo demais.</b> Ficar com poucas opções de jogada deixa você previsível.</li>
+<li><b>Pense em tempo.</b> Às vezes a melhor jogada é a que não muda nada de importante e obriga o adversário a se expor.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Mancala e Oware são a mesma coisa?</h3>
+<p>Mancala é o nome da família de jogos; Oware é uma das variantes, com 2 fileiras de 6 casas e captura com 2 ou 3 sementes. É a que está implementada aqui.</p>
+<h3>Existe um depósito (kalah) no tabuleiro?</h3>
+<p>Não no Oware. As sementes capturadas ficam guardadas ao lado de cada jogador, e as sementes não passam por um depósito durante a semeadura, como acontece na variante Kalah.</p>
+<h3>Como a partida termina?</h3>
+<p>Quando alguém chega a 25 sementes, quando não há como dar sementes ao adversário que ficou sem nenhuma ou quando a posição se repete.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/gamao/">Gamão</a>, <a href="/jogos/trilha/">Trilha</a>, <a href="/jogos/reversi/">Reversi</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

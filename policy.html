@@ -15,9 +15,10 @@
         <div class="wrap">
             <a class="brand" href="/">4Devs<span>BR</span></a>
             <nav>
-                <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
-                <a href="/ferramentas/4mat/">Visualizador JSON</a>
-                <a href="/ferramentas/jolt/">JOLT</a>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
                 <a href="/contact.html">Contato</a>
             </nav>
         </div>
@@ -26,7 +27,7 @@
     <main class="wrap">
         <div class="page">
                     <h1>Política de Privacidade</h1>
-                    <p>Última atualização: 02/12/2026</p>
+                    <p>Última atualização: 14/12/2026</p>
                     <p>Esta Política de Privacidade explica como 4DevsBR coleta, usa e protege suas informações pessoais quando você visita nosso site https://4devsbr.com.br/.</p>
 
                     <h2>1. Bibliotecas de código aberto</h2>
@@ -39,14 +40,14 @@
                     <p>Coletamos informações pessoais quando você visita nosso site, como:</p>
                     <ul>
                         <li>Dados de navegação (por exemplo, endereço IP, tipo de navegador, páginas visitadas).</li>
-                        <li>Informações fornecidas por você, como nome e e-mail, se você se inscrever em nossa newsletter ou preencher formulários.</li>
+                        <li>Informações que você decide fornecer: o apelido e a figurinha usados nos jogos e, se você quiser proteger o seu apelido, um e-mail (veja a seção 14). O 4DevsBR não tem newsletter nem formulários de cadastro.</li>
                     </ul>
                     <h2>4. Uso das Informações</h2>
                     <p>Usamos as informações coletadas para:</p>
                     <ul>
                         <li>Melhorar o conteúdo e a funcionalidade do nosso site.</li>
                         <li>Personalizar a sua experiência.</li>
-                        <li>Enviar atualizações e ofertas promocionais (se você optou por recebê-las).</li>
+                        <li>Manter o ranking e o histórico de partidas dos jogos.</li>
                     </ul>
                     <h2>5. Publicidade (Google AdSense)</h2>
                     <p>Este site exibe anúncios do Google AdSense. Sobre esses anúncios:</p>
@@ -72,6 +73,18 @@
                     <p>A formatação, a validação, a minificação e as conversões de JSON acontecem no seu próprio navegador. O conteúdo que você cola no editor não é armazenado pelo 4DevsBR.</p>
                     <h2>13. Integração com o Google Blogger</h2>
                     <p>O 4DevsBR tem um aplicativo de uso interno que, com a autorização OAuth da conta Google do responsável pelo site, cria e atualiza rascunhos no blog 4devsbr.blogspot.com pela API do Blogger. Ele só lê e grava posts desse blog, não acessa dados de visitantes nem de outras contas, e os dados obtidos não são vendidos, compartilhados nem usados para publicidade. O uso de informações recebidas das APIs do Google segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener" target="_blank">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado. Veja também os <a href="/termos.html">Termos de Uso</a>.</p>
+                    <h2>14. Jogos</h2>
+                    <p>Os <a href="/jogos/">jogos</a> funcionam sem cadastro. Para manter o ranking, eles usam serviços do Google Firebase:</p>
+                    <ul>
+                        <li><b>Login anônimo</b> (Firebase Authentication): cada aparelho recebe um identificador aleatório, sem nome nem e-mail.</li>
+                        <li><b>Perfil e partidas</b> (Cloud Firestore): o apelido, a figurinha, os pontos e o resumo das partidas (jogadores, resultado, número de lances, regras e horário) são gravados para montar o ranking e a lista de últimas partidas, que são públicos dentro de cada jogo. Não use seu nome completo ou dados pessoais como apelido.</li>
+                        <li><b>Apelido protegido</b> (opcional): quem usa o botão “Esse apelido é meu!” informa um e-mail e uma senha, guardados no Firebase Authentication. A senha é armazenada com hash e ninguém do 4DevsBR tem acesso a ela. O e-mail serve apenas para confirmar a conta, entrar em outro aparelho e recuperar a senha; ele não aparece no ranking, não é compartilhado e não é usado para propaganda.</li>
+                        <li><b>Jogo online:</b> a conexão entre os aparelhos é feita diretamente (WebRTC, com o serviço público de sinalização do PeerJS). As jogadas não passam pelos servidores do 4DevsBR.</li>
+                        <li><b>No seu aparelho</b> ficam guardados (armazenamento local do navegador) o perfil, as preferências de regras e a partida em andamento, para que ela continue se a página recarregar.</li>
+                    </ul>
+                    <p>Você pode <b>apagar seu perfil, seus pontos e a conta</b> a qualquer momento, em qualquer jogo: toque em “Esse apelido é meu!”, embaixo do apelido, e escolha “Apagar meus dados”. Se precisar de ajuda, escreva para o e-mail da seção 11.</p>
+                    <h2>15. Afinador e Monitor de Ruído</h2>
+                    <p>O <a href="/musica/afinador/">Afinador</a> e o <a href="/musica/monitor-ruido/">Monitor de Ruído</a> usam o microfone somente depois da sua permissão e somente enquanto estão ligados. O som é analisado no próprio navegador para reconhecer a nota ou calcular o nível de ruído; nada é gravado nem enviado para servidores. O arquivo de alarme que você escolher no Monitor de Ruído também é lido apenas no seu aparelho. O <a href="/musica/metronomo/">Metrônomo</a> não usa o microfone; ele guarda as suas configurações apenas no armazenamento local do navegador.</p>
         </div>
     </main>
 

@@ -6,15 +6,19 @@ Código do site [4devsbr.com.br](https://4devsbr.com.br/) (GitHub Pages).
 
 ```
 aplicativos/
-  capturarruido/   Captura de ruído (microfone)
+  capturarruido/   Redireciona para /musica/monitor-ruido/ (endereço antigo)
   cursoespanhol/   Curso de espanhol: cadastro e administração
   inventario/      Inventário de ativo fixo (PWA)
-ferramentas/
+ferramentas/       Página da categoria (index.html) e as ferramentas:
   jsonformatter/   Formatador e validador de JSON
   xmlformatter/    Formatador e validador de XML
   sqlformatter/    Formatador de SQL
   jolt/            Transformador JOLT (spec + entrada → saída)
   4mat/            Visualizador de JSON em árvore
+musica/            Categoria Música e Áudio (musica.css comum)
+  afinador/        Afinador pelo microfone (cromático e por instrumento)
+  metronomo/       Metrônomo (compassos, subdivisões, acentos, treino)
+  monitor-ruido/   Monitor de ruído e alarme de silêncio (microfone)
 jogos/             Jogos multijogador (kit comum em jogos/comum)
 css/, js/          Estilos e scripts compartilhados do site
 ```
@@ -33,6 +37,9 @@ alterar páginas, regenere os dois com:
 ```
 python3 scripts/gerar_sitemap.py
 ```
+
+O workflow `.github/workflows/sitemap.yml` faz isso sozinho a cada push na
+`main` que altere o site, e grava o resultado na `main`.
 
 Páginas com `noindex` entram fora automaticamente; outras exclusões ficam na
 lista `EXCLUIR` do script.

@@ -107,3 +107,19 @@ button.danger{background:#c0392b;color:#fff}
 .modal .more{margin-top:12px}
 .modal .more p{margin:6px 0}
 #acctBox p.field{margin-bottom:10px}
+
+/* Guia estático de cada jogo (sobre, regras, dicas e perguntas): aparece abaixo do menu e some
+   durante a sala e a partida (quando o menu está escondido). */
+.guia{width:100%;max-width:720px;margin:28px auto 0;background:var(--card);border-radius:14px;padding:18px 22px;
+  box-shadow:0 2px 8px rgba(20,40,60,.12);line-height:1.6}
+.guia h2{margin:24px 0 8px;font-size:1.2rem;color:var(--pri)}
+.guia h2:first-child{margin-top:0}
+.guia h3{margin:16px 0 4px;font-size:1rem}
+.guia p{margin:0 0 10px}
+.guia ul{margin:0 0 10px;padding-left:22px}
+.guia li{margin:4px 0}
+.guia a{color:var(--pri)}
+.guia-mais{margin-top:18px!important;color:var(--muted)}
+.guia-rodape{width:100%;max-width:720px;margin:16px auto 4px;text-align:center;font-size:.85rem;color:var(--muted);line-height:1.9}
+.guia-rodape a{color:var(--muted)}
+body:has(#menu.hidden) .guia,body:has(#menu.hidden) .guia-rodape{display:none}

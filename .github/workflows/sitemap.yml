@@ -1,0 +1,44 @@
+name: Sitemap - atualizar
+
+# Regenera sitemap.xml e sitemap-pages.xml sempre que páginas do site mudam
+# na main, e grava o resultado na própria main se algo mudou.
+# (Commits feitos com o GITHUB_TOKEN não disparam workflows: não há laço.)
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'sitemap.xml'
+      - 'sitemap-pages.xml'
+      - '_blog/**'
+      - '.github/**'
+      - 'README.md'
+  workflow_dispatch:
+
+concurrency:
+  group: sitemap
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sitemap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # o lastmod vem do histórico de commits
+      - name: Gerar sitemap
+        run: python3 scripts/gerar_sitemap.py
+      - name: Gravar se mudou
+        run: |
+          if git diff --quiet -- sitemap.xml sitemap-pages.xml; then
+            echo "Sitemap já está atualizado."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898728+github-actions[bot]@users.noreply.github.com"
+          git add sitemap.xml sitemap-pages.xml
+          git commit -m "Atualiza sitemap"
+          git pull --rebase origin main
+          git push origin HEAD:main

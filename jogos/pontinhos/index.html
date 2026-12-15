@@ -6,6 +6,7 @@
 <title>Pontinhos online – ligue os pontos e feche quadrados</title>
 <meta name="description" content="Pontinhos (jogo dos quadradinhos) online: ligue os pontos, feche quadrados e jogue de novo. De 2 a 4 jogadores, cada um no seu celular, ou contra o computador.">
 <meta name="theme-color" content="#5b3f8f">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/pontinhos/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -206,5 +207,47 @@ Kit.start({
   record(S) { return { hist: S.hist, tabuleiro: S.opt.tam, quadrados: S.players.map((_, i) => score(S, i)) }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o jogo de Pontinhos</h2>
+<p>O jogo de Pontinhos (em inglês, <i>Dots and Boxes</i>) é um clássico de papel e caneta descrito pelo matemático francês Édouard Lucas em 1889. Muita gente jogou no fundo do caderno na escola: uma grade de pontos e, a cada vez, um traço ligando dois pontos vizinhos.</p>
+<p>Parece só um passatempo, mas tem bastante estratégia. Matemáticos já escreveram livros inteiros sobre ele, e jogadores experientes conseguem prever o resultado da partida muito antes do fim contando as “correntes” de quadrados.</p>
+<h2>Como jogar Pontinhos no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (de 2 a 4 jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra até 3 adversários controlados pelo computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras do jogo de Pontinhos</h2>
+<ul>
+<li>O tabuleiro é uma grade de pontos que forma de 3×3 a 6×6 quadrados (4×4 é o padrão).</li>
+<li>Na sua vez, ligue dois pontos vizinhos com um traço horizontal ou vertical.</li>
+<li>Quem faz o <b>quarto lado</b> de um quadrado fica com ele (o quadrado ganha a sua cor) e <b>joga de novo</b>.</li>
+<li>Quando todos os traços estiverem feitos, vence quem tiver fechado mais quadrados.</li>
+<li>Podem jogar de 2 a 4 pessoas.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>Não faça o terceiro lado.</b> Um quadrado com três lados é um presente para o próximo jogador.</li>
+<li><b>Pense em correntes.</b> No meio da partida o tabuleiro se divide em “correntes” de quadrados; quem for obrigado a abrir a primeira corrente longa costuma perder.</li>
+<li><b>Recuse os dois últimos quadrados.</b> Ao fechar uma corrente, às vezes vale a pena deixar os dois últimos quadrados para o adversário (com um traço no meio) para que ele seja obrigado a abrir a próxima corrente. É a jogada mais famosa do jogo.</li>
+<li><b>Conte as jogadas seguras.</b> No começo, o que importa é quem vai ficar sem lance seguro primeiro.</li>
+<li><b>Com mais jogadores,</b> preste atenção em quem joga depois de você: é ele quem aproveita um descuido seu.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Quantos jogadores podem participar?</h3>
+<p>De 2 a 4: online, no mesmo celular ou com até 3 adversários controlados pelo computador.</p>
+<h3>Fechei um quadrado. E agora?</h3>
+<p>Você joga de novo. Se fechar outro, joga mais uma vez, e assim por diante.</p>
+<h3>Qual tamanho de tabuleiro escolher?</h3>
+<p>3×3 dá partidas rapidíssimas; 4×4 é equilibrado; 5×5 e 6×6 deixam a estratégia de correntes mais importante e são bons para 3 ou 4 jogadores.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/wallgo/">Wall Go</a>, <a href="/jogos/velha/">Jogo da Velha</a>, <a href="/jogos/ludo/">Ludo</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

@@ -6,6 +6,7 @@
 <title>Jogo da Velha online – clássico e Ultimate (9 em 1)</title>
 <meta name="description" content="Jogo da Velha online: o clássico 3×3 e o Ultimate, com 9 jogos da velha dentro de um maior. Com um amigo ou contra o computador.">
 <meta name="theme-color" content="#37474f">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/velha/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
@@ -289,5 +290,52 @@ Kit.start({
   record(S) { return { hist: S.hist, xis: S.xs, modo: S.opt.modo }; }
 });
 </script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o Jogo da Velha</h2>
+<p>O Jogo da Velha é talvez o primeiro jogo de estratégia que muita gente aprende: basta um papel, um lápis e uma grade de 3×3. Ele é tão conhecido que costuma ser usado para ensinar programação e inteligência artificial, porque é pequeno o bastante para o computador analisar todas as partidas possíveis. O resultado dessa análise é famoso: com os dois jogando bem, a partida <b>sempre empata</b>.</p>
+<p>Para quem quer mais desafio, aqui também há o <b>Ultimate</b> (ou “9 em 1”), uma variante moderna em que o tabuleiro é formado por nove jogos da velha pequenos. A jogada de um define onde o outro pode jogar, e o jogo fica muito mais estratégico.</p>
+<h2>Como jogar Jogo da Velha no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar (dois jogadores):</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos e o aparelho de quem criou a sala confere cada jogada.</li>
+<li><b>Contra o computador:</b> nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. É o melhor jeito de aprender as regras e treinar sem pressa.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
+<h2>Regras</h2>
+<h3>Clássico (3×3)</h3>
+<ul>
+<li>Um jogador usa ✕ e o outro ◯. Na sua vez, marque uma casa vazia.</li>
+<li>Vence quem fizer 3 marcas em linha: horizontal, vertical ou diagonal. Tabuleiro cheio sem linha é empate (“deu velha”).</li>
+</ul>
+<h3>Ultimate (9 em 1)</h3>
+<ul>
+<li>O tabuleiro grande tem 9 tabuleiros pequenos. A <b>posição da casa</b> em que você joga define <b>em qual tabuleiro pequeno o adversário joga</b>. Exemplo: você jogou no canto superior direito de um tabuleiro pequeno, então o adversário joga no tabuleiro do canto superior direito.</li>
+<li>Quem faz 3 em linha num tabuleiro pequeno ganha esse tabuleiro.</li>
+<li>Se você for mandado para um tabuleiro já ganho ou cheio, pode jogar em qualquer tabuleiro aberto.</li>
+<li>Vence quem ganhar <b>3 tabuleiros pequenos em linha</b>.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>No clássico, comece pelo centro ou por um canto.</b> As duas aberturas dão mais chances de criar duas ameaças ao mesmo tempo.</li>
+<li><b>Contra o centro, jogue no canto.</b> Responder ao centro com uma casa de lado é o erro mais comum de quem começa.</li>
+<li><b>Bloqueie primeiro, ataque depois.</b> Se o adversário tem duas marcas em linha, ocupe a terceira casa antes de qualquer outra coisa.</li>
+<li><b>No Ultimate, pense em para onde você manda o adversário.</b> Às vezes uma jogada “fraca” no tabuleiro pequeno é ótima porque manda o outro para um tabuleiro onde ele não consegue nada.</li>
+<li><b>No Ultimate, evite mandar o adversário para um tabuleiro fechado,</b> porque isso dá a ele liberdade para jogar onde quiser.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Dá para ganhar do computador no nível Difícil?</h3>
+<p>No clássico, não: o nível Difícil analisa todas as possibilidades e nunca perde. O melhor resultado possível contra ele é o empate. No Ultimate ele pensa por tempo limitado e pode ser vencido.</p>
+<h3>Por que no Ultimate é preciso tocar duas vezes?</h3>
+<p>As casas do Ultimate são pequenas na tela do celular. O segundo toque confirma a jogada e evita marcar a casa errada.</p>
+<h3>Quem começa?</h3>
+<p>O ✕ começa, e a cada nova partida os jogadores trocam de marca.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/totens/">Velha de Totens</a>, <a href="/jogos/quatro/">Quatro em Linha</a>, <a href="/jogos/pontinhos/">Pontinhos</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
 </body>
 </html>

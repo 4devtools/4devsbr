@@ -1,0 +1,61 @@
+/* Estilos do afinador e do metrônomo (categoria Música e Áudio). Usa as variáveis de /css/site.css. */
+.app-wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.app-title{margin:0 0 4px;color:var(--dark);font-size:1.8rem;text-align:center}
+.app-sub{margin:0 auto 18px;color:var(--muted);text-align:center;max-width:600px}
+.app{background:#14202c;color:#e8eef5;border-radius:16px;padding:22px 20px;box-shadow:0 6px 24px rgba(20,40,60,.18)}
+.app button,.app select,.app input{font:inherit}
+.app .bt{border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;background:#2a3a4b;color:#e8eef5;touch-action:manipulation}
+.app .bt:hover{background:#34475b}
+.app .bt.pri{background:var(--pri);color:#062b23}
+.app .bt.pri:hover{background:#2fd3b2}
+.app .bt.on,.app .bt.on:hover{background:#e0574f;color:#fff}
+.app .bt:disabled{opacity:.45;cursor:default}
+.app select,.app input[type=number]{background:#22313f;color:#e8eef5;border:1px solid #3a4d61;border-radius:8px;padding:8px 10px}
+.app label{color:#a9b8c8;font-size:.9rem}
+.app .linha{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:12px 0}
+.app .campo{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.app .aviso{color:#ffb4a9;text-align:center;min-height:1.4em;margin:8px 0 0;font-size:.95rem}
+.app .dica{color:#8ea0b3;text-align:center;font-size:.85rem;margin:10px 0 0}
+.app input[type=range]{width:100%;accent-color:var(--pri)}
+.app input[type=checkbox]{accent-color:var(--pri);width:18px;height:18px}
+.app .chk{display:flex;align-items:center;gap:8px;color:#cdd8e4}
+.guia-app{margin-top:28px}
+.guia-app h3{margin:16px 0 4px;color:var(--dark)}
+.guia-app table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:.95rem}
+.guia-app th,.guia-app td{border:1px solid var(--border);padding:6px 10px;text-align:left}
+.guia-app th{background:#f0f4f8}
+kbd{background:#eef2f7;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:.85em}
+
+/* ---------- afinador ---------- */
+.af-nota{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:6px 0 0;min-height:96px}
+.af-nota b{font-size:5rem;line-height:1;font-weight:800;letter-spacing:-1px}
+.af-nota small{font-size:1.6rem;color:#8ea0b3;font-weight:700}
+.af-nota .sust{font-size:2.4rem;align-self:flex-start;margin-top:6px}
+.af-info{text-align:center;color:#a9b8c8;font-variant-numeric:tabular-nums;margin:2px 0 10px;min-height:1.5em}
+.af-gauge{display:block;width:100%;max-width:520px;margin:0 auto}
+.af-estado{text-align:center;font-weight:800;font-size:1.15rem;min-height:1.6em;margin:4px 0}
+.af-estado.ok{color:#3ddc97}.af-estado.baixo,.af-estado.alto{color:#ffb547}
+.af-cordas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 4px}
+.af-cordas button{min-width:62px;border:2px solid #3a4d61;background:#1c2a38;color:#e8eef5;border-radius:12px;padding:8px 10px;font-weight:700;cursor:pointer}
+.af-cordas button small{display:block;font-weight:500;color:#8ea0b3;font-size:.72rem}
+.af-cordas button.perto{border-color:#ffb547}
+.af-cordas button.certa{border-color:#3ddc97;background:#163a2c}
+
+/* ---------- metrônomo ---------- */
+.me-bpm{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0}
+.me-bpm output{font-size:4.6rem;font-weight:800;line-height:1;min-width:3ch;text-align:center;font-variant-numeric:tabular-nums}
+.me-bpm .bt{font-size:1.3rem;padding:10px 16px}
+.me-nome{text-align:center;color:#a9b8c8;margin:0 0 8px;font-style:italic}
+.me-batidas{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0}
+.me-batidas span{width:34px;height:34px;border-radius:50%;background:#2a3a4b;border:2px solid #3a4d61;transition:transform .06s}
+.me-batidas span.acento{border-color:var(--pri)}
+.me-batidas span.mudo{opacity:.35}
+.me-batidas span.ativo{background:var(--pri);transform:scale(1.18)}
+.me-batidas span.acento.ativo{background:#ffb547;border-color:#ffb547}
+.me-play{font-size:1.25rem;min-width:180px}
+.me-flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;transition:opacity .12s}
+.me-flash.on{opacity:.12;transition:none}
+.me-trein{border-top:1px solid #2f4052;margin-top:16px;padding-top:12px}
+.me-trein .linha{justify-content:flex-start}
+.me-trein input[type=number]{width:76px}
+@media (max-width:520px){.af-nota b{font-size:4rem}.me-bpm output{font-size:3.6rem}}

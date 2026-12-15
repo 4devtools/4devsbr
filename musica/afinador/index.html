@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Afinador online pelo microfone – violão, guitarra, baixo, ukulele e cavaquinho – 4DevsBR</title>
+    <meta name="description" content="Afinador online e gratuito que usa o microfone do celular ou do computador: afinador cromático e afinação de violão, guitarra, baixo, ukulele, cavaquinho, violino e violoncelo, com ponteiro em cents e nota de referência.">
+    <link rel="canonical" href="https://4devsbr.com.br/musica/afinador/">
+    <meta property="og:title" content="Afinador online – 4DevsBR">
+    <meta property="og:description" content="Afine violão, guitarra, baixo, ukulele, cavaquinho e outros instrumentos pelo microfone, direto no navegador.">
+    <meta property="og:url" content="https://4devsbr.com.br/musica/afinador/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="../musica.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="app-wrap">
+        <h1 class="app-title">Afinador</h1>
+        <p class="app-sub">Toque uma corda perto do microfone. O ponteiro mostra se a nota está baixa (à esquerda), alta (à direita) ou afinada (no centro).</p>
+
+        <section class="app" aria-label="Afinador">
+            <div class="linha">
+                <div class="campo"><label for="instr">Instrumento</label><select id="instr"></select></div>
+                <div class="campo"><label for="refA">Lá de referência</label><select id="refA"></select></div>
+                <div class="campo"><label for="nomes">Nomes das notas</label>
+                    <select id="nomes"><option value="letras">C D E F G A B</option><option value="solfejo">Dó Ré Mi Fá Sol Lá Si</option></select></div>
+            </div>
+
+            <div class="af-nota" aria-live="polite"><b id="nota">–</b><span class="sust" id="sust"></span><small id="oit"></small></div>
+            <div class="af-info" id="info">Toque em Ligar o afinador</div>
+
+            <svg class="af-gauge" viewBox="0 0 400 210" aria-hidden="true">
+                <path d="M40 190 A160 160 0 0 1 360 190" fill="none" stroke="#2a3a4b" stroke-width="22" stroke-linecap="round"/>
+                <path d="M183.3 31.0 A160 160 0 0 1 216.7 31.0" fill="none" stroke="#3ddc97" stroke-width="22"/>
+                <g id="marcas" stroke="#5c7187" stroke-width="2"></g>
+                <text x="40" y="206" fill="#8ea0b3" font-size="13" text-anchor="middle">−50</text>
+                <text x="200" y="14" fill="#8ea0b3" font-size="13" text-anchor="middle">0</text>
+                <text x="360" y="206" fill="#8ea0b3" font-size="13" text-anchor="middle">+50</text>
+                <g id="ponteiro" style="transform-origin:200px 190px;transition:transform .12s linear">
+                    <line x1="200" y1="190" x2="200" y2="48" stroke="#e8eef5" stroke-width="4" stroke-linecap="round"/>
+                </g>
+                <circle cx="200" cy="190" r="10" fill="#e8eef5"/>
+            </svg>
+            <div class="af-estado" id="estado"></div>
+
+            <div class="af-cordas" id="cordas"></div>
+
+            <div class="linha">
+                <button type="button" class="bt pri" id="btnLigar">🎤 Ligar o afinador</button>
+                <button type="button" class="bt" id="btnRef">🔊 Tocar Lá (A4)</button>
+            </div>
+            <p class="aviso" id="aviso"></p>
+            <p class="dica">Toque numa corda acima para ouvir a nota de referência e travar o afinador nela. Toque de novo para voltar ao modo automático.</p>
+        </section>
+
+        <article class="article guia-app">
+            <h2>Como usar o afinador</h2>
+            <ol>
+                <li>Toque em <b>Ligar o afinador</b> e permita o acesso ao microfone quando o navegador pedir.</li>
+                <li>Escolha o <b>instrumento</b>. No modo <b>Cromático</b>, o afinador reconhece qualquer nota; nos outros, ele mostra as cordas do instrumento e destaca a corda mais próxima do som que você tocou.</li>
+                <li>Toque <b>uma corda de cada vez</b>, deixando as outras em silêncio, e mantenha o instrumento a uns 20 a 50 cm do microfone.</li>
+                <li>Se o ponteiro ficar à esquerda, a nota está <b>baixa</b>: aperte a tarraxa para esticar a corda. À direita, a nota está <b>alta</b>: afrouxe. Quando o ponteiro chegar à faixa verde e aparecer <b>Afinado</b>, passe para a próxima corda.</li>
+            </ol>
+            <p>Dica de luthier: é mais fácil e mais estável afinar <b>subindo</b> até a nota. Se passou do ponto, afrouxe um pouco abaixo da nota e suba de novo; assim a corda acomoda melhor na tarraxa e não desafina tão rápido.</p>
+
+            <h2>Afinações dos instrumentos</h2>
+            <p>As cordas aparecem da mais grave para a mais aguda, com o número da corda (a 1ª é a mais fina na maioria dos instrumentos).</p>
+            <table>
+                <tr><th>Instrumento</th><th>Afinação padrão</th></tr>
+                <tr><td>Violão e guitarra</td><td>E2 A2 D3 G3 B3 E4 (Mi Lá Ré Sol Si Mi)</td></tr>
+                <tr><td>Violão de 7 cordas</td><td>C2 E2 A2 D3 G3 B3 E4 (7ª corda em Dó, comum no choro e no samba)</td></tr>
+                <tr><td>Violão em Drop D</td><td>D2 A2 D3 G3 B3 E4 (6ª corda um tom abaixo)</td></tr>
+                <tr><td>Contrabaixo de 4 cordas</td><td>E1 A1 D2 G2</td></tr>
+                <tr><td>Contrabaixo de 5 cordas</td><td>B0 E1 A1 D2 G2</td></tr>
+                <tr><td>Ukulele (soprano, concerto e tenor)</td><td>G4 C4 E4 A4 (a 4ª corda é aguda)</td></tr>
+                <tr><td>Cavaquinho</td><td>D4 G4 B4 D5 (Ré Sol Si Ré)</td></tr>
+                <tr><td>Violino e bandolim</td><td>G3 D4 A4 E5 (Sol Ré Lá Mi)</td></tr>
+                <tr><td>Viola de arco</td><td>C3 G3 D4 A4</td></tr>
+                <tr><td>Violoncelo</td><td>C2 G2 D3 A3</td></tr>
+            </table>
+
+            <h2>O que são cents e o Lá de referência</h2>
+            <p>Entre duas notas vizinhas (um semitom) há <b>100 cents</b>. O ponteiro mostra de −50 a +50 cents em relação à nota mais próxima: −50 está exatamente no meio do caminho para a nota de baixo, e +50, no meio do caminho para a de cima. A faixa verde vale ±5 cents, uma diferença que a maioria das pessoas não percebe de ouvido.</p>
+            <p>O <b>Lá de referência</b> é a frequência do Lá central (A4). O padrão internacional é <b>440 Hz</b>. Algumas orquestras afinam em 442 ou 443 Hz, e há quem prefira 432 Hz. Se você vai tocar junto com um piano ou uma gravação que não está em 440, ajuste esse valor para combinar com eles.</p>
+
+            <h2>Como o afinador funciona</h2>
+            <p>O som do microfone é analisado no próprio navegador, várias vezes por segundo. O afinador procura o período que se repete na onda sonora (o método de McLeod, baseado em autocorrelação), converte esse período em frequência e calcula a nota e os cents. Ele considera a <b>frequência fundamental</b> e ignora os harmônicos, que são o motivo de afinadores mais simples às vezes mostrarem a oitava errada.</p>
+            <p>Nada é gravado e nenhum som sai do seu aparelho. Veja a <a href="/policy.html">Política de Privacidade</a>.</p>
+
+            <h2>Perguntas frequentes</h2>
+            <h3>O afinador não mostra nada. O que fazer?</h3>
+            <p>Confira se você permitiu o microfone (ícone ao lado do endereço do site), se nenhum outro aplicativo está usando o microfone e se o som está forte o bastante: toque a corda com firmeza, mais perto do aparelho.</p>
+            <h3>O ponteiro fica pulando nas cordas graves do baixo.</h3>
+            <p>Notas muito graves têm ondas longas e o microfone do celular capta pouco delas. Toque a corda com mais força, aproxime o celular do corpo do instrumento e espere um instante depois do ataque, quando a nota estabiliza. Tocar o harmônico da 12ª casa (uma oitava acima) também funciona: o afinador mostra a mesma nota.</p>
+            <h3>Funciona com guitarra ligada no amplificador?</h3>
+            <p>Sim, pelo som do amplificador. Use um timbre limpo, sem distorção nem efeitos, que deixam o reconhecimento da nota mais difícil.</p>
+            <h3>Dá para afinar em meio tom abaixo (Eb)?</h3>
+            <p>Use o modo <b>Cromático</b> e afine cada corda na nota meio tom abaixo da padrão: D#2 G#2 C#3 F#3 A#3 D#4.</p>
+        </article>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+
+<script>
+'use strict';
+(() => {
+const $ = id => document.getElementById(id);
+const LETRAS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SOLFEJO = ['Dó', 'Dó#', 'Ré', 'Ré#', 'Mi', 'Fá', 'Fá#', 'Sol', 'Sol#', 'Lá', 'Lá#', 'Si'];
+// cordas em notas MIDI, da mais grave para a mais aguda
+const INSTR = {
+  cromatico: ['Cromático (qualquer nota)', null],
+  violao: ['Violão / guitarra', [40, 45, 50, 55, 59, 64]],
+  violao7: ['Violão de 7 cordas (Dó)', [36, 40, 45, 50, 55, 59, 64]],
+  dropd: ['Violão em Drop D', [38, 45, 50, 55, 59, 64]],
+  baixo4: ['Contrabaixo 4 cordas', [28, 33, 38, 43]],
+  baixo5: ['Contrabaixo 5 cordas', [23, 28, 33, 38, 43]],
+  ukulele: ['Ukulele', [67, 60, 64, 69]],
+  cavaco: ['Cavaquinho', [62, 67, 71, 74]],
+  violino: ['Violino / bandolim', [55, 62, 69, 76]],
+  viola: ['Viola de arco', [48, 55, 62, 69]],
+  cello: ['Violoncelo', [36, 43, 50, 57]]
+};
+const PREF = 'afinador-prefs';
+const pref = Object.assign({ instr: 'violao', a4: 440, nomes: 'letras' }, JSON.parse(localStorage.getItem(PREF) || '{}'));
+const salvar = () => localStorage.setItem(PREF, JSON.stringify(pref));
+
+const selI = $('instr'), selA = $('refA'), selN = $('nomes');
+for (const [k, [n]] of Object.entries(INSTR)) selI.add(new Option(n, k));
+for (let f = 430; f <= 450; f++) selA.add(new Option(f + ' Hz' + (f === 440 ? ' (padrão)' : ''), f));
+selI.value = INSTR[pref.instr] ? pref.instr : 'violao'; selA.value = pref.a4; selN.value = pref.nomes;
+
+// marcas do mostrador: a cada 10 cents
+const marcas = $('marcas');
+for (let c = -50; c <= 50; c += 10) {
+  const a = (c / 50) * 60 * Math.PI / 180, r1 = c % 50 === 0 || c === 0 ? 132 : 140, r2 = 150;
+  const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  l.setAttribute('x1', 200 + r1 * Math.sin(a)); l.setAttribute('y1', 190 - r1 * Math.cos(a));
+  l.setAttribute('x2', 200 + r2 * Math.sin(a)); l.setAttribute('y2', 190 - r2 * Math.cos(a));
+  marcas.appendChild(l);
+}
+
+const freqDe = midi => pref.a4 * Math.pow(2, (midi - 69) / 12);
+const nomeDe = midi => (pref.nomes === 'solfejo' ? SOLFEJO : LETRAS)[((midi % 12) + 12) % 12];
+const oitavaDe = midi => Math.floor(midi / 12) - 1;
+
+let travada = null;   // índice da corda travada (ou null = automático)
+function montarCordas() {
+  const box = $('cordas'); box.innerHTML = '';
+  const cordas = INSTR[selI.value][1];
+  $('btnRef').style.display = cordas ? 'none' : '';
+  if (!cordas) return;
+  cordas.forEach((m, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `${nomeDe(m)}${oitavaDe(m)}<small>${cordas.length - i}ª corda</small>`;
+    b.onclick = () => { travada = travada === i ? null : i; tocarRef(freqDe(m)); marcarCordas(null); };
+    box.appendChild(b);
+  });
+  marcarCordas(null);
+}
+function marcarCordas(perto, afinada) {
+  [...$('cordas').children].forEach((b, i) => {
+    b.classList.toggle('perto', i === perto && !afinada);
+    b.classList.toggle('certa', i === perto && !!afinada);
+    b.style.outline = i === travada ? '2px dashed #8ea0b3' : '';
+  });
+}
+selI.onchange = () => { pref.instr = selI.value; travada = null; salvar(); montarCordas(); };
+selA.onchange = () => { pref.a4 = +selA.value; salvar(); montarCordas(); };
+selN.onchange = () => { pref.nomes = selN.value; salvar(); montarCordas(); };
+montarCordas();
+
+/* ---------- áudio ---------- */
+let ctx = null, analyser = null, stream = null, timer = null, wake = null;
+function garantirCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+function tocarRef(f) {
+  const c = garantirCtx(), t = c.currentTime;
+  const g = c.createGain(); g.connect(c.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+  g.gain.setValueAtTime(0.25, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  [[1, 1], [2, 0.35], [3, 0.15]].forEach(([h, v]) => {
+    const o = c.createOscillator(), gv = c.createGain(); gv.gain.value = v;
+    o.type = 'sine'; o.frequency.value = f * h; o.connect(gv); gv.connect(g); o.start(t); o.stop(t + 2.5);
+  });
+}
+$('btnRef').onclick = () => tocarRef(pref.a4);
+
+async function ligar() {
+  if (stream) return desligar();
+  $('aviso').textContent = '';
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador não permite usar o microfone.');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    stream = null;
+    $('aviso').textContent = e && e.name === 'NotAllowedError'
+      ? 'O acesso ao microfone foi negado. Libere o microfone nas configurações do site (ícone ao lado do endereço) e tente de novo.'
+      : 'Não foi possível usar o microfone: ' + (e.message || e);
+    return;
+  }
+  const c = garantirCtx();
+  analyser = c.createAnalyser(); analyser.fftSize = 4096;
+  c.createMediaStreamSource(stream).connect(analyser);
+  buf = new Float32Array(analyser.fftSize);
+  $('btnLigar').textContent = '⏹ Desligar'; $('btnLigar').classList.add('on');
+  $('info').textContent = 'Ouvindo… toque uma nota';
+  timer = setInterval(analisar, 70);
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* opcional */ }
+}
+function desligar() {
+  clearInterval(timer); timer = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; analyser = null; hist = [];
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+  $('btnLigar').textContent = '🎤 Ligar o afinador'; $('btnLigar').classList.remove('on');
+  mostrar(null); $('info').textContent = 'Afinador desligado';
+}
+$('btnLigar').onclick = ligar;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && stream && !wake && navigator.wakeLock) {
+    try { wake = await navigator.wakeLock.request('screen'); } catch (e) { /* opcional */ }
+  }
+});
+
+/* ---------- detecção da frequência (método de McLeod, NSDF) ---------- */
+let buf = null, hist = [], silencio = 0;
+function detectar(x, sr) {
+  // reduz para ~24 kHz (média de 2 amostras) para acelerar a conta
+  let n = x.length, d = x;
+  if (sr > 32000) { n = x.length >> 1; d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (x[2 * i] + x[2 * i + 1]) / 2; sr /= 2; }
+  let rms = 0; for (let i = 0; i < n; i++) rms += d[i] * d[i];
+  rms = Math.sqrt(rms / n);
+  if (rms < 0.006) return null;
+  const minLag = Math.floor(sr / 1400), maxLag = Math.min(Math.ceil(sr / 28), n >> 1);
+  const nsdf = new Float32Array(maxLag + 1);
+  let m = 0; for (let i = 0; i < n; i++) m += 2 * d[i] * d[i];
+  for (let t = 1; t <= maxLag; t++) {
+    m -= d[t - 1] * d[t - 1] + d[n - t] * d[n - t];
+    if (t < minLag) continue;
+    let r = 0; for (let i = 0, L = n - t; i < L; i++) r += d[i] * d[i + t];
+    nsdf[t] = m > 0 ? 2 * r / m : 0;
+  }
+  // máximos de cada trecho positivo, depois do primeiro cruzamento por zero
+  const picos = []; let t = minLag;
+  while (t < maxLag && nsdf[t] > 0) t++;
+  while (t < maxLag) {
+    while (t < maxLag && nsdf[t] <= 0) t++;
+    let melhor = -1;
+    while (t < maxLag && nsdf[t] > 0) { if (melhor < 0 || nsdf[t] > nsdf[melhor]) melhor = t; t++; }
+    if (melhor > 0) picos.push(melhor);
+  }
+  if (!picos.length) return null;
+  let max = 0; for (const p of picos) max = Math.max(max, nsdf[p]);
+  if (max < 0.6) return null;
+  const p = picos.find(q => nsdf[q] >= 0.9 * max);
+  // interpolação parabólica
+  const a = nsdf[p - 1], b = nsdf[p], c = nsdf[p + 1] || 0;
+  const den = a - 2 * b + c, desloc = den ? 0.5 * (a - c) / den : 0;
+  return sr / (p + desloc);
+}
+
+function analisar() {
+  if (!analyser) return;
+  analyser.getFloatTimeDomainData(buf);
+  const f = detectar(buf, ctx.sampleRate);
+  if (!f || f < 25 || f > 1500) {
+    if (++silencio > 12) { hist = []; mostrar(null); }
+    return;
+  }
+  silencio = 0;
+  // mediana das últimas leituras; troca de nota (mais de 60 cents) recomeça o histórico
+  if (hist.length && Math.abs(1200 * Math.log2(f / mediana(hist))) > 60) hist = [];
+  hist.push(f); if (hist.length > 5) hist.shift();
+  mostrar(hist.length >= 2 ? mediana(hist) : null, f);
+}
+const mediana = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+
+function mostrar(f) {
+  const pont = $('ponteiro'), est = $('estado');
+  if (!f) {
+    $('nota').textContent = '–'; $('sust').textContent = ''; $('oit').textContent = '';
+    if (stream) $('info').textContent = 'Ouvindo… toque uma nota';
+    pont.style.transform = 'rotate(0deg)'; pont.style.opacity = .35;
+    est.textContent = ''; est.className = 'af-estado'; marcarCordas(null);
+    return;
+  }
+  const midiF = 69 + 12 * Math.log2(f / pref.a4);
+  let alvo = Math.round(midiF), corda = null;
+  const cordas = INSTR[selI.value][1];
+  if (cordas) {
+    if (travada !== null && cordas[travada] !== undefined) corda = travada;
+    else { corda = 0; cordas.forEach((m, i) => { if (Math.abs(m - midiF) < Math.abs(cordas[corda] - midiF)) corda = i; }); }
+    alvo = cordas[corda];
+  }
+  const cents = (midiF - alvo) * 100;
+  const tocada = Math.round(midiF), nome = nomeDe(tocada);
+  $('nota').textContent = nome.replace('#', ''); $('sust').textContent = nome.includes('#') ? '♯' : ''; $('oit').textContent = oitavaDe(tocada);
+  $('info').textContent = `${f.toFixed(1)} Hz · alvo ${nomeDe(alvo)}${oitavaDe(alvo)} (${freqDe(alvo).toFixed(1)} Hz) · ${cents >= 0 ? '+' : '−'}${Math.abs(cents).toFixed(0)} cents`;
+  const lim = Math.max(-50, Math.min(50, cents));
+  pont.style.opacity = 1; pont.style.transform = `rotate(${(lim / 50) * 60}deg)`;
+  const ok = Math.abs(cents) <= 5;
+  if (ok) { est.textContent = '✓ Afinado'; est.className = 'af-estado ok'; }
+  else if (cents < 0) { est.textContent = cents < -50 ? '▲ Muito baixo: aperte' : '▲ Baixo: aperte um pouco'; est.className = 'af-estado baixo'; }
+  else { est.textContent = cents > 50 ? '▼ Muito alto: afrouxe' : '▼ Alto: afrouxe um pouco'; est.className = 'af-estado alto'; }
+  marcarCordas(corda, ok);
+}
+mostrar(null);
+})();
+</script>
+</body>
+</html>

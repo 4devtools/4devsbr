@@ -170,12 +170,23 @@
     (function () {
         if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('/jogos/sw.js').catch(function () {}); });
         var box = document.getElementById('instalar'), btn = document.getElementById('btnInstalar'), ajuda = document.getElementById('instAjuda');
-        var app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        var app = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui)').matches || navigator.standalone === true;
         var pedido = null, ua = navigator.userAgent;
         var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         function msg(html) { ajuda.innerHTML = html; ajuda.hidden = false; }
         function instalado() { btn.hidden = true; msg('<p class="ok">✔ Aplicativo instalado. Procure o ícone “Jogos” na tela inicial ou no menu de aplicativos.</p>'); }
-        if (app) { box.hidden = true; return; }
+        if (app) {
+            box.hidden = true;
+            // volta a janela para a largura de antes de abrir um jogo (os jogos estreitam a janela no computador)
+            try {
+                var j = JSON.parse(localStorage.getItem('jogos-janela') || 'null');
+                if (j && innerWidth < 700 && !matchMedia('(pointer: coarse)').matches) {
+                    localStorage.removeItem('jogos-janela');
+                    resizeTo(j.w, j.h); moveTo(j.x, j.y);
+                }
+            } catch (e) {}
+            return;
+        }
         addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; ajuda.hidden = true; });
         addEventListener('appinstalled', function () { pedido = null; instalado(); });
         btn.addEventListener('click', function () {

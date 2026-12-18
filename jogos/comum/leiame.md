@@ -102,3 +102,6 @@ abaixo do menu e o esconde na sala, na partida e no ranking. Ao mudar regras, op
 - O kit mostra “‹ Todos os jogos” e “🎲 Trocar de jogo” no topo do menu e “🎲 Jogos” na partida, que abrem o seletor
   (`LISTA` em `kit.js`, na mesma ordem da página `/jogos/`; jogo novo entra lá também). Sair online pede confirmação e
   avisa a sala; no mesmo celular ou contra o computador a partida fica guardada nesta janela.
+- No aplicativo instalado no computador, o kit estreita a janela do jogo para a largura do tabuleiro (`janelaEstreita`,
+  com `resizeTo`/`moveTo`) e guarda o tamanho anterior em `localStorage['jogos-janela']`; a página `/jogos/` devolve
+  esse tamanho ao voltar para a lista. No celular e no navegador comum nada muda.

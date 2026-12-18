@@ -92,6 +92,18 @@ details p{margin:4px 0}
 .tbar div{height:100%;width:100%;background:var(--accent);transition:width .2s linear,background .3s}
 .tbar div.low{background:var(--danger)}
 .result{background:var(--card);border-radius:12px;padding:8px 12px}
+/* barra do menu e seletor "🎲 Jogos" */
+.kbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kbar a{color:var(--pri);font-weight:600;text-decoration:none;font-size:.95rem}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.jgrid a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;background:var(--soft);
+  color:var(--text);text-decoration:none;font-size:.8rem;font-weight:600;text-align:center;line-height:1.2;border:2px solid transparent}
+.jgrid a:hover{border-color:var(--line)}
+.jgrid a.on{border-color:var(--accent);background:var(--sel)}
+.jgrid img{width:48px;height:48px;border-radius:10px}
+.jall{flex:1;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--pri);color:#fff;
+  font-weight:600;text-decoration:none;padding:14px 16px}
+#gamesModal .row button{flex:1}
 /* conta: apelido protegido */
 .acct{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 10px;flex-wrap:wrap}
 .acct .ok{color:#1d8a4a;font-weight:700;font-size:.9rem}

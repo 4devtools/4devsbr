@@ -321,6 +321,7 @@ function onTap(x, y) {
 /* ================= JOGO ================= */
 function endTurn(S) { S.turn = 1 - S.turn; S.stage = 'roll'; S.dice = []; S.tm = []; S.ts = null; }
 Kit.start({
+  regrasNoJogo: true,
   id: 'gamao', nome: 'Gamão', sub: 'Role os dados e retire suas 15 peças primeiro · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   howto: `<ul>

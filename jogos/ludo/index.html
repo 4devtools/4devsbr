@@ -261,6 +261,7 @@ function onTap(x, y) {
 
 /* ================= JOGO ================= */
 Kit.start({
+  regrasNoJogo: true,
   id: 'ludo', nome: 'Ludo', sub: 'De 2 a 4 jogadores · online, no mesmo celular ou contra o computador',
   players: { min: 2, max: 4 },
   options: [
@@ -271,6 +272,7 @@ Kit.start({
     <li>Toque no <b>dado</b> (centro do tabuleiro) e depois no peão que vai andar. Se só houver uma opção, ele anda sozinho.</li>
     <li>Para sair da base é preciso tirar <b>6</b> (ou 1 ou 6, se a sala escolher).</li>
     <li>Tirou <b>6</b>, joga de novo. Três 6 seguidos: perde a vez.</li>
+    <li>Capturar um peão ou levar um peão ao centro também dá direito a <b>jogar de novo</b> (pode ser desligado em <b>Regras da partida</b>).</li>
     <li>Parar numa casa com peão adversário o <b>captura</b>: ele volta para a base. Nas casas com estrela e nas casas de saída ninguém é capturado.</li>
     <li>Depois de dar a volta, o peão entra na reta da sua cor; para chegar ao centro é preciso o número exato.</li>
     <li>Vence quem levar os 4 peões ao centro primeiro.</li></ul>`,

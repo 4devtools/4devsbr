@@ -249,6 +249,7 @@ function onTap(x, y) {
 
 /* ================= JOGO ================= */
 Kit.start({
+  regrasNoJogo: true,
   id: 'velha', nome: 'Jogo da Velha', sub: 'Clássico 3×3 ou Ultimate (9 em 1) · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   options: [{ id: 'modo', label: 'Modo', type: 'select', def: 'classico',

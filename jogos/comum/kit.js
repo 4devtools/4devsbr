@@ -62,6 +62,20 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const gidNew = () => Math.random().toString(36).slice(2, 8);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// No aplicativo instalado no computador, a janela do jogo fica estreita, na largura do tabuleiro.
+// O tamanho anterior fica em localStorage ('jogos-janela') e a página /jogos/ o devolve ao voltar para a lista.
+function janelaEstreita() {
+  const app = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui)').matches;
+  if (!app || matchMedia('(pointer: coarse)').matches || innerWidth <= 720) return;
+  try {
+    const w = outerWidth, x = screenX;
+    localStorage.setItem('jogos-janela', JSON.stringify({ x, y: screenY, w, h: outerHeight }));
+    const nw = 640 + Math.max(0, outerWidth - innerWidth);
+    resizeTo(nw, outerHeight);
+    moveTo(Math.max(screen.availLeft || 0, x + Math.round((w - nw) / 2)), screenY);
+  } catch (e) {}
+}
+
 function start(G) {
   const $ = id => document.getElementById(id);
   const MIN = G.players.min || 2, MAX = G.players.max || 2;
@@ -1186,6 +1200,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
   if ($('cpuN')) $('cpuN').value = Math.min(CPU.opponents, Math.max(1, loadPrefs().cpuN || 1));
   buildLocalPlayers();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/jogos/sw.js').catch(() => {});
+  janelaEstreita();
   const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
   const param = new URLSearchParams(location.search).get('sala');
   if (saved && (saved.mode === 'local' || saved.mode === 'cpu') && saved.S) { mode = saved.mode; me = 0; S = saved.S; render(); return; }

@@ -1119,7 +1119,8 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     rulesOpen = on;
     $('rulesModal').classList.toggle('hidden', !on);
     if (on) { $('rulesModal').scrollTop = 0;
-      $('rulesPause').textContent = playing() && (S.opt.tlimit || 0) ? '⏱ O tempo da jogada fica parado enquanto você lê, e o tabuleiro fica escondido.' : ''; }
+      $('rulesPause').textContent = !playing() ? '' : S.clock ? '⏱ O relógio da partida continua correndo enquanto você lê.'
+        : (S.opt.tlimit || 0) ? '⏱ O tempo da jogada fica parado enquanto você lê, e o tabuleiro fica escondido.' : ''; }
     if (mode === 'host' && S && S.phase !== 'lobby') setLendo(me, on);
     else { rulesSent = null; syncRules(); render(); }
   }

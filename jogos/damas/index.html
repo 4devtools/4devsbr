@@ -270,6 +270,7 @@ function onTap(sq, api) {
 
 /* ================= JOGO ================= */
 Kit.start({
+  regrasNoJogo: true,
   id: 'damas', nome: 'Damas', sub: 'Regras brasileiras · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   options: [{ id: 'captura', label: 'Captura', type: 'select', def: 'obrigatoria',

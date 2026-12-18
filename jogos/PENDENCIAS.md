@@ -4,8 +4,8 @@
       (texto de apresentação/regras em cada jogo e na página /jogos/), para reaproveitar o conteúdo.
 - [ ] Definir os títulos das publicações do blog.
 - [x] Trilha e Wall Go migrados para o kit comum (com o botão “Esse apelido é meu!”).
-- [ ] “Como jogar” durante a partida (regrasNoJogo no kit): em teste na Velha de Totens; se aprovado, ligar nos demais jogos
-      (revisar o howto de cada um, que passa a ser lido também no meio da partida).
+- [x] “Como jogar” durante a partida (regrasNoJogo no kit) ligado em todos os jogos, com o howto de cada um revisado.
+- [x] Aplicativo instalável “Jogos de Tabuleiro” (página /jogos/) e seletor “🎲 Jogos” dentro dos jogos.
 - [x] Velha de Totens: regras revistas com o usuário (altura 3, colocar até 3 de uma vez, N+2 totens, movimento para casa vizinha, empate com duas linhas, botões Confirmar/Cancelar).
 - [x] Xadrez (fase 1): regras completas, motor próprio em Web Worker (5 níveis), livro de aberturas com nomes,
       dica/desfazer contra o computador, relógio de partida, Abandonar/Propor empate e ranking resumido no kit.

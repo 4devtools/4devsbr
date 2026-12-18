@@ -478,6 +478,7 @@ async function copyPgn() {
 
 /* ================= JOGO ================= */
 Kit.start({
+  regrasNoJogo: true,
   id: 'xadrez', nome: 'Xadrez', sub: 'Com um amigo ou contra o computador, do iniciante ao mestre',
   players: { min: 2, max: 2 },
   relogio: true, relogioDef: '10+0', abandono: true,
@@ -488,7 +489,7 @@ Kit.start({
     <li><b>Roque</b>: o rei anda 2 casas na direção da torre, que passa para o outro lado dele. Vale se nenhum dos dois se moveu, não há peças entre eles e o rei não está, não passa nem termina em xeque.</li>
     <li><b>En passant</b>: o peão que avança 2 casas e para ao lado de um peão adversário pode ser capturado por ele como se tivesse andado só 1, mas só no lance seguinte.</li>
     <li><b>Empates</b>: afogamento (sem lances e sem xeque), material insuficiente, mesma posição 3 vezes, 50 lances sem captura nem lance de peão, ou empate combinado.</li>
-    <li><b>Relógio</b>: o tempo de cada um só corre na sua vez; quem zerar perde. No “+2 s”, cada lance devolve 2 segundos.</li>
+    <li><b>Relógio</b>: o tempo de cada um só corre na sua vez; quem zerar perde. Nos relógios com acréscimo (ex.: “3 min + 2 s”), cada lance soma esses segundos ao seu tempo.</li>
     <li>Para jogar: toque na peça e no destino, ou arraste. No computador, o botão direito desenha setas e círculos. Os botões ◀ ▶ reveem a partida, e 📋 PGN copia a partida para analisar em outros sites.</li>
     <li>Contra o computador, 💡 Dica e ↩ Desfazer ajudam a aprender, mas a partida deixa de valer pontos.</li></ul>`,
   color: (S, i) => colorOf(S, i) === 0 ? '#f4f1ea' : '#1d1d1d',

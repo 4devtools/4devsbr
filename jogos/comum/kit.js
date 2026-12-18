@@ -28,6 +28,10 @@ const FB_DATABASE = '(default)';
 const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
 // jogos com perfil no Firestore (para apagar os dados e atualizar o apelido protegido em todos)
 const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez'];
+// lista do seletor "🎲 Jogos" (mesma ordem da página /jogos/)
+const LISTA = [['xadrez', 'Xadrez'], ['hex', 'Hex'], ['gamao', 'Gamão'], ['mancala', 'Mancala'], ['pontinhos', 'Pontinhos'],
+  ['batalha', 'Batalha Naval'], ['reversi', 'Reversi'], ['quatro', 'Quatro em Linha'], ['wallgo', 'Wall Go'], ['velha', 'Jogo da Velha'],
+  ['totens', 'Velha de Totens'], ['ludo', 'Ludo'], ['damas', 'Damas'], ['trilha', 'Trilha']];
 // chave do apelido: minúsculas, sem acento, espaços simples (a mesma conta é feita nas regras do Firestore)
 const norm = a => String(a || '').toLowerCase().trim().replace(/[áàâãä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i')
   .replace(/[óòôõö]/g, 'o').replace(/[úùûü]/g, 'u').replace(/ç/g, 'c').replace(/ñ/g, 'n').replace(/\s+/g, ' ').replace(/\//g, '_');
@@ -71,6 +75,7 @@ function start(G) {
   const app = document.createElement('div'); app.id = 'app'; document.body.prepend(app);
   app.innerHTML = `
 <div id="menu" class="screen">
+  <div class="kbar"><a href="/jogos/">‹ Todos os jogos</a><button type="button" class="small sec" id="btnJogos">🎲 Trocar de jogo</button></div>
   <div class="center"><h1>${G.nome}</h1><p class="sub">${G.sub || ''}</p></div>
   <div class="card"><h2>Seu perfil</h2>
     <label class="field" for="inNick">Apelido</label>
@@ -134,12 +139,18 @@ function start(G) {
   ${G.abandono ? `<div class="row hidden" id="kitAct"><button class="sec small" style="flex:1" id="btnResign">🏳 Abandonar</button>
     <button class="sec small" style="flex:1" id="btnDraw">🤝 Propor empate</button></div>` : ''}
   <div class="row"><button class="sec small" style="flex:1" id="btnNew">Nova partida</button>
-    <button class="sec small" style="flex:1" id="btnExit">Sair</button></div>
+    <button class="sec small" style="flex:1" id="btnExit">Sair</button>
+    <button class="sec small" style="flex:1" id="btnJogos2">🎲 Jogos</button></div>
   ${G.regrasNoJogo ? '<button class="sec small" id="btnRules">📖 Como jogar</button>' : ''}
 </div>
 ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:var(--bg)"><div class="card"><h2>📖 Como jogar</h2>
   <p class="field" id="rulesPause" style="margin:0 0 8px"></p>${G.howto || ''}<div class="gap"></div>
   <button id="btnRulesClose">Voltar ao jogo</button></div></div>` : ''}
+<div id="gamesModal" class="modal hidden"><div class="card"><h2>🎲 Escolher jogo</h2>
+  <div class="jgrid">${LISTA.map(([id, nome]) => `<a href="/jogos/${id}/" data-jogo="${id}"${id === G.id ? ' class="on" aria-current="page"' : ''}>
+    <img src="/jogos/${id}/icon.svg" alt="" width="48" height="48"><span>${nome}</span></a>`).join('')}</div>
+  <div class="gap"></div><div class="row"><a class="jall" href="/jogos/" data-jogo="">Todos os jogos</a>
+  <button class="sec" id="btnJogosClose">Fechar</button></div></div></div>
 <div class="toast" id="toast"></div>`;
 
   /* ---------- estado ---------- */
@@ -441,6 +452,22 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     S = L; G.view.reset && G.view.reset(); changed();
   };
   $('btnExit').onclick = () => { if (confirm('Sair do jogo?')) leave(); };
+  /* seletor de jogos: volta para /jogos/ ou abre outro jogo */
+  const jogosModal = on => $('gamesModal').classList.toggle('hidden', !on);
+  $('btnJogos').onclick = $('btnJogos2').onclick = () => jogosModal(true);
+  $('btnJogosClose').onclick = () => jogosModal(false);
+  $('gamesModal').addEventListener('click', e => { if (e.target.id === 'gamesModal') jogosModal(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') jogosModal(false); });
+  $('gamesModal').querySelectorAll('a[data-jogo]').forEach(a => a.addEventListener('click', e => {
+    const id = a.dataset.jogo;
+    if (id === G.id) { e.preventDefault(); jogosModal(false); return; }
+    const destino = id ? 'abrir ' + (LISTA.find(x => x[0] === id) || [, id])[1] : 'ver todos os jogos';
+    if (mode === 'host' || mode === 'guest') {
+      if (!confirm(`Sair da sala online para ${destino}?`)) { e.preventDefault(); return; }
+      leave();
+    } else if (playing() && S.lances > 0
+      && !confirm(`Sair da partida para ${destino}? Ela fica guardada: se voltar para ${G.nome} nesta janela, continua de onde parou.`)) e.preventDefault();
+  }));
   $('btnCancel').onclick = leave;
   function leave() {
     try { if (mode === 'guest' && hostConn && hostConn.open) hostConn.send({ t: 'bye' }); } catch (e) {}
@@ -1158,6 +1185,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
   if ($('locN')) $('locN').value = Math.min(MAX, Math.max(MIN, loadPrefs().locN));
   if ($('cpuN')) $('cpuN').value = Math.min(CPU.opponents, Math.max(1, loadPrefs().cpuN || 1));
   buildLocalPlayers();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/jogos/sw.js').catch(() => {});
   const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
   const param = new URLSearchParams(location.search).get('sala');
   if (saved && (saved.mode === 'local' || saved.mode === 'cpu') && saved.S) { mode = saved.mode; me = 0; S = saved.S; render(); return; }

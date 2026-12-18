@@ -91,3 +91,14 @@ Cada `index.html` de jogo tem, antes de `</body>`, um bloco entre `<!-- guia:ini
 um `<article class="guia">` (sobre o jogo, como jogar aqui, regras, dicas, perguntas frequentes) e o rodapé do site.
 É texto em HTML puro para leitores e buscadores (o menu do kit é montado por JavaScript). O `kit.css` mostra o guia
 abaixo do menu e o esconde na sala, na partida e no ranking. Ao mudar regras, opções ou níveis, revise também o guia.
+
+## Aplicativo “Jogos de Tabuleiro” e botão 🎲 Jogos
+
+- `jogos/manifest.json` (escopo `/jogos/`), `jogos/sw.js` e os ícones `jogos/icon*.png`, `apple-touch-icon.png` e `icon.svg`
+  fazem da página `/jogos/` um aplicativo instalável com todos os jogos. O botão “Instalar o aplicativo” da página usa o
+  `beforeinstallprompt` (Chrome, Edge, Android) e, onde ele não existe (iPhone, Safari, Firefox), mostra as instruções.
+- O service worker é “rede primeiro”: só usa a cópia guardada sem internet, e não mexe em pedidos para outros domínios.
+  Ele é registrado pela página `/jogos/` e pelo kit. Para limpar o cache antigo, troque `CACHE` em `sw.js`.
+- O kit mostra “‹ Todos os jogos” e “🎲 Trocar de jogo” no topo do menu e “🎲 Jogos” na partida, que abrem o seletor
+  (`LISTA` em `kit.js`, na mesma ordem da página `/jogos/`; jogo novo entra lá também). Sair online pede confirmação e
+  avisa a sala; no mesmo celular ou contra o computador a partida fica guardada nesta janela.

@@ -1,0 +1,40 @@
+<!-- Título: Ferramentas online para desenvolvedores: JSON, XML, SQL e JOLT
+     Marcadores: ferramentas, desenvolvedores, json, xml, sql, jolt
+     Página: https://4devsbr.com.br/ferramentas/
+-->
+<p>As <b>ferramentas para desenvolvedores do 4DevsBR</b> formatam, validam, convertem e transformam dados direto no navegador. São para quem recebe um JSON numa linha só, um XML com erro ou uma consulta SQL ilegível e quer resolver em segundos, sem cadastro, sem instalar nada e sem enviar o conteúdo para servidores.</p>
+
+<p style="text-align:center"><a href="https://4devsbr.com.br/ferramentas/" style="display:inline-block;padding:12px 22px;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold;background:#1e6fd9">Abrir as ferramentas</a></p>
+
+<h3>As ferramentas</h3>
+<ul>
+  <li><a href="https://4devsbr.com.br/ferramentas/jsonformatter/"><b>Formatador e Validador de JSON</b></a>: indenta, valida, minifica e converte JSON para XML, CSV e YAML. Mostra a linha do erro e trabalha com várias abas.</li>
+  <li><a href="https://4devsbr.com.br/ferramentas/xmlformatter/"><b>Formatador e Validador de XML</b></a>: indenta e valida XML com a linha e a coluna do erro, mostra o documento em árvore, minifica e converte para JSON.</li>
+  <li><a href="https://4devsbr.com.br/ferramentas/sqlformatter/"><b>Formatador de SQL</b></a>: deixa consultas legíveis nos estilos blocos, rio, vírgula à esquerda ou tabular, mantendo os comentários.</li>
+  <li><a href="https://4devsbr.com.br/ferramentas/4mat/"><b>Visualizador de JSON em árvore</b></a>: navega por respostas grandes de APIs numa árvore expansível para achar rápido o campo que você procura.</li>
+  <li><a href="https://4devsbr.com.br/ferramentas/jolt/"><b>JOLT Transform</b></a>: testa specs JOLT (shift, default, remove, modify, cardinality, sort) com o passo a passo de cada operação e exemplos prontos.</li>
+</ul>
+
+<h3>Qual ferramenta usar?</h3>
+<ul>
+  <li><b>JSON numa linha só</b> (log, resposta de API, mensagem de fila): use o Formatador de JSON para indentar e validar. Se ele for grande e você só quer entender a estrutura, o Visualizador em árvore abre e fecha cada nível.</li>
+  <li><b>Levar dados para uma planilha ou sistema legado</b>: o Formatador de JSON converte para CSV e XML; o Formatador de XML faz o caminho de volta, de XML para JSON.</li>
+  <li><b>XML com erro</b> (integração SOAP, NF-e, arquivo de configuração): o validador aponta a linha e a coluna da tag mal fechada ou do caractere inválido.</li>
+  <li><b>SQL gerado por ORM ou copiado de log</b>: o Formatador de SQL organiza SELECTs, JOINs e subconsultas para revisão de código e documentação.</li>
+  <li><b>Integração que transforma JSON com JOLT</b> (Digibee, Apache NiFi, aplicações Java): o JOLT Transform mostra o resultado de cada operação da spec, o que ajuda a achar onde a transformação sai errada.</li>
+</ul>
+
+<h3>Formatar, validar, minificar e converter</h3>
+<p><b>Formatar</b> acrescenta quebras de linha e espaços para o conteúdo ficar legível. <b>Validar</b> confere a sintaxe do formato, como aspas duplas no JSON ou tags fechadas no XML. <b>Minificar</b> faz o contrário de formatar: tira os espaços desnecessários para o conteúdo ficar menor. <b>Converter</b> muda o formato mantendo os dados, por exemplo de JSON para YAML. Nenhuma dessas operações muda os valores; a exceção é o JOLT, que existe justamente para transformar a estrutura dos dados.</p>
+<pre>{"id":1,"nome":"Ana","ativo":true}</pre>
+<p>formatado fica:</p>
+<pre>{
+  "id": 1,
+  "nome": "Ana",
+  "ativo": true
+}</pre>
+
+<h3>Seus dados ficam no seu navegador</h3>
+<p>Todo o trabalho é feito em JavaScript no seu próprio aparelho: o JSON, o XML ou o SQL que você cola não é enviado para os servidores do 4DevsBR. Mesmo assim, evite colar senhas, tokens e dados pessoais em qualquer site.</p>
+
+<p>Quer uma pausa? Veja também os aplicativos de <a href="https://4devsbr.com.br/musica/">Música e Áudio</a> e os <a href="https://4devsbr.com.br/jogos/">jogos de tabuleiro</a>.</p>

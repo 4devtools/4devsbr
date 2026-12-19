@@ -6,7 +6,10 @@ manual, pelo painel do Blogger.
 
 Para cada arquivo _blog/posts/*.html:
   - já existe rascunho desta página  -> atualiza o rascunho (se o texto mudou);
-  - já existe post PUBLICADO          -> cria/atualiza o rascunho
+  - já existe post PUBLICADO          -> se algum post publicado da página
+                                         (o original ou um "[Atualização]"
+                                         publicado) já tem este texto, nada a
+                                         fazer; senão cria/atualiza o rascunho
                                          "[Atualização] <título>" com o texto
                                          novo, para você revisar e copiar;
   - não existe nada                   -> cria um rascunho novo.
@@ -64,6 +67,11 @@ def ler_post(caminho):
         "corpo": corpo,
         "versao": versao,
     }
+
+
+def versao_de(post):
+    m = MARCA.search(post.get("content", ""))
+    return m.group(3) if m else None
 
 
 def normalizar(html):
@@ -170,12 +178,16 @@ def principal():
         p = ler_post(a)
         marca = lambda tipo: f"\n<!-- 4devsbr:{tipo}={p['pagina']} v={p['versao']} -->"
 
-        publicado = next((x for x in existentes if p["post"] and x.get("url") == p["post"]), None)
-        if not publicado:
-            publicado, _ = achar("pagina", p["pagina"], rascunho=False)
-
-        if publicado:
-            if normalizar(publicado.get("content", "")) == normalizar(p["corpo"]):
+        # Todos os posts publicados desta página: o original (pelo endereço do
+        # cabeçalho ou pela marca) e também "[Atualização]" que foram publicados.
+        # Se qualquer um já tem este texto, não há nada a enviar; sem isso, um
+        # "[Atualização]" publicado gerava um rascunho novo a cada execução.
+        publicados = [x for x in existentes if x.get("status") != "DRAFT" and (
+            (p["post"] and x.get("url") == p["post"])
+            or ((lambda m: m and m.group(2) == p["pagina"])(MARCA.search(x.get("content", "")))))]
+        if publicados:
+            if any(versao_de(x) == p["versao"] or normalizar(x.get("content", "")) == normalizar(p["corpo"])
+                   for x in publicados):
                 print(f"=   {p['arquivo']}: igual ao post publicado")
                 continue
             tipo, titulo = "atualizacao", PREFIXO_ATUALIZACAO + p["titulo"]

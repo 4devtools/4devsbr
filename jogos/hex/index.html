@@ -243,6 +243,7 @@ function onTap(x, y) {
 
 /* ================= JOGO ================= */
 Kit.start({
+  regrasNoJogo: true,
   id: 'hex', nome: 'Hex', sub: 'Ligue os dois lados da sua cor · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   options: [
@@ -251,7 +252,7 @@ Kit.start({
   howto: `<ul>
     <li>Cada um, na sua vez, pinta uma casa vazia com a sua cor.</li>
     <li>Cada jogador quer ligar as <b>duas bordas da sua cor</b> (as do vermelho ficam em lados opostos do losango, e as do azul nos outros dois) com um caminho contínuo de casas da sua cor.</li>
-    <li>Nos tabuleiros maiores, a casa é confirmada com um segundo toque.</li>
+    <li>O tabuleiro pode ser 7×7, 9×9 ou 11×11 (em <b>Regras da partida</b>). Nos tabuleiros maiores, a casa é confirmada com um segundo toque.</li>
     <li>Não existe empate: com o tabuleiro cheio, sempre alguém ligou.</li>
     <li><b>Regra da troca</b> (opcional): depois do primeiro lance, o segundo jogador pode <b>trocar</b> e ficar com aquela pedra (ela é espelhada para valer para o lado dele). Assim quem começa não joga no centro de graça.</li>
     <li>Quem começa é o vermelho; a cada nova partida as cores trocam de jogador.</li></ul>`,

@@ -1,0 +1,25 @@
+{
+  "id": "/jogos/",
+  "name": "Jogos de Tabuleiro – 4DevsBR",
+  "short_name": "Jogos",
+  "description": "Xadrez, Damas, Ludo, Gamão e outros jogos de tabuleiro para jogar com os amigos ou contra o computador",
+  "lang": "pt-BR",
+  "start_url": "/jogos/?app=1",
+  "scope": "/jogos/",
+  "display": "standalone",
+  "background_color": "#2c3e50",
+  "theme_color": "#2c3e50",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/jogos/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/jogos/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/jogos/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/jogos/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Xadrez", "url": "/jogos/xadrez/", "icons": [{ "src": "/jogos/xadrez/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Damas", "url": "/jogos/damas/", "icons": [{ "src": "/jogos/damas/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Ludo", "url": "/jogos/ludo/", "icons": [{ "src": "/jogos/ludo/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Gamão", "url": "/jogos/gamao/", "icons": [{ "src": "/jogos/gamao/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+  ]
+}

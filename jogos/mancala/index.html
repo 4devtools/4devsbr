@@ -192,6 +192,7 @@ function onTap(x, y) {
 function endBySides(S) { S.sc[0] += sideSum(S.b, 0); S.sc[1] += sideSum(S.b, 1); S.b.fill(0); decide(S); }
 function decide(S) { S.winner = S.sc[0] > S.sc[1] ? [0] : S.sc[1] > S.sc[0] ? [1] : []; }
 Kit.start({
+  regrasNoJogo: true,
   id: 'mancala', nome: 'Mancala', sub: 'Oware: semeie e capture · com um amigo ou contra o computador',
   players: { min: 2, max: 2 },
   howto: `<ul>

@@ -3,8 +3,10 @@ name: Blog - rascunhos no Blogger
 # Envia _blog/posts/*.html para o 4devsbr.blogspot.com como RASCUNHOS.
 # Nada é publicado automaticamente.
 on:
+  # Só o branch do agente: os posts atualizados ficam nele. A main guarda cópias
+  # antigas de alguns posts, e enviar a partir dela gerava rascunhos com texto velho.
   push:
-    branches: [main, claude/blog-rascunhos]
+    branches: [claude/blog-rascunhos]
     paths: ['_blog/posts/**', '_blog/publicar.py']
   workflow_dispatch:
   # Checagem semanal do token (segunda, ~08:20 BRT): se expirar, a execução
@@ -21,6 +23,8 @@ permissions:
 
 jobs:
   rascunhos:
+    # Envio só a partir do branch do agente; na main, apenas a checagem semanal do token.
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/claude/blog-rascunhos'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

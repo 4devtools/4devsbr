@@ -23,6 +23,7 @@ Kit.start({
   view: { mount(el, api), render(S, ctx), reset() }   // ctx: { me, mode, online, canAct, act(a), toast, who }
   record(S)             -> campos extras para o documento da partida (sem arrays aninhados)
   offTurn(S, i)         -> opcional: true deixa o lugar i agir fora da vez (ex.: posicionar a frota ao mesmo tempo)
+  semTempo              -> opcional: true para jogos sem vez de jogar (ex.: corrida do Tangram): sem "Tempo por jogada" nem jogada automática
   regrasNoJogo          -> opcional: true mostra o botão “📖 Como jogar” na partida: abre o howto por cima do tabuleiro,
                            para o relógio de quem tem a vez e, online, avisa o adversário (S.lendo; convidado envia {t:'rules', on}).
   mask(S, i)            -> opcional: estado que o convidado i recebe (esconde informação secreta; recebe também a sala)

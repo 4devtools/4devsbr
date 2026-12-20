@@ -152,15 +152,17 @@ const view = {
         S.players[o].avatar);
     });
     const can = ctx.canAct && S.phase === 'play';
+    // traços e pontos proporcionais à casa: até 6×6 ficam como sempre foram; nos tabuleiros maiores, mais finos
+    const k = Math.min(1, u / (800 / 6));
     for (let x = 0; x < g.E; x++) {
       const [x1, y1, x2, y2] = seg(g, x);
       if (S.e[x] >= 0) {
-        if (x === S.last) el('line', { x1, y1, x2, y2, stroke: '#fff1b8', 'stroke-width': 26, 'stroke-linecap': 'round' }, svg);
-        el('line', { x1, y1, x2, y2, stroke: COL[S.e[x]], 'stroke-width': 12, 'stroke-linecap': 'round' }, svg);
-      } else if (can) el('line', { x1, y1, x2, y2, stroke: '#e4dfee', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '2 16' }, svg);
+        if (x === S.last) el('line', { x1, y1, x2, y2, stroke: '#fff1b8', 'stroke-width': 26 * k, 'stroke-linecap': 'round' }, svg);
+        el('line', { x1, y1, x2, y2, stroke: COL[S.e[x]], 'stroke-width': 12 * k, 'stroke-linecap': 'round' }, svg);
+      } else if (can) el('line', { x1, y1, x2, y2, stroke: '#e4dfee', 'stroke-width': 6 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `${2 * k} ${16 * k}` }, svg);
     }
     for (let r = 0; r <= g.H; r++) for (let c = 0; c <= g.W; c++)
-      el('circle', { cx: M + c * u, cy: M + r * u, r: Math.max(8, 60 / Math.max(g.W, g.H)), fill: '#3b2f52' }, svg);
+      el('circle', { cx: M + c * u, cy: M + r * u, r: u * .075, fill: '#3b2f52' }, svg);
   }
 };
 function onTap(x, y) {

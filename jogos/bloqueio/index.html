@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Bloqueio online – atravesse o tabuleiro e feche o caminho dos adversários</title>
+<meta name="description" content="Bloqueio online: leve o seu peão até o outro lado do tabuleiro antes dos adversários, colocando barreiras no caminho deles. De 2 a 4 jogadores, cada um no seu celular, ou contra o computador.">
+<meta name="theme-color" content="#6b3f1f">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/bloqueio/">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<style>
+:root{ --bg:#f1ebe3; --pri:#6b3f1f; --line:#ddd0c0; --soft:#e8ddd0; }
+#bqBar{display:flex;flex-direction:column;gap:6px}
+#bqBar .row button{flex:1;padding:9px 6px;font-size:.9rem}
+#bqBar button.on{background:var(--pri);color:#fff}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+/* ================= REGRAS =================
+   Tabuleiro 9×9, casa = r*9 + c. Cada lugar tem um lado de partida (SIDES) e precisa chegar ao lado oposto.
+   Barreiras ocupam 2 casas e ficam num cruzamento (âncora r,c de 0 a 7): h[r*8+c] = barreira horizontal entre
+   as linhas r e r+1, nas colunas c e c+1; v[r*8+c] = vertical entre as colunas c e c+1, nas linhas r e r+1.
+   Valor = lugar de quem colocou, -1 = livre. Não pode cruzar nem sobrepor outra, nem fechar o caminho de ninguém.
+   Ações: { m: casa } anda (com pulo sobre peão vizinho, ou diagonal se atrás dele houver barreira/peão/borda);
+   { w: 'h'|'v', r, c } coloca barreira. Primeiro a chegar ao lado oposto vence. */
+const N = 9, A = 8, MAXLANCES = 400;
+const COL = ['#e53935', '#1e6fd9', '#2e9d4f', '#f39c12'], CNAME = ['vermelho', 'azul', 'verde', 'laranja'];
+const FAIXA = ['vermelha', 'azul', 'verde', 'laranja'];
+const SIDES = { 2: ['S', 'N'], 3: ['S', 'W', 'N'], 4: ['S', 'W', 'N', 'E'] };
+const START = { S: 8 * 9 + 4, N: 4, W: 4 * 9, E: 4 * 9 + 8 };
+const side = (S, i) => SIDES[S.np][i];
+const atGoal = (sd, i) => sd === 'S' ? i < 9 : sd === 'N' ? i >= 72 : sd === 'W' ? i % 9 === 8 : i % 9 === 0;
+const wallsFor = np => np === 2 ? 10 : 5;
+// barreira entre as linhas r e r+1 na coluna c / entre as colunas c e c+1 na linha r
+const hw = (S, r, c) => (c < A && S.h[r * A + c] >= 0) || (c > 0 && S.h[r * A + c - 1] >= 0);
+const vw = (S, r, c) => (r < A && S.v[r * A + c] >= 0) || (r > 0 && S.v[(r - 1) * A + c] >= 0);
+// vizinho na direção d (0 cima, 1 direita, 2 baixo, 3 esquerda), ou -1 (borda ou barreira)
+function step(S, i, d) {
+  const r = Math.floor(i / N), c = i % N;
+  if (d === 0) return r > 0 && !hw(S, r - 1, c) ? i - N : -1;
+  if (d === 2) return r < N - 1 && !hw(S, r, c) ? i + N : -1;
+  if (d === 1) return c < N - 1 && !vw(S, r, c) ? i + 1 : -1;
+  return c > 0 && !vw(S, r, c - 1) ? i - 1 : -1;
+}
+// distância de cada casa até o objetivo do lado sd (ignora os peões); Infinity = sem caminho
+function dmap(S, sd) {
+  const d = new Array(N * N).fill(Infinity), q = [];
+  for (let i = 0; i < N * N; i++) if (atGoal(sd, i)) { d[i] = 0; q.push(i); }
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k];
+    for (let dd = 0; dd < 4; dd++) { const j = step(S, i, dd); if (j >= 0 && d[j] === Infinity) { d[j] = d[i] + 1; q.push(j); } }
+  }
+  return d;
+}
+const dist = (S, i) => dmap(S, side(S, i))[S.pos[i]];
+function pawnMoves(S, me) {
+  const p = S.pos[me], occ = new Set(S.pos.filter((_, j) => j !== me)), out = new Set();
+  for (let d = 0; d < 4; d++) {
+    const q = step(S, p, d);
+    if (q < 0) continue;
+    if (!occ.has(q)) { out.add(q); continue; }
+    const j = step(S, q, d);                         // pulo em linha reta
+    if (j >= 0 && !occ.has(j)) { out.add(j); continue; }
+    for (const d2 of [(d + 1) % 4, (d + 3) % 4]) {   // atrás tem barreira, borda ou peão: diagonal
+      const k = step(S, q, d2);
+      if (k >= 0 && k !== p && !occ.has(k)) out.add(k);
+    }
+  }
+  return [...out];
+}
+// motivo de a barreira não valer ('' = pode)
+function wallWhy(S, o, r, c) {
+  if (!['h', 'v'].includes(o) || !Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= A || c < 0 || c >= A) return 'Posição inválida.';
+  const k = r * A + c;
+  if (S.h[k] >= 0 || S.v[k] >= 0) return 'Essa barreira cruza ou cobre outra.';
+  if (o === 'h' && ((c > 0 && S.h[k - 1] >= 0) || (c < A - 1 && S.h[k + 1] >= 0))) return 'Essa barreira cobre parte de outra.';
+  if (o === 'v' && ((r > 0 && S.v[k - A] >= 0) || (r < A - 1 && S.v[k + A] >= 0))) return 'Essa barreira cobre parte de outra.';
+  const arr = o === 'h' ? S.h : S.v;
+  arr[k] = 99;
+  const fecha = S.pos.some((p, i) => dmap(S, side(S, i))[p] === Infinity);
+  arr[k] = -1;
+  return fecha ? 'Essa barreira fecharia todo o caminho de alguém.' : '';
+}
+function nextTurn(S, actor) { S.turn = (actor + 1) % S.np; }
+
+/* ================= COMPUTADOR ================= */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3 } };
+const cloneS = S => ({ np: S.np, pos: S.pos.slice(), h: S.h.slice(), v: S.v.slice(), left: S.left.slice(), turn: S.turn });
+function doAct(T, a, actor) {                       // aplica sem validar (ação já conferida)
+  if (a.m !== undefined) T.pos[actor] = a.m;
+  else { (a.w === 'h' ? T.h : T.v)[a.r * A + a.c] = actor; T.left[actor]--; }
+  nextTurn(T, actor);
+  return T;
+}
+// casas do menor caminho do lugar i (seguindo a distância que cai de 1 em 1)
+function pathOf(S, i, dm) {
+  dm = dm || dmap(S, side(S, i));
+  const out = [S.pos[i]];
+  let p = S.pos[i];
+  while (dm[p] > 0 && dm[p] !== Infinity && out.length < 90) {
+    let nx = -1;
+    for (let d = 0; d < 4; d++) { const j = step(S, p, d); if (j >= 0 && dm[j] === dm[p] - 1) { nx = j; break; } }
+    if (nx < 0) break;
+    out.push(nx); p = nx;
+  }
+  return out;
+}
+// barreiras que cortam o menor caminho do lugar i
+function wallsOnPath(S, i, tudo) {
+  const pth = pathOf(S, i), seen = new Set(), out = [];
+  const add = (o, r, c) => { const key = o + r + ',' + c; if (r < 0 || r >= A || c < 0 || c >= A || seen.has(key)) return;
+    seen.add(key); if (!wallWhy(S, o, r, c)) out.push({ w: o, r, c }); };
+  for (let k = 0; k + 1 < pth.length; k++) {
+    const a = pth[k], b = pth[k + 1], ra = Math.floor(a / N), ca = a % N;
+    if (Math.abs(a - b) === N) { const r = Math.min(ra, Math.floor(b / N)); add('h', r, ca); add('h', r, ca - 1); }
+    else { const c = Math.min(ca, b % N); add('v', ra, c); add('v', ra - 1, c); }
+    if (k > 5 && !tudo) break;                      // o começo do caminho é o que importa
+  }
+  return out;
+}
+// nota da posição para o lugar i: (distância do adversário mais perto) − (minha distância); com 3 ou 4, os outros
+// adversários também contam um pouco, para valer a pena barrar quem está empatado na frente
+function evalFor(T, i) {
+  const di = dist(T, i);
+  if (di === 0) return 1000;
+  const ds = [];
+  let lw = 0;
+  for (let j = 0; j < T.np; j++) if (j !== i) {
+    const dj = dist(T, j);
+    if (dj === 0) return -1000;
+    ds.push(dj); lw = Math.max(lw, T.left[j]);
+  }
+  ds.sort((x, y) => x - y);
+  return ds[0] + .3 * ds.slice(1).reduce((s, d) => s + d, 0) - di + .15 * (T.left[i] - lw);
+}
+function bestSteps(S, i) {
+  const dm = dmap(S, side(S, i)), mv = pawnMoves(S, i);
+  const m = Math.min(...mv.map(x => dm[x]));
+  return mv.filter(x => dm[x] === m);
+}
+function leader(S, i) {                             // adversário mais perto de chegar
+  let b = -1, bd = Infinity;
+  for (let j = 0; j < S.np; j++) if (j !== i) { const d = dist(S, j); if (d < bd) { bd = d; b = j; } }
+  return b;
+}
+function candidates(S, i, foes) {
+  const acts = pawnMoves(S, i).map(m => ({ m }));
+  if (S.left[i] > 0) for (const j of foes) acts.push(...wallsOnPath(S, j));
+  return acts;
+}
+// 3 ou 4 jogadores: corrida. Quem joga agora chega antes de j se a sua distância for ≤ a de j (joga primeiro).
+// Sem ameaça, anda. Com ameaça, coloca a barreira que mais atrasa o adversário que chega antes (sem atrasar
+// a si mesmo), se ela render pelo menos um passo; senão, anda.
+function multiChoose(S, i, lv) {
+  const dMe = dist(S, i), ds = [];
+  for (let j = 0; j < S.np; j++) if (j !== i) ds.push([j, dist(S, j)]);
+  const threats = ds.filter(([, d]) => d < dMe).sort((x, y) => x[1] - y[1]);
+  const andar = { m: Kit.pick(bestSteps(S, i)) };
+  if (!threats.length || S.left[i] <= 0) return andar;
+  if (lv === 'medio' && Math.random() < .3) return andar;
+  const [j, dj] = threats[0];
+  let best = null, bg = 0;
+  for (const w of wallsOnPath(S, j, true)) {
+    const T = doAct(cloneS(S), w, i);
+    let g = dist(T, j) - dj - 1.2 * (dist(T, i) - dMe);
+    for (const [k, dk] of ds) if (k !== j) g += .3 * (dist(T, k) - dk);
+    g += Math.random() * .01;
+    if (g > bg) { bg = g; best = w; }
+  }
+  return best && bg >= 1 ? best : andar;
+}
+function cpuChoose(S, lv) {
+  const i = S.turn;
+  const moves = bestSteps(S, i);
+  for (const m of pawnMoves(S, i)) if (atGoal(side(S, i), m)) return { m };
+  if (lv === 'facil') {
+    if (S.left[i] > 0 && Math.random() < .25) { const ws = wallsOnPath(S, leader(S, i)); if (ws.length) return Kit.pick(ws); }
+    return { m: Math.random() < .85 ? Kit.pick(moves) : Kit.pick(pawnMoves(S, i)) };
+  }
+  if (S.np > 2) return multiChoose(S, i, lv);
+  const L = leader(S, i), foes = S.np === 2 || lv === 'medio' ? [L] : [...new Set([L, ...Array.from({ length: S.np }, (_, j) => j).filter(j => j !== i)])];
+  const acts = candidates(S, i, foes);
+  let best = null, bs = -Infinity;
+  for (const a of acts) {
+    const T = doAct(cloneS(S), a, i);
+    let sc;
+    if (lv === 'dificil' && S.np === 2) {
+      // dois lances: a melhor resposta do adversário (andar no melhor caminho ou barrar o meu)
+      const o = T.turn;
+      if (dist(T, i) === 0) sc = 1000;
+      else {
+        let worst = Infinity;
+        const rep = bestSteps(T, o).map(m => ({ m }));
+        if (T.left[o] > 0) rep.push(...wallsOnPath(T, i));
+        for (const b of rep) { const U = doAct(cloneS(T), b, o), e = evalFor(U, i); if (e < worst) worst = e; }
+        sc = worst;
+      }
+    } else sc = evalFor(T, i);
+    if (a.m !== undefined) sc += .05;                // empate: prefere andar e guardar barreiras
+    if (lv === 'medio') sc += Math.random() * .6;
+    else sc += Math.random() * .01;
+    if (sc > bs) { bs = sc; best = a; }
+  }
+  return best || { m: Kit.pick(moves) };
+}
+
+/* ================= TABULEIRO (SVG) ================= */
+const NS = 'http://www.w3.org/2000/svg', CS = 80, GP = 20, U = CS + GP, M = 34, SIZE = 2 * M + N * CS + (N - 1) * GP, MID = SIZE / 2;
+let svg, gBoard, api = null, lastS = null, lastCtx = null;
+let ui = { modo: 'andar', o: 'h', r: null, c: null };
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const cellXY = i => [M + (i % N) * U, M + Math.floor(i / N) * U];
+function wallRect(o, r, c) {
+  return o === 'h' ? { x: M + c * U, y: M + (r + 1) * U - GP, width: 2 * CS + GP, height: GP }
+                   : { x: M + (c + 1) * U - GP, y: M + r * U, width: GP, height: 2 * CS + GP };
+}
+// quem está olhando fica embaixo (online); no mesmo celular o tabuleiro não gira
+const ROT = { S: 0, N: 180, W: -90, E: 90 };
+const rotOf = (S, ctx) => ctx && ctx.mode !== 'local' && ctx.me >= 0 && ctx.me < S.np ? ROT[side(S, ctx.me)] : 0;
+const actor = () => lastS && lastCtx && lastCtx.canAct && lastS.phase === 'play' ? lastS.turn : -1;
+function refresh() { if (lastS) view.render(lastS, lastCtx); }
+const view = {
+  mount(box, a) {
+    api = a;
+    svg = el('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-label': 'Tabuleiro do Bloqueio' }, box);
+    svg.addEventListener('click', ev => {
+      if (!gBoard) return;
+      const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      const pt = p.matrixTransform(gBoard.getScreenCTM().inverse());
+      onTap(pt.x, pt.y);
+    });
+    document.getElementById('gameTop').innerHTML = `<div id="bqBar" class="hidden">
+      <div class="row"><button class="sec small" id="bqAndar">🚶 Andar</button><button class="sec small" id="bqBarr">🧱 Barreira</button></div>
+      <div class="row hidden" id="bqWallRow"><button class="sec small" id="bqGirar">⟲ Girar</button>
+        <button class="ok small" id="bqPor" disabled>✔ Colocar barreira</button></div></div>`;
+    document.getElementById('bqAndar').onclick = () => { ui = { modo: 'andar', o: ui.o, r: null, c: null }; refresh(); };
+    document.getElementById('bqBarr').onclick = () => {
+      if (actor() >= 0 && lastS.left[actor()] <= 0) { api.toast('Suas barreiras acabaram: agora é só andar.'); return; }
+      ui = { modo: 'barreira', o: ui.o, r: null, c: null }; refresh();
+    };
+    document.getElementById('bqGirar').onclick = () => { ui.o = ui.o === 'h' ? 'v' : 'h'; refresh(); };
+    document.getElementById('bqPor').onclick = colocar;
+  },
+  reset() { ui = { modo: 'andar', o: 'h', r: null, c: null }; },
+  render(S, ctx) {
+    lastS = S; lastCtx = ctx;
+    const me = actor();
+    if (me < 0 || (ui.modo === 'barreira' && S.left[me] <= 0)) ui = { modo: 'andar', o: ui.o, r: null, c: null };
+    svg.innerHTML = '';
+    const rot = rotOf(S, ctx);
+    gBoard = el('g', { transform: `rotate(${rot} ${MID} ${MID})` }, svg);
+    el('rect', { x: 0, y: 0, width: SIZE, height: SIZE, rx: 26, fill: '#7a4a24' }, gBoard);
+    // objetivo de cada um: faixa na cor do jogador, no lado a alcançar
+    for (let i = 0; i < S.np; i++) {
+      const sd = side(S, i), t = 12, a = M - t - 6, len = SIZE - 2 * M;
+      const r = sd === 'S' ? { x: M, y: a, width: len, height: t } : sd === 'N' ? { x: M, y: SIZE - a - t, width: len, height: t }
+        : sd === 'W' ? { x: SIZE - a - t, y: M, width: t, height: len } : { x: a, y: M, width: t, height: len };
+      el('rect', { ...r, rx: 6, fill: COL[i] }, gBoard);
+    }
+    const tg = me >= 0 && ui.modo === 'andar' ? new Set(pawnMoves(S, me)) : new Set(), last = S.last || {};
+    for (let i = 0; i < N * N; i++) {
+      const [x, y] = cellXY(i);
+      el('rect', { x, y, width: CS, height: CS, rx: 10, fill: i === last.f ? '#f6dc8c' : '#ecd5ad' }, gBoard);
+      if (tg.has(i)) el('circle', { cx: x + CS / 2, cy: y + CS / 2, r: 15, fill: COL[me], opacity: .45 }, gBoard);
+    }
+    // barreiras
+    for (let k = 0; k < A * A; k++) for (const o of ['h', 'v']) {
+      const s = (o === 'h' ? S.h : S.v)[k];
+      if (s < 0) continue;
+      const r = Math.floor(k / A), c = k % A, isLast = last.w === o && last.r === r && last.c === c;
+      if (isLast) el('rect', { ...wallRect(o, r, c), rx: 8, fill: 'none', stroke: '#fff1b8', 'stroke-width': 12 }, gBoard);
+      el('rect', { ...wallRect(o, r, c), rx: 7, fill: COL[s], stroke: '#3b2412', 'stroke-width': 3 }, gBoard);
+    }
+    // prévia da barreira
+    if (me >= 0 && ui.modo === 'barreira' && ui.r !== null) {
+      const why = wallWhy(S, ui.o, ui.r, ui.c);
+      el('rect', { ...wallRect(ui.o, ui.r, ui.c), rx: 7, fill: why ? '#c0392b' : COL[me], opacity: why ? .55 : .7,
+        stroke: why ? '#7a1712' : '#3b2412', 'stroke-width': 3, 'stroke-dasharray': '10 6' }, gBoard);
+    }
+    // peões
+    S.pos.forEach((p, i) => {
+      const [x, y] = cellXY(p), cx = x + CS / 2, cy = y + CS / 2;
+      el('circle', { cx, cy, r: CS * .42, fill: COL[i], stroke: S.turn === i && S.phase === 'play' ? '#fff' : '#3b2412', 'stroke-width': S.turn === i && S.phase === 'play' ? 6 : 3 }, gBoard);
+      el('text', { x: cx, y: cy + 2, 'font-size': CS * .44, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+        transform: `rotate(${-rot} ${cx} ${cy})` }, gBoard, S.players[i].avatar);
+    });
+    // barra de ações
+    const bar = document.getElementById('bqBar');
+    bar.classList.toggle('hidden', me < 0);
+    if (me >= 0) {
+      document.getElementById('bqAndar').classList.toggle('on', ui.modo === 'andar');
+      const bb = document.getElementById('bqBarr');
+      bb.classList.toggle('on', ui.modo === 'barreira');
+      bb.textContent = `🧱 Barreira (${S.left[me]})`;
+      bb.disabled = S.left[me] <= 0;
+      document.getElementById('bqWallRow').classList.toggle('hidden', ui.modo !== 'barreira');
+      document.getElementById('bqPor').disabled = ui.r === null || !!wallWhy(S, ui.o, ui.r, ui.c);
+      if (ui.modo === 'barreira') {
+        const why = ui.r === null ? '' : wallWhy(S, ui.o, ui.r, ui.c);
+        document.getElementById('msg').textContent = ui.r === null ? 'Toque no vão entre as casas onde quer a barreira.'
+          : why || 'Toque de novo na barreira (ou em Colocar) para confirmar. ⟲ Girar muda a direção.';
+      }
+    }
+  }
+};
+function colocar() {
+  const S = lastS, me = actor();
+  if (me < 0 || ui.r === null) return;
+  const why = wallWhy(S, ui.o, ui.r, ui.c);
+  if (why) { api.toast(why); return; }
+  const a = { w: ui.o, r: ui.r, c: ui.c };
+  ui = { modo: 'andar', o: ui.o, r: null, c: null };
+  lastCtx.act(a);
+}
+function onTap(x, y) {
+  const S = lastS, ctx = lastCtx;
+  if (!S) return;
+  if (S.phase !== 'play') { api.toast('Partida encerrada.'); return; }
+  if (!ctx.canAct) { api.toast(`Aguarde: vez de ${S.players[S.turn].name}.`); return; }
+  const me = S.turn, gx = x - M, gy = y - M;
+  if (gx < -GP || gy < -GP || gx > SIZE - 2 * M + GP || gy > SIZE - 2 * M + GP) return;
+  if (ui.modo === 'barreira') {
+    // cruzamento mais perto; a direção segue o vão tocado (entre linhas = horizontal, entre colunas = vertical)
+    const c = Math.max(0, Math.min(A - 1, Math.round((gx + GP / 2) / U) - 1)), r = Math.max(0, Math.min(A - 1, Math.round((gy + GP / 2) / U) - 1));
+    const fx = ((gx % U) + U) % U, fy = ((gy % U) + U) % U, inV = fx > CS, inH = fy > CS;
+    let o = ui.o;
+    if (inH && !inV) o = 'h'; else if (inV && !inH) o = 'v';
+    if (ui.r === r && ui.c === c && ui.o === o) { colocar(); return; }
+    ui = { modo: 'barreira', o, r, c }; refresh(); return;
+  }
+  const c = Math.floor(gx / U), r = Math.floor(gy / U);
+  if (c < 0 || r < 0 || c >= N || r >= N) return;
+  const i = r * N + c;
+  if (i === S.pos[me]) { api.toast('Toque numa das casas marcadas para andar, ou em 🧱 Barreira.'); return; }
+  if (!pawnMoves(S, me).includes(i)) { api.toast('Daqui o peão só anda 1 casa (ou pula um peão vizinho).'); return; }
+  ctx.act({ m: i });
+}
+
+/* ================= JOGO ================= */
+const cellName = i => 'abcdefghi'[i % N] + (N - Math.floor(i / N));
+Kit.start({
+  regrasNoJogo: true,
+  id: 'bloqueio', nome: 'Bloqueio', sub: 'Atravesse o tabuleiro e feche o caminho dos adversários · de 2 a 4 jogadores',
+  players: { min: 2, max: 4 },
+  howto: `<ul>
+    <li>Cada um tem um peão num lado do tabuleiro 9×9. Vence quem chegar primeiro a <b>qualquer casa do lado oposto</b> (a faixa da sua cor mostra o objetivo).</li>
+    <li>Na sua vez, faça <b>uma</b> coisa: <b>andar 1 casa</b> (na horizontal ou na vertical, nunca na diagonal) ou <b>colocar 1 barreira</b>.</li>
+    <li>A barreira ocupa o vão de 2 casas e ninguém atravessa. Cada um tem <b>10 barreiras</b> com 2 jogadores e <b>5</b> com 3 ou 4.</li>
+    <li><b>Regra de ouro:</b> nenhuma barreira pode fechar totalmente o caminho de alguém até o objetivo. Barreiras também não podem cruzar nem cobrir outras.</li>
+    <li><b>Pulo:</b> com um peão colado no seu e sem barreira entre vocês, você pode pular por cima dele. Se atrás dele houver barreira, borda ou outro peão, você vai na diagonal, para um dos lados dele.</li>
+    <li>Para andar, toque numa casa marcada. Para a barreira, toque em <b>🧱 Barreira</b>, depois no vão entre as casas; <b>⟲ Girar</b> muda a direção e um novo toque (ou <b>Colocar</b>) confirma. A barreira vermelha na prévia é proibida.</li>
+    <li>Online, o seu peão sempre aparece embaixo. A cada nova partida, quem começa troca.</li></ul>`,
+  color: (S, i) => COL[i],
+  colorName: (S, i) => CNAME[i],
+  lobbyColor: i => COL[i],
+  newGame(S) {
+    const sides = SIDES[S.np], w = wallsFor(S.np);
+    return { turn: S.starter % S.np, pos: sides.map(sd => START[sd]), h: Array(A * A).fill(-1), v: Array(A * A).fill(-1),
+      left: sides.map(() => w), last: null, hist: [] };
+  },
+  apply(S, a, actor) {
+    if (!a) return false;
+    if (a.m !== undefined) {
+      if (!Number.isInteger(a.m) || !pawnMoves(S, actor).includes(a.m)) return false;
+      S.last = { f: S.pos[actor], t: a.m };
+      S.pos[actor] = a.m; S.hist.push(cellName(a.m));
+      if (atGoal(side(S, actor), a.m)) { S.winner = [actor]; return true; }
+    } else if (a.w !== undefined) {
+      if (S.left[actor] <= 0 || wallWhy(S, a.w, a.r, a.c)) return false;
+      (a.w === 'h' ? S.h : S.v)[a.r * A + a.c] = actor; S.left[actor]--;
+      S.last = { w: a.w, r: a.r, c: a.c };
+      S.hist.push(cellName(a.r * N + a.c) + a.w);
+    } else return false;
+    if (S.hist.length >= MAXLANCES) { S.winner = []; S.fimEmpate = true; return true; }
+    nextTurn(S, actor);
+    return true;
+  },
+  randomAction(S) { const m = bestSteps(S, S.turn); return m.length ? { m: Kit.pick(m) } : null; },
+  prompt(S) {
+    const i = S.turn, d = dist(S, i);
+    return `Sua vez: chegue à faixa ${FAIXA[i]} (faltam ${d}). Ande ou coloque uma barreira.`;
+  },
+  playerInfo: (S, i) => `<span>🧱 ${S.left[i]}</span><span>🏁 ${dist(S, i)}</span>`,
+  endNote: S => S.fimEmpate ? `(${MAXLANCES} lances sem vencedor)` : '',
+  cpu: { levels: LEVELS, choose: cpuChoose, delay: 500, opponents: 3 },
+  view,
+  record(S) { return { hist: S.hist, barreiras: S.left.map((l, i) => wallsFor(S.np) - l) }; }
+});
+</script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o Bloqueio</h2>
+<p>O Bloqueio é um jogo de estratégia abstrata, sem sorte, para 2 a 4 pessoas. Cada jogador tem um único peão e precisa atravessar o tabuleiro até o lado oposto. A graça está nas <b>barreiras</b>: a cada vez, em vez de andar, você pode colocar uma barreira para obrigar os adversários a dar a volta. Quem administra melhor as barreiras, e sabe a hora de usá-las, chega primeiro.</p>
+<p>As regras se aprendem em um minuto, mas cada partida é diferente: os caminhos mudam a cada barreira, e a corrida que parecia ganha pode virar em dois lances.</p>
+<h2>Como jogar Bloqueio no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada: escolha um apelido e uma figurinha e pronto. Há três jeitos de jogar, de 2 a 4 jogadores:</p>
+<ul>
+<li><b>Online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link (ou o código de 5 letras) para quem vai jogar com você. A conexão é direta entre os aparelhos, e o aparelho de quem criou a sala confere cada jogada. O seu peão sempre aparece na parte de baixo da tela.</li>
+<li><b>Contra o computador:</b> contra até 3 adversários, nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>.</li>
+<li><b>No mesmo celular:</b> para jogar com quem está do seu lado, passando o aparelho a cada vez.</li>
+</ul>
+<p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo também faz parte do aplicativo <a href="/jogos/">Jogos de Tabuleiro</a>, que pode ser instalado no celular ou no computador.</p>
+<h2>Regras do Bloqueio</h2>
+<ul>
+<li>O tabuleiro tem 9×9 casas. Cada peão começa no meio de um lado e precisa chegar a <b>qualquer casa do lado oposto</b>. Vence quem chegar primeiro.</li>
+<li>Na sua vez, você faz <b>uma</b> destas ações: <b>andar uma casa</b> na horizontal ou na vertical (nunca na diagonal) ou <b>colocar uma barreira</b>.</li>
+<li>Cada barreira tem o comprimento de duas casas e fica no vão entre elas. Nenhum peão atravessa uma barreira.</li>
+<li>Com 2 jogadores, cada um tem <b>10 barreiras</b>; com 3 ou 4 jogadores, <b>5 barreiras</b> cada. Quando elas acabam, só resta andar.</li>
+<li><b>Regra de ouro:</b> é proibido colocar uma barreira que feche completamente o caminho de qualquer jogador até o objetivo dele. Sempre tem que sobrar pelo menos uma passagem.</li>
+<li>As barreiras não podem cruzar nem cobrir outras barreiras.</li>
+<li><b>Pulo:</b> se o seu peão estiver colado no de outro jogador, sem barreira entre eles, você pode pular por cima dele. Se atrás do outro peão houver uma barreira, a borda ou mais um peão, você pode ir na diagonal, para um dos lados dele.</li>
+</ul>
+<h2>Dicas de estratégia</h2>
+<ul>
+<li><b>Não gaste as barreiras cedo.</b> No começo, as barreiras são fáceis de contornar. Elas valem mais quando o adversário está perto do objetivo.</li>
+<li><b>Conte os passos.</b> O número 🏁 ao lado de cada jogador mostra quantos passos faltam pelo menor caminho. Se você está atrás, é hora de barrar; se está na frente, ande.</li>
+<li><b>Barreiras se combinam.</b> Duas ou três barreiras em sequência formam um corredor que pode obrigar o adversário a dar uma volta enorme.</li>
+<li><b>Cuidado com o próprio caminho.</b> Toda barreira serve para os dois lados: confira se ela não atrapalha mais você do que o adversário.</li>
+<li><b>Guarde uma reserva.</b> Quem fica sem barreiras primeiro não consegue mais reagir.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Quantas pessoas podem jogar?</h3>
+<p>De 2 a 4: online, no mesmo celular ou contra até 3 adversários controlados pelo computador. Com 3 ou 4 jogadores, cada um sai de um lado do tabuleiro.</p>
+<h3>Por que a minha barreira ficou vermelha?</h3>
+<p>Porque ela não é permitida ali: ou cruza ou cobre outra barreira, ou fecharia todo o caminho de algum jogador. Mude o lugar ou gire a barreira.</p>
+<h3>Posso andar e colocar barreira na mesma vez?</h3>
+<p>Não. Em cada vez você escolhe uma das duas ações.</p>
+<h3>O jogo pode empatar?</h3>
+<p>Na prática, não: alguém sempre chega primeiro. Só para evitar partidas sem fim, depois de 400 lances sem vencedor a partida termina empatada.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/wallgo/">Wall Go</a>, <a href="/jogos/xadrez/">Xadrez</a>, <a href="/jogos/hex/">Hex</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
+</body>
+</html>

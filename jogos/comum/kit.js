@@ -27,9 +27,9 @@ const FB_CONFIG = {
 const FB_DATABASE = '(default)';
 const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
 // jogos com perfil no Firestore (para apagar os dados e atualizar o apelido protegido em todos)
-const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez', 'bloqueio'];
+const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez', 'bloqueio', 'tangram'];
 // lista do seletor "🎲 Jogos" (mesma ordem da página /jogos/)
-const LISTA = [['xadrez', 'Xadrez'], ['bloqueio', 'Bloqueio'], ['hex', 'Hex'], ['gamao', 'Gamão'], ['mancala', 'Mancala'], ['pontinhos', 'Pontinhos'],
+const LISTA = [['xadrez', 'Xadrez'], ['bloqueio', 'Bloqueio'], ['tangram', 'Tangram'], ['hex', 'Hex'], ['gamao', 'Gamão'], ['mancala', 'Mancala'], ['pontinhos', 'Pontinhos'],
   ['batalha', 'Batalha Naval'], ['reversi', 'Reversi'], ['quatro', 'Quatro em Linha'], ['wallgo', 'Wall Go'], ['velha', 'Jogo da Velha'],
   ['totens', 'Velha de Totens'], ['ludo', 'Ludo'], ['damas', 'Damas'], ['trilha', 'Trilha']];
 // chave do apelido: minúsculas, sem acento, espaços simples (a mesma conta é feita nas regras do Firestore)
@@ -80,7 +80,8 @@ function start(G) {
   const $ = id => document.getElementById(id);
   const MIN = G.players.min || 2, MAX = G.players.max || 2;
   const PREFIX = G.id + '-4devsbr-', KEY = 'jogo-' + G.id;
-  const OPTS = (G.options || []).concat([G.relogio
+  // G.semTempo: jogo sem vez de jogar (ex.: corrida do Tangram): sem "Tempo por jogada" nem jogada automática
+  const OPTS = (G.options || []).concat(G.semTempo ? [] : [G.relogio
     ? { id: 'relogio', label: 'Relógio', type: 'select', values: Array.isArray(G.relogio) ? G.relogio : CLOCKS, def: G.relogioDef || '10+0' }
     : { id: 'tlimit', label: 'Tempo por jogada', type: 'select', values: TIMES, def: 60 }]);
   const CPU = G.cpu || null;
@@ -110,7 +111,7 @@ function start(G) {
     <div id="locPlayers"></div><div class="gap"></div>
     <button id="btnLocal" class="sec">Começar no mesmo celular</button></div>
   <div class="card"><h2>Regras da partida</h2><div id="menuOpts"></div>
-    <p class="field" style="margin:8px 0 0">Online, valem as regras escolhidas na sala por quem a criou. ${G.relogio
+    <p class="field" style="margin:8px 0 0">Online, valem as regras escolhidas na sala por quem a criou. ${G.semTempo ? '' : G.relogio
       ? 'Quem deixar o relógio zerar perde a partida (empate se o adversário não tiver peças para dar mate).'
       : 'Se o tempo acabar, o jogo faz uma jogada automática.'}</p></div>
   <div class="card"><button id="btnStats" class="sec">🏆 Ranking e últimas partidas</button></div>
@@ -1168,7 +1169,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     }
     if (pausedAt) { turnStart += Date.now() - pausedAt; pausedAt = 0; }
     const tl = S.opt.tlimit || 0, el = (Date.now() - turnStart) / 1000;
-    if (!G.relogio && mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
+    if (!G.relogio && !G.semTempo && mode === 'host' && S.on && !S.on[S.turn] && el >= (tl ? Math.min(tl, OFFLINE_WAIT) : OFFLINE_WAIT) && !alerted.off) { alerted.off = 1; autoPlay(); return; }
     $('tbar').classList.toggle('hidden', !tl);
     if (!tl) return;
     if (mode === 'guest' && !(hostConn && hostConn.open)) { $('tsec').textContent = ''; $('tfill').style.width = '100%'; turnStart = Date.now(); return; }

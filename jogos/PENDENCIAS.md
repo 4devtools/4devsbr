@@ -18,4 +18,4 @@
 - [x] Apelido protegido com e-mail e senha (Firebase Authentication), recuperar senha, apagar conta e dados.
 - [x] Console do Firebase configurado (regras, domínio, modelos de e-mail com a URL de ação).
 - [x] Bloqueio (corrida com barreiras, 2 a 4 jogadores, computador em 3 níveis, tabuleiro girado online).
-- [ ] Tangram: definir a mecânica (sozinho, corrida online por tempo, cooperativo ou por equipe) e implementar.
+- [x] Tangram: sozinho (com recordes), corrida online, corrida contra o computador e revezamento no mesmo celular. Cooperativo e por equipe ficaram de fora (ver `jogos/tangram/leiame.md`).

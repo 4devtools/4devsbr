@@ -45,8 +45,9 @@ service cloud.firestore {
     // Cada um só mexe na própria entrada (j.{uid}), que precisa bater com o próprio perfil (apelido, pontos, protegido).
     function entradaOk(jogo, e) {
       let d = get(/databases/$(database)/documents/jogos/$(jogo)/jogadores/$(request.auth.uid)).data;
-      return e.keys().hasOnly(['a', 'v', 's', 'p', 'vi', 'e', 'd', 'cv', 'cd'])
-        && e.a == d.apelido && e.p == d.get('pontos', 0) && e.s == d.get('protegido', false);
+      return e.keys().hasOnly(['a', 'v', 's', 'p', 'vi', 'e', 'd', 'cv', 'cd', 'r'])
+        && e.a == d.apelido && e.p == d.get('pontos', 0) && e.s == d.get('protegido', false)
+        && (!('r' in e) || e.r == d.get('elo', 0));
     }
     match /jogos/{jogo}/resumo/ranking {
       allow read: if signedIn();
@@ -60,6 +61,21 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn()
         && request.resource.data.keys().hasOnly(['l']) && request.resource.data.l is list && request.resource.data.l.size() <= 15;
+    }
+
+    // Desafio do dia do xadrez (problemas de mate): r.{uid} = { a apelido, v figurinha, t ms, e erros, ok resolveu }.
+    // Cada um grava só a própria entrada, uma vez por dia (a primeira tentativa é a que vale).
+    function desafioOk(e) {
+      return e.keys().hasOnly(['a', 'v', 't', 'e', 'ok']) && e.a is string && e.a.size() > 0 && e.a.size() <= 14 && livre(e.a)
+        && e.v is string && e.v.size() <= 8 && e.t is int && e.t >= 0 && e.e is int && e.e >= 0 && e.ok is bool;
+    }
+    match /jogos/{jogo}/desafio/{dia} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['r']) && request.resource.data.r is map
+        && request.resource.data.r.diff(resource == null ? {} : resource.data.r).affectedKeys().hasOnly([request.auth.uid])
+        && !(resource != null && request.auth.uid in resource.data.r)
+        && desafioOk(request.resource.data.r[request.auth.uid]);
     }
 
     // Salas e placar: só os jogadores da sala gravam

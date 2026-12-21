@@ -1,7 +1,9 @@
 /* Xadrez de 4devsbr.com.br/jogos/xadrez: regras completas e motor do computador.
    O mesmo arquivo serve à página (window.Xadrez) e ao Web Worker que pensa pelo computador (onmessage).
    Tabuleiro 0x88: casa = fileira*16 + coluna (fileira 0 = fileira 1 das brancas, coluna 0 = a).
-   Peça = tipo | cor (tipo 1 peão, 2 cavalo, 3 bispo, 4 torre, 5 dama, 6 rei; cor 0 brancas, 8 pretas). */
+   Peça = tipo | cor (tipo 1 peão, 2 cavalo, 3 bispo, 4 torre, 5 dama, 6 rei; cor 0 brancas, 8 pretas).
+   Variantes (Pos.v): '' clássico, '960' (Fischer: roque codificado como rei → torre, "e1h1"), '3x' (três xeques: quem der
+   o 3º xeque vence), 'kh' (rei da colina: quem levar o rei a d4, e4, d5 ou e5 vence). */
 (function (root) {
 'use strict';
 const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6, BLACK = 8;
@@ -31,13 +33,20 @@ const ZC_LO = new Int32Array(16), ZC_HI = new Int32Array(16), ZE_LO = new Int32A
 for (let i = 0; i < 16; i++) { ZC_LO[i] = rnd(); ZC_HI[i] = rnd(); }
 for (let i = 0; i < 8; i++) { ZE_LO[i] = rnd(); ZE_HI[i] = rnd(); }
 const ZS_LO = rnd(), ZS_HI = rnd();
+const ZX_LO = new Int32Array(16), ZX_HI = new Int32Array(16);          // xeques dados (três xeques)
+for (let i = 0; i < 16; i++) { ZX_LO[i] = rnd(); ZX_HI[i] = rnd(); }
+const VARIANTES = ['', '960', '3x', 'kh'];
+const CENTRO = [0x33, 0x34, 0x43, 0x44];
+const CROOK_STD = [0x07, 0x00, 0x77, 0x70];      // torre de cada direito de roque (1 K, 2 Q, 4 k, 8 q) no clássico
 
 /* ---------- posição ---------- */
 class Pos {
-  constructor(fen) {
+  constructor(fen, v) {
+    this.v = VARIANTES.includes(v) ? v : '';
     this.b = new Int8Array(128); this.side = 0; this.castle = 0; this.ep = -1; this.half = 0; this.full = 1;
-    this.king = [0, 0]; this.lo = 0; this.hi = 0;
-    this.stack = [];            // desfazer: [lance, capturada, roque, ep, half, lo, hi]
+    this.king = [0, 0]; this.lo = 0; this.hi = 0; this.chk = 0;     // chk = xeques dados: brancas + pretas * 4
+    this.crook = CROOK_STD.slice(); this.cmask = CASTLE_MASK;
+    this.stack = [];            // desfazer: [lance, capturada, roque, ep, half, lo, hi, chk]
     this.hist = [];             // chaves das posições anteriores (repetição)
     this.load(fen || START);
   }
@@ -52,8 +61,29 @@ class Pos {
         const s = r * 16 + c; this.b[s] = t | (ch === ch.toLowerCase() ? BLACK : 0); if (t === K) this.king[ch === 'k' ? 1 : 0] = s; c++; }
     }
     this.side = f[1] === 'b' ? 1 : 0;
-    this.castle = 0;
-    for (const ch of f[2] || '-') this.castle |= ({ K: 1, Q: 2, k: 4, q: 8 }[ch] || 0);
+    this.castle = 0; this.crook = CROOK_STD.slice(); this.cmask = CASTLE_MASK; this.chk = 0;
+    if (this.v === '960') {
+      // KQkq = torre mais de fora; letras A-H (Shredder) = coluna da torre
+      for (const ch of f[2] || '-') {
+        if (ch === '-') continue;
+        const c = ch === ch.toLowerCase() ? 1 : 0, base = c ? 0x70 : 0, kf = this.king[c] & 7, rook = R | (c ? BLACK : 0);
+        let file = -1;
+        if ('Kk'.includes(ch)) { for (let x = 7; x > kf; x--) if (this.b[base + x] === rook) { file = x; break; } }
+        else if ('Qq'.includes(ch)) { for (let x = 0; x < kf; x++) if (this.b[base + x] === rook) { file = x; break; } }
+        else file = ch.toLowerCase().charCodeAt(0) - 97;
+        if (file < 0 || file > 7 || this.b[base + file] !== rook) continue;
+        const bit = (file > kf ? 1 : 2) << (c * 2);
+        this.castle |= bit; this.crook[c * 2 + (file > kf ? 0 : 1)] = base + file;
+      }
+      const cm = new Uint8Array(128).fill(15);
+      for (let c = 0; c < 2; c++) {
+        if (!(this.castle & (3 << (c * 2)))) continue;
+        cm[this.king[c]] &= ~(3 << (c * 2));
+        for (let k = 0; k < 2; k++) if (this.castle & ((1 << k) << (c * 2))) cm[this.crook[c * 2 + k]] &= ~((1 << k) << (c * 2));
+      }
+      this.cmask = cm;
+    } else for (const ch of f[2] || '-') this.castle |= ({ K: 1, Q: 2, k: 4, q: 8 }[ch] || 0);
+    if (this.v === '3x' && f[6] && /^\+\d\+\d$/.test(f[6])) this.chk = Math.min(3, +f[6][1]) + Math.min(3, +f[6][3]) * 4;
     this.ep = f[3] && f[3] !== '-' ? sqParse(f[3]) : -1;
     this.half = +(f[4] || 0); this.full = +(f[5] || 1);
     this.stack = []; this.hist = [];
@@ -65,6 +95,7 @@ class Pos {
     lo ^= ZC_LO[this.castle]; hi ^= ZC_HI[this.castle];
     if (this.ep >= 0) { lo ^= ZE_LO[this.ep & 7]; hi ^= ZE_HI[this.ep & 7]; }
     if (this.side) { lo ^= ZS_LO; hi ^= ZS_HI; }
+    if (this.chk) { lo ^= ZX_LO[this.chk]; hi ^= ZX_HI[this.chk]; }
     this.lo = lo; this.hi = hi;
   }
   key() { return (this.lo >>> 0).toString(36) + '.' + (this.hi >>> 0).toString(36); }
@@ -81,8 +112,11 @@ class Pos {
       if (e) out += e;
       if (r) out += '/';
     }
-    let cs = ''; if (this.castle & 1) cs += 'K'; if (this.castle & 2) cs += 'Q'; if (this.castle & 4) cs += 'k'; if (this.castle & 8) cs += 'q';
-    return `${out} ${this.side ? 'b' : 'w'} ${cs || '-'} ${this.ep >= 0 ? sqName(this.ep) : '-'} ${this.half} ${this.full}`;
+    let cs = '';
+    if (this.v === '960') [0, 1, 2, 3].forEach(i => { if (this.castle & (1 << i)) { const l = 'abcdefgh'[this.crook[i] & 7]; cs += i < 2 ? l.toUpperCase() : l; } });
+    else { if (this.castle & 1) cs += 'K'; if (this.castle & 2) cs += 'Q'; if (this.castle & 4) cs += 'k'; if (this.castle & 8) cs += 'q'; }
+    return `${out} ${this.side ? 'b' : 'w'} ${cs || '-'} ${this.ep >= 0 ? sqName(this.ep) : '-'} ${this.half} ${this.full}` +
+      (this.v === '3x' ? ` +${this.chk & 3}+${this.chk >> 2}` : '');
   }
   // a casa s é atacada pela cor `by` (0/1)?
   attacked(s, by) {
@@ -141,17 +175,7 @@ class Pos {
           if (!q) { if (!capsOnly) out[n++] = mk(s, c, 0, 0); }
           else if ((q & BLACK) === them) out[n++] = mk(s, c, 0, F_CAP);
         }
-        if (t === K && !capsOnly) {
-          const base = us ? 0x70 : 0;
-          if (s === base + 4) {
-            if ((this.castle & (us ? 4 : 1)) && !b[base + 5] && !b[base + 6] && b[base + 7] === (R | col) &&
-                !this.attacked(base + 4, 1 - us) && !this.attacked(base + 5, 1 - us) && !this.attacked(base + 6, 1 - us))
-              out[n++] = mk(s, base + 6, 0, F_CASTLE);
-            if ((this.castle & (us ? 8 : 2)) && !b[base + 3] && !b[base + 2] && !b[base + 1] && b[base] === (R | col) &&
-                !this.attacked(base + 4, 1 - us) && !this.attacked(base + 3, 1 - us) && !this.attacked(base + 2, 1 - us))
-              out[n++] = mk(s, base + 2, 0, F_CASTLE);
-          }
-        }
+        if (t === K && !capsOnly && (this.castle & (us ? 12 : 3))) n = this.genCastle(out, n, s, us, col);
       } else {
         const dirs = t === B ? B_DIR : t === R ? R_DIR : K_DIR, nd = t === Q ? 8 : 4;
         for (let i = 0; i < nd; i++) {
@@ -168,63 +192,108 @@ class Pos {
     }
     return n;
   }
+  // roque (clássico e 960): as casas entre rei, torre e os destinos dos dois vazias; o rei não passa por casa atacada
+  genCastle(out, n, s, us, col) {
+    const b = this.b, base = us ? 0x70 : 0;
+    for (let k = 0; k < 2; k++) {
+      if (!(this.castle & ((1 << k) << (us * 2)))) continue;
+      const rs = this.crook[us * 2 + k], kd = base + (k ? 2 : 6), rd = base + (k ? 3 : 5);
+      if (b[rs] !== (R | col)) continue;
+      const lo = Math.min(s, rs, kd, rd), hi = Math.max(s, rs, kd, rd);
+      let ok = true;
+      for (let x = lo; x <= hi && ok; x++) if (x !== s && x !== rs && b[x]) ok = false;
+      for (let x = Math.min(s, kd); x <= Math.max(s, kd) && ok; x++) if (this.attacked(x, 1 - us)) ok = false;
+      if (ok) out[n++] = mk(s, this.v === '960' ? rs : kd, 0, F_CASTLE);
+    }
+    return n;
+  }
+  // roque: [casa da torre, destino do rei, destino da torre]
+  castleSq(f, t) {
+    const base = f & 0x70;
+    if (this.v === '960') return t > f ? [t, base + 6, base + 5] : [t, base + 2, base + 3];
+    return t > f ? [base + 7, base + 6, base + 5] : [base, base + 2, base + 3];
+  }
   make(m) {
     const b = this.b, f = mFrom(m), t = mTo(m), fl = mFlags(m), pr = mPromo(m), p = b[f], us = this.side;
+    if (fl & F_CASTLE) return this.makeCastle(m, f, t, p, us);
     let capSq = t;
     if (fl & F_EP) capSq = t + (us ? 16 : -16);
     const cap = b[capSq];
-    this.stack.push(m, cap, this.castle, this.ep, this.half, this.lo, this.hi);
+    this.stack.push(m, cap, this.castle, this.ep, this.half, this.lo, this.hi, this.chk);
     this.hist.push(this.lo, this.hi);
     let lo = this.lo, hi = this.hi;
     if (cap) { b[capSq] = 0; lo ^= ZP_LO[cap * 128 + capSq]; hi ^= ZP_HI[cap * 128 + capSq]; }
     b[f] = 0; lo ^= ZP_LO[p * 128 + f]; hi ^= ZP_HI[p * 128 + f];
     const np = pr ? (pr | (p & BLACK)) : p;
     b[t] = np; lo ^= ZP_LO[np * 128 + t]; hi ^= ZP_HI[np * 128 + t];
-    if (fl & F_CASTLE) {
-      const rf = t > f ? t + 1 : t - 2, rt = t > f ? t - 1 : t + 1, rk = b[rf];
-      b[rf] = 0; b[rt] = rk;
-      lo ^= ZP_LO[rk * 128 + rf] ^ ZP_LO[rk * 128 + rt]; hi ^= ZP_HI[rk * 128 + rf] ^ ZP_HI[rk * 128 + rt];
-    }
     if ((p & 7) === K) this.king[us] = t;
     if (this.ep >= 0) { lo ^= ZE_LO[this.ep & 7]; hi ^= ZE_HI[this.ep & 7]; }
     this.ep = fl & F_DOUBLE ? (f + t) >> 1 : -1;
     if (this.ep >= 0) { lo ^= ZE_LO[this.ep & 7]; hi ^= ZE_HI[this.ep & 7]; }
-    const nc = this.castle & CASTLE_MASK[f] & CASTLE_MASK[t];
+    const nc = this.castle & this.cmask[f] & this.cmask[t];
     if (nc !== this.castle) { lo ^= ZC_LO[this.castle] ^ ZC_LO[nc]; hi ^= ZC_HI[this.castle] ^ ZC_HI[nc]; this.castle = nc; }
     this.half = cap || (p & 7) === P ? 0 : this.half + 1;
+    this.finish(us, lo, hi);
+  }
+  // fim do lance: passa a vez e, nos três xeques, conta o xeque dado
+  finish(us, lo, hi) {
     if (us) this.full++;
     this.side = 1 - us; lo ^= ZS_LO; hi ^= ZS_HI;
+    if (this.v === '3x' && this.inCheck()) {
+      const nc = this.chk + (us ? 4 : 1);
+      if (this.chk) { lo ^= ZX_LO[this.chk]; hi ^= ZX_HI[this.chk]; }
+      lo ^= ZX_LO[nc]; hi ^= ZX_HI[nc]; this.chk = nc;
+    }
     this.lo = lo; this.hi = hi;
+  }
+  makeCastle(m, f, t, p, us) {
+    const b = this.b, [rs, kd, rd] = this.castleSq(f, t), rk = b[rs];
+    this.stack.push(m, 0, this.castle, this.ep, this.half, this.lo, this.hi, this.chk);
+    this.hist.push(this.lo, this.hi);
+    let lo = this.lo, hi = this.hi;
+    b[f] = 0; b[rs] = 0; b[kd] = p; b[rd] = rk;
+    lo ^= ZP_LO[p * 128 + f] ^ ZP_LO[p * 128 + kd] ^ ZP_LO[rk * 128 + rs] ^ ZP_LO[rk * 128 + rd];
+    hi ^= ZP_HI[p * 128 + f] ^ ZP_HI[p * 128 + kd] ^ ZP_HI[rk * 128 + rs] ^ ZP_HI[rk * 128 + rd];
+    this.king[us] = kd;
+    if (this.ep >= 0) { lo ^= ZE_LO[this.ep & 7]; hi ^= ZE_HI[this.ep & 7]; this.ep = -1; }
+    const nc = this.castle & ~(3 << (us * 2));
+    if (nc !== this.castle) { lo ^= ZC_LO[this.castle] ^ ZC_LO[nc]; hi ^= ZC_HI[this.castle] ^ ZC_HI[nc]; this.castle = nc; }
+    this.half++;
+    this.finish(us, lo, hi);
   }
   unmake() {
     const s = this.stack, b = this.b;
-    const hi = s.pop(), lo = s.pop(), half = s.pop(), ep = s.pop(), castle = s.pop(), cap = s.pop(), m = s.pop();
+    const chk = s.pop(), hi = s.pop(), lo = s.pop(), half = s.pop(), ep = s.pop(), castle = s.pop(), cap = s.pop(), m = s.pop();
     this.hist.length -= 2;
     const f = mFrom(m), t = mTo(m), fl = mFlags(m), pr = mPromo(m);
     this.side = 1 - this.side;
     const us = this.side;
+    this.chk = chk;
+    if (fl & F_CASTLE) {
+      const [rs, kd, rd] = this.castleSq(f, t), kp = b[kd], rk = b[rd];
+      b[kd] = 0; b[rd] = 0; b[f] = kp; b[rs] = rk; this.king[us] = f;
+      if (us) this.full--;
+      this.castle = castle; this.ep = ep; this.half = half; this.lo = lo; this.hi = hi;
+      return;
+    }
     let p = b[t];
     if (pr) p = P | (p & BLACK);
     b[f] = p; b[t] = 0;
     if (fl & F_EP) b[t + (us ? 16 : -16)] = cap; else b[t] = cap;
-    if (fl & F_CASTLE) {
-      const rf = t > f ? t + 1 : t - 2, rt = t > f ? t - 1 : t + 1;
-      b[rf] = b[rt]; b[rt] = 0;
-    }
     if ((p & 7) === K) this.king[us] = f;
     if (us) this.full--;
     this.castle = castle; this.ep = ep; this.half = half; this.lo = lo; this.hi = hi;
   }
   // lance nulo (busca): só passa a vez
   makeNull() {
-    this.stack.push(0, 0, this.castle, this.ep, this.half, this.lo, this.hi);
+    this.stack.push(0, 0, this.castle, this.ep, this.half, this.lo, this.hi, this.chk);
     this.hist.push(this.lo, this.hi);
     if (this.ep >= 0) { this.lo ^= ZE_LO[this.ep & 7]; this.hi ^= ZE_HI[this.ep & 7]; this.ep = -1; }
     this.side = 1 - this.side; this.lo ^= ZS_LO; this.hi ^= ZS_HI; this.half++;
   }
   unmakeNull() {
     const s = this.stack;
-    this.hi = s.pop(); this.lo = s.pop(); this.half = s.pop(); this.ep = s.pop(); this.castle = s.pop(); s.pop(); s.pop();
+    s.pop(); this.hi = s.pop(); this.lo = s.pop(); this.half = s.pop(); this.ep = s.pop(); this.castle = s.pop(); s.pop(); s.pop();
     this.hist.length -= 2; this.side = 1 - this.side;
   }
   legal() {
@@ -282,10 +351,17 @@ class Pos {
     return s;
   }
   fromUci(u) { return this.legal().find(m => this.uci(m) === u) || 0; }
-  // situação: '' em jogo, 'mate', 'afogamento', 'material', 'cinquenta', 'repeticao'
+  // a variante já deu a vitória a quem acabou de jogar? (três xeques ou rei no centro)
+  vwin() {
+    if (this.v === '3x') return (this.side ? this.chk & 3 : this.chk >> 2) >= 3;
+    if (this.v === 'kh') return CENTRO.includes(this.king[1 - this.side]);
+    return false;
+  }
+  // situação: '' em jogo, 'mate', 'afogamento', 'material', 'cinquenta', 'repeticao', 'tresxeques', 'colina'
   status() {
+    if (this.vwin()) return this.v === '3x' ? 'tresxeques' : 'colina';
     if (!this.legal().length) return this.inCheck() ? 'mate' : 'afogamento';
-    if (this.insufficient()) return 'material';
+    if (this.v !== 'kh' && this.insufficient()) return 'material';
     if (this.half >= 100) return 'cinquenta';
     if (this.reps() >= 2) return 'repeticao';
     return '';
@@ -293,8 +369,8 @@ class Pos {
   piece(name) { const p = this.b[sqParse(name)]; return p ? (p & BLACK ? CH[p & 7] : CH[p & 7].toUpperCase()) : ''; }
 }
 // recria a partida: posição inicial + lances em UCI (para a repetição valer)
-function replay(fen, moves) {
-  const pos = new Pos(fen);
+function replay(fen, moves, v) {
+  const pos = new Pos(fen, v);
   for (const u of moves || []) { const m = pos.fromUci(u); if (!m) throw new Error('lance inválido: ' + u); pos.make(m); }
   return pos;
 }
@@ -326,6 +402,7 @@ for (let t = 1; t <= 6; t++) for (let s = 0; s < 128; s++) {
   PST_MG[t | BLACK][s] = -(VAL_MG[t] + mg[ib]); PST_EG[t | BLACK][s] = -(VAL_EG[t] + eg[ib]);
 }
 const PASSED = [0, 5, 10, 20, 35, 60, 100, 0];
+const CHK_BONUS = [0, 70, 250, 0];
 const pawnFiles = [new Int8Array(10), new Int8Array(10)], pawnMin = [new Int8Array(10), new Int8Array(10)], pawnMax = [new Int8Array(10), new Int8Array(10)];
 // avaliação do ponto de vista de quem joga (centipeões)
 function evaluate(pos) {
@@ -379,7 +456,12 @@ function evaluate(pos) {
       sc += (c ? -1 : 1) * (edge * 20 + (14 - dist) * 6 + 200);
     }
   }
-  // final sem peões com pouca vantagem (ex.: torre contra bispo) tende ao empate
+  // variantes: xeques já dados; rei perto do centro
+  if (pos.v === '3x') sc += CHK_BONUS[pos.chk & 3] - CHK_BONUS[pos.chk >> 2];
+  else if (pos.v === 'kh') for (let c = 0; c < 2; c++) {
+    const k = pos.king[c], d = Math.max(Math.abs((k >> 4) - 3.5), Math.abs((k & 7) - 3.5)) - 0.5;
+    sc += (c ? -1 : 1) * (3 - d) * 40;
+  }
   sc = sc | 0;
   return (pos.side ? -sc : sc) + 10;
 }
@@ -398,7 +480,7 @@ const MAX_PLY = 64;
 class Search {
   constructor(pos) {
     ttInit();
-    this.pos = pos; this.nodes = 0; this.stop = false; this.deadline = 0;
+    this.pos = pos; this.nodes = 0; this.stop = false; this.deadline = 0; this.exclude = 0;
     this.moves = []; this.scores = [];
     for (let i = 0; i < MAX_PLY + 8; i++) { this.moves.push(new Int32Array(256)); this.scores.push(new Int32Array(256)); }
     this.killers = new Int32Array((MAX_PLY + 8) * 2);
@@ -427,6 +509,7 @@ class Search {
   quiesce(alpha, beta, ply) {
     if (this.timeUp()) return 0;
     const pos = this.pos;
+    if (pos.v && pos.vwin()) return -MATE + ply;
     const stand = evaluate(pos);
     if (ply >= MAX_PLY) return stand;
     if (stand >= beta) return stand;
@@ -451,7 +534,8 @@ class Search {
   }
   negamax(depth, alpha, beta, ply, nullOk) {
     const pos = this.pos;
-    if (ply && (pos.half >= 100 || pos.reps() >= 1 || pos.insufficient())) return 0;
+    if (ply && pos.v && pos.vwin()) return -MATE + ply;
+    if (ply && (pos.half >= 100 || pos.reps() >= 1 || (pos.v !== 'kh' && pos.insufficient()))) return 0;
     const inCheck = pos.inCheck();
     if (inCheck) depth++;
     if (depth <= 0) return this.quiesce(alpha, beta, ply);
@@ -492,6 +576,7 @@ class Search {
     let best = -INF, bestMove = 0, legal = 0, a0 = alpha;
     for (let i = 0; i < n; i++) {
       const m = this.pick(i, n, moves, scores);
+      if (!ply && m === this.exclude) continue;
       pos.make(m);
       if (pos.inCheck(us)) { pos.unmake(); continue; }
       legal++;
@@ -520,7 +605,8 @@ class Search {
         }
       }
     }
-    if (!legal) return inCheck ? -MATE + ply : 0;
+    if (!legal) return !ply && this.exclude ? -INF : inCheck ? -MATE + ply : 0;
+    if (!ply && this.exclude) return best;           // busca sem um lance: não guarda na tabela
     let ts = best;
     if (ts > MATE - 200) ts += ply; else if (ts < -MATE + 200) ts -= ply;
     TT.lo[ti] = pos.lo; TT.hi[ti] = pos.hi; TT.move[ti] = bestMove; TT.score[ti] = ts; TT.depth[ti] = depth;
@@ -643,11 +729,11 @@ function bookMove(moves) {
 
 /* ---------- escolha do computador ----------
    nível: { depth, ms, margin (aceita lances até N centipeões piores), blunder (chance de "deixar passar"), book } */
-function think(fen, moves, lv) {
-  const pos = replay(fen, moves);
+function think(fen, moves, lv, v) {
+  const pos = replay(fen, moves, v);
   const legal = pos.legal();
-  if (!legal.length) return null;
-  const startPos = fen === START || !fen;
+  if (!legal.length || pos.vwin()) return null;
+  const startPos = (fen === START || !fen) && !v;
   if (startPos && lv.book && moves.length < 16 && Math.random() < lv.book) {
     const u = bookMove(moves);
     if (u && pos.fromUci(u)) return { uci: u, score: 0, depth: 0, book: true };
@@ -671,15 +757,73 @@ function think(fen, moves, lv) {
   return { uci: pos.uci(r.move), score: r.score, depth: r.depth };
 }
 
+/* ---------- análise de uma posição (depois da partida) ----------
+   { score: nota para quem joga (centipeões; mate = ±(MATE - meios-lances)), best: lance em UCI, second: nota do melhor
+   lance que não seja `best` (para achar o lance único), legal: nº de lances, fim: status } */
+function analyze(fen, moves, v, ms) {
+  const pos = replay(fen, moves, v), st = pos.status();
+  if (st) return { score: st === 'mate' || st === 'tresxeques' || st === 'colina' ? -MATE : 0, best: null, second: null, legal: 0, fim: st };
+  const legal = pos.legal();
+  const S = new Search(pos), r = S.run(64, ms);
+  let second = null;
+  if (legal.length > 1) { const S2 = new Search(pos); S2.exclude = r.move; second = S2.run(64, ms * 0.6).score; }
+  return { score: r.score, best: pos.uci(r.move), second, legal: legal.length, depth: r.depth };
+}
+
+/* ---------- mate forçado (problemas) ----------
+   mateIn(pos, n): lance de quem joga que força o mate em até n lances (0 = não há). mateMoves: todos esses lances. */
+function mates(pos, n, all) {
+  const out = [], list = pos.legal();
+  // xeques e capturas primeiro (acham o mate mais cedo)
+  const key = m => { pos.make(m); const c = pos.inCheck(); pos.unmake(); return (c ? 2 : 0) + (mFlags(m) & F_CAP ? 1 : 0); };
+  const ord = list.map(m => [key(m), m]).sort((a, b) => b[0] - a[0]);
+  for (const [k, m] of ord) {
+    if (n === 1 && k < 2) continue;                 // em 1 lance, só um xeque dá mate
+    pos.make(m);
+    let ok;
+    if (pos.vwin()) ok = true;
+    else {
+      const rep = pos.legal();
+      if (!rep.length) ok = pos.inCheck();
+      else if (n === 1) ok = false;
+      else { ok = true; for (const r of rep) { pos.make(r); const w = !pos.vwin() && mates(pos, n - 1, false).length > 0; pos.unmake(); if (!w) { ok = false; break; } } }
+    }
+    pos.unmake();
+    if (ok) { out.push(m); if (!all) break; }
+  }
+  return out;
+}
+const mateIn = (pos, n) => mates(pos, n, false)[0] || 0;
+const mateMoves = (pos, n) => mates(pos, n, true);
+// menor n (até max) em que há mate forçado; 0 = nenhum
+function mateDist(pos, max) { for (let n = 1; n <= max; n++) if (mateIn(pos, n)) return n; return 0; }
+
+/* ---------- Xadrez 960: posição inicial número n (0 a 959, numeração de Scharnagl; 518 = a do xadrez clássico) ---------- */
+function start960(n) {
+  const row = Array(8).fill(null);
+  n = ((n % 960) + 960) % 960;
+  let r = n % 4; n = Math.floor(n / 4); row[r * 2 + 1] = 'b';
+  r = n % 4; n = Math.floor(n / 4); row[r * 2] = 'b';
+  r = n % 6; n = Math.floor(n / 6);
+  const free = () => row.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+  row[free()[r]] = 'q';
+  const KN = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]][n];
+  const f1 = free(); row[f1[KN[0]]] = 'n'; row[f1[KN[1]]] = 'n';
+  const f2 = free(); row[f2[0]] = 'r'; row[f2[1]] = 'k'; row[f2[2]] = 'r';
+  const back = row.join('');
+  return `${back}/pppppppp/8/8/8/8/PPPPPPPP/${back.toUpperCase()} w KQkq - 0 1`;
+}
+
 const api = { Pos, START, replay, think, evaluate, openingName, bookMove, sqName, sqParse, mFrom, mTo, mPromo, mFlags,
-  F_CAP, F_EP, F_CASTLE, P, N, B, R, Q, K, BLACK, MATE, Search, BOOK };
+  F_CAP, F_EP, F_CASTLE, P, N, B, R, Q, K, BLACK, MATE, Search, BOOK, VARIANTES, analyze, mateIn, mateMoves, mateDist, start960 };
 root.Xadrez = api;
-// Web Worker: { id, fen, moves, lv } -> { id, uci, score, depth }
+// Web Worker: { id, fen, moves, lv, v } -> { id, uci, score, depth }; { id, op: 'analisa', fen, moves, v, ms } -> analyze
 if (typeof document === 'undefined' && typeof root.postMessage === 'function' && typeof module === 'undefined') {
   root.onmessage = e => {
     const d = e.data || {};
     let r = null;
-    try { r = think(d.fen, d.moves, d.lv || {}); } catch (err) { r = { error: String(err && err.message || err) }; }
+    try { r = d.op === 'analisa' ? analyze(d.fen, d.moves, d.v, d.ms || 300) : think(d.fen, d.moves, d.lv || {}, d.v); }
+    catch (err) { r = { error: String(err && err.message || err) }; }
     root.postMessage(Object.assign({ id: d.id }, r || {}));
   };
 }

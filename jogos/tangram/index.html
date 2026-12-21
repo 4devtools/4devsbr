@@ -40,97 +40,83 @@
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="../comum/kit.js"></script>
+<script src="geo.js"></script>
 <script src="figuras.js"></script>
 </head>
 <body>
 <script>
 'use strict';
 /* ================= PEÇAS =================
-   Tangram em grade: unidade = cateto do triângulo pequeno, y para baixo. As 7 peças só giram de 90° em 90° (e o
-   paralelogramo também espelha), sempre com vértices inteiros. Orientação o = 0..7: f = o >> 2 espelha, r = o & 3 giros
-   de 90° no sentido horário. Cada casa da grade tem 4 quartos (N, L, S, O); uma peça ocupa um conjunto de quartos e a
-   figura está montada quando os quartos das 7 peças são exatamente os da silhueta, sem sobrepor. */
-const TIPOS = ['LT', 'LT', 'MT', 'ST', 'ST', 'SQ', 'PA'];
-const CANON = { LT: [[0,0],[2,0],[0,2]], MT: [[0,0],[2,0],[1,1]], ST: [[0,0],[1,0],[0,1]], SQ: [[0,0],[1,0],[1,1],[0,1]], PA: [[0,0],[1,0],[2,1],[1,1]] };
+   A geometria fica em geo.js (window.TangramGeo): 16 orientações por peça (giros de 45° e espelho), posições reais,
+   e a figura está montada quando as peças cobrem a silhueta sem sobrar nem sobrepor (com folga GEO.TOL). */
+const GEO = window.TangramGeo, TIPOS = GEO.TIPOS, ORI = GEO.ORI;
 const CORES = ['#e5533d', '#2f80d1', '#8e5bc4', '#f2b51d', '#2ea65a', '#ee7d22', '#17a6a0'];
-const QC = [[.5, .17], [.83, .5], [.5, .83], [.17, .5]];
-function dentro(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-  const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
-const ORI = {};
-for (const t in CANON) ORI[t] = Array.from({ length: 8 }, (_, o) => {
-  let P = CANON[t].map(([x, y]) => o >> 2 ? [-x, y] : [x, y]);
-  for (let k = 0; k < (o & 3); k++) P = P.map(([x, y]) => [-y, x]);
-  const mx = Math.min(...P.map(p => p[0])), my = Math.min(...P.map(p => p[1]));
-  P = P.map(([x, y]) => [x - mx, y - my]);
-  const w = Math.max(...P.map(p => p[0])), h = Math.max(...P.map(p => p[1])), qs = [];
-  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) QC.forEach(([dx, dy], q) => { if (dentro(P, x + dx, y + dy)) qs.push([x, y, q]); });
-  return { P, w, h, qs };
-});
-const girarO = o => (o & 4) | ((o + 1) & 3);
-const espelharO = o => ((o & 4) ^ 4) | ((4 - (o & 3)) & 3);
-const quartos = (t, o, x, y) => ORI[t][o].qs.map(([a, b, q]) => (a + x) + ',' + (b + y) + ',' + q);
-// polígono de uma figura -> { t, o, x, y }
-function identifica(poly) {
-  const V = []; for (let i = 0; i < poly.length; i += 2) V.push([poly[i], poly[i + 1]]);
-  const mx = Math.min(...V.map(v => v[0])), my = Math.min(...V.map(v => v[1])), k = V.map(([x, y]) => (x - mx) + ',' + (y - my)).sort().join(';');
-  for (const t in ORI) for (let o = 0; o < 8; o++) if (ORI[t][o].P.map(p => p.join(',')).sort().join(';') === k) return { t, o, x: mx, y: my };
-  return null;
-}
-const FIGS = window.TANGRAM_FIGS.map(F => {
-  const ps = F.p.map(identifica), mx = Math.min(...ps.map(p => p.x)), my = Math.min(...ps.map(p => p.y));
-  const sol = [], livres = ps.map(p => ({ ...p, x: p.x - mx, y: p.y - my }));
-  TIPOS.forEach(t => { const k = livres.findIndex(p => p.t === t); sol.push(livres.splice(k, 1)[0]); });
-  const w = Math.max(...sol.map(p => p.x + ORI[p.t][p.o].w)), h = Math.max(...sol.map(p => p.y + ORI[p.t][p.o].h));
-  return { id: F.id, nome: F.nome, nivel: F.nivel, sol, w, h, alvo: new Set(sol.flatMap(p => quartos(p.t, p.o, p.x, p.y))) };
-});
+const FIGS = window.TANGRAM_FIGS.map(GEO.figura);
 const FIG = Object.fromEntries(FIGS.map(F => [F.id, F]));
 const NIVEIS = { 1: 'Fáceis', 2: 'Médias', 3: 'Difíceis' }, NIVEL1 = { 1: 'fácil', 2: 'média', 3: 'difícil' };
 const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, at, pai) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; }
-const pts = (P, x = 0, y = 0) => P.map(([a, b]) => (a + x) + ',' + (b + y)).join(' ');
+const pts = (P, x = 0, y = 0) => P.map(([a, b]) => +(a + x).toFixed(4) + ',' + +(b + y).toFixed(4)).join(' ');
 // miniatura da silhueta (lista de figuras e ícones)
 function mini(F, cor = '#33404d') {
   const m = Math.max(F.w, F.h), s = document.createElementNS(NS, 'svg');
   s.setAttribute('viewBox', `${(F.w - m) / 2 - .3} ${(F.h - m) / 2 - .3} ${m + .6} ${m + .6}`);
-  F.sol.forEach(p => el('polygon', { points: pts(ORI[p.t][p.o].P, p.x, p.y), fill: cor, stroke: cor, 'stroke-width': .06, 'stroke-linejoin': 'round' }, s));
+  F.SP.forEach(P => el('polygon', { points: pts(P), fill: cor, stroke: cor, 'stroke-width': .06, 'stroke-linejoin': 'round' }, s));
   return s;
 }
 
 /* ================= TABULEIRO =================
-   Área de 8 unidades de largura (a figura mais larga tem 7): a silhueta em cima (deslocada de tx, ty) e a bandeja com
+   Área de 8 unidades de largura (mais, se a figura pedir): a silhueta em cima (deslocada de tx, ty) e a bandeja com
    as peças embaixo, em 3 unidades de altura. Quanto mais justa a área, maiores as peças na tela do celular.
-   Arrastar move a peça (solta na grade); um toque gira 90°; ⟲ e ⇋ agem na última peça tocada. Cada peça tem uma
-   borda invisível (.hit) que aumenta a área de toque. */
-const BW = 8;
-const BANDEJA = [[0, 0, 0], [2, 0, 2], [5, 0, 0], [0, 2, 0], [7, 2, 2], [7, 1, 0], [4, 2, 0]];   // [x, y, o] de cada peça
+   Arrastar move a peça; um toque gira 45°; ⟲ e ⇋ agem na última peça tocada. Cada peça tem uma borda invisível
+   (.hit) que aumenta a área de toque.
+   Ímã: ao soltar (ou girar), a peça é puxada para encaixar canto com canto (até IMA_V) ou canto na aresta (até IMA_E),
+   escolhendo o encaixe em que mais cantos coincidem. Atraem a borda da silhueta e as outras peças; as junções de dentro
+   da silhueta não atraem, para não entregar a solução. */
+const BW = 8, IMA_V = .42, IMA_E = .3;
+const BANDEJA = [[0, 0, 0], [2, 0, 4], [5, 0, 0], [0, 2, 0], [7, 2, 4], [7, 1, 0], [4, 2, 0]];   // [x, y, o] de cada peça
+function projeta(v, a, b) {                       // projeção de v no segmento ab (ou null se cair fora)
+  const dx = b[0] - a[0], dy = b[1] - a[1], t = ((v[0] - a[0]) * dx + (v[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  return t < -.001 || t > 1.001 ? null : [a[0] + t * dx, a[1] + t * dy];
+}
+// comprimento em que o lado ab fica sobre o lado ce (os dois na mesma reta)
+function encosta(a, b, c, e) {
+  const dx = e[0] - c[0], dy = e[1] - c[1], L = Math.hypot(dx, dy);
+  const fora = v => Math.abs((v[0] - c[0]) * dy - (v[1] - c[1]) * dx) / L;
+  if (fora(a) > .02 || fora(b) > .02) return 0;
+  const t = v => ((v[0] - c[0]) * dx + (v[1] - c[1]) * dy) / L, ta = t(a), tb = t(b);
+  return Math.max(0, Math.min(L, Math.max(ta, tb)) - Math.max(0, Math.min(ta, tb)));
+}
 function criaTab(box, cb) {
   const cx = document.createElement('div'); cx.className = 'tgBox'; box.appendChild(cx);
   const svg = el('svg', { 'aria-label': 'Tangram' }, cx);
-  let F = null, pc = [], tx = 0, ty = 0, BH = 10, sel = -1, travado = false, gSil, gPc, gs = [], arr = null;
+  let F = null, pc = [], tx = 0, ty = 0, W = BW, BH = 10, sel = -1, travado = false, gSil, gPc, gs = [], arr = null;
   const sv = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  const poliDe = i => GEO.poli(TIPOS[i], pc[i].o, pc[i].x, pc[i].y);
   function desenhaPeca(i) {
     const p = pc[i], g = gs[i], O = ORI[TIPOS[i]][p.o];
     g.firstChild.setAttribute('points', pts(O.P)); g.lastChild.setAttribute('points', pts(O.P));
-    g.setAttribute('transform', `translate(${p.fx ?? p.x} ${p.fy ?? p.y})`);
+    g.setAttribute('transform', `translate(${+(p.fx ?? p.x).toFixed(4)} ${+(p.fy ?? p.y).toFixed(4)})`);
     g.classList.toggle('sel', i === sel && !travado);
   }
+  const redesenha = () => pc.forEach((p, k) => desenhaPeca(k));
   function monta(F0, op = {}) {
     F = F0; travado = false; sel = -1; arr = null;
-    tx = Math.floor((BW - F.w) / 2); ty = 0;
-    const trayY = F.h + 1; BH = trayY + 3;
-    const vw = BW + .7, vh = BH + .7;
+    W = Math.max(BW, Math.ceil(F.w + .5)); tx = (W - F.w) / 2; ty = 0;
+    const trayY = F.h + 1, bx = (W - BW) / 2; BH = trayY + 3;
+    const vw = W + .7, vh = BH + .7;
     svg.setAttribute('viewBox', `-.35 -.35 ${vw} ${vh}`);
     box.style.aspectRatio = `${vw} / ${vh}`;
     box.style.maxWidth = `calc((100vh - 250px) * ${(vw / vh).toFixed(4)})`;
     svg.innerHTML = '';
     el('rect', { x: -.35, y: -.35, width: vw, height: vh, rx: .35, fill: '#fff' }, svg);
-    el('line', { x1: 0, y1: trayY - .5, x2: BW, y2: trayY - .5, stroke: '#cfe0de', 'stroke-width': .05, 'stroke-dasharray': '.2 .15' }, svg);
+    el('line', { x1: 0, y1: trayY - .5, x2: W, y2: trayY - .5, stroke: '#cfe0de', 'stroke-width': .05, 'stroke-dasharray': '.2 .15' }, svg);
     gSil = el('g', {}, svg);
-    F.sol.forEach(p => el('polygon', { points: pts(ORI[p.t][p.o].P, p.x + tx, p.y + ty), fill: '#33404d', stroke: '#33404d', 'stroke-width': .05, 'stroke-linejoin': 'round' }, gSil));
-    if (op.contorno) F.sol.forEach(p => el('polygon', { points: pts(ORI[p.t][p.o].P, p.x + tx, p.y + ty), fill: 'none', stroke: '#8fa3b3', 'stroke-width': .04 }, gSil));
+    F.SP.forEach(P => el('polygon', { points: pts(P, tx, ty), fill: '#33404d', stroke: '#33404d', 'stroke-width': .05, 'stroke-linejoin': 'round' }, gSil));
+    if (op.contorno) F.SP.forEach(P => el('polygon', { points: pts(P, tx, ty), fill: 'none', stroke: '#8fa3b3', 'stroke-width': .04 }, gSil));
     gPc = el('g', {}, svg);
-    pc = BANDEJA.map(([x, y, o]) => ({ x, y: y + trayY, o }));
+    pc = BANDEJA.map(([x, y, o]) => ({ x: x + bx, y: y + trayY, o }));
     gs = pc.map((p, i) => {
       const g = el('g', { class: 'pc', 'data-i': i }, gPc);
       el('polygon', { fill: CORES[i], 'fill-opacity': .93, stroke: '#1d2b36', 'stroke-width': .035, 'stroke-linejoin': 'round' }, g);
@@ -138,14 +124,45 @@ function criaTab(box, cb) {
       g.addEventListener('pointerdown', ev => inicio(ev, i));
       return g;
     });
-    pc.forEach((p, i) => desenhaPeca(i));
+    redesenha();
   }
   function frente(i) { gPc.appendChild(gs[i]); }
-  function prende(i) {
+  // cantos e lados que atraem a peça i: borda da silhueta e as outras peças
+  function alvos(i) {
+    const V = F.bordaV.map(([x, y]) => [x + tx, y + ty]), E = F.bordaE.map(([a, b]) => [[a[0] + tx, a[1] + ty], [b[0] + tx, b[1] + ty]]);
+    pc.forEach((p, k) => { if (k === i) return; const P = poliDe(k); P.forEach((v, j) => { V.push(v); E.push([v, P[(j + 1) % P.length]]); }); });
+    return { V, E };
+  }
+  // ímã: os deslocamentos possíveis são os que levam um canto da peça a um canto que atrai (até aV) ou a um lado
+  // (até aE). Fica o que mais encosta a peça: comprimento de lado da peça sobre lados que atraem, mais um pouco por canto
+  // que coincide; no empate, o menor deslocamento.
+  function ima(i, aV = IMA_V, aE = IMA_E) {
+    const p = pc[i], P = poliDe(i), { V, E } = alvos(i), cand = [];
+    P.forEach(v => V.forEach(t => { const d = [t[0] - v[0], t[1] - v[1]]; if (Math.hypot(...d) < aV) cand.push(d); }));
+    if (aE) {
+      P.forEach(v => E.forEach(([a, b]) => { const q = projeta(v, a, b); if (q && Math.hypot(q[0] - v[0], q[1] - v[1]) < aE) cand.push([q[0] - v[0], q[1] - v[1]]); }));
+      P.forEach((a, j) => { const b = P[(j + 1) % P.length]; V.forEach(t => { const q = projeta(t, a, b); if (q && Math.hypot(t[0] - q[0], t[1] - q[1]) < aE) cand.push([t[0] - q[0], t[1] - q[1]]); }); });
+    }
+    const nota = d => {
+      const Q = P.map(v => [v[0] + d[0], v[1] + d[1]]);
+      let n = 0;
+      Q.forEach((a, j) => {
+        const b = Q[(j + 1) % Q.length];
+        if (V.some(t => Math.hypot(t[0] - a[0], t[1] - a[1]) < .02)) n += .3;
+        E.forEach(([c, e]) => n += encosta(a, b, c, e));
+      });
+      return n;
+    };
+    let best = null, bn = -1, bd = Infinity;
+    cand.forEach(d => { const n = nota(d), l = Math.hypot(...d); if (n > bn + .01 || (n > bn - .01 && l < bd)) { best = d; bn = Math.max(n, bn); bd = l; } });
+    if (best) { p.x += best[0]; p.y += best[1]; }
+  }
+  function prende(i, aV, aE) {
     const p = pc[i], O = ORI[TIPOS[i]][p.o];
-    p.x = Math.max(0, Math.min(BW - O.w, Math.round(p.fx ?? p.x)));
-    p.y = Math.max(0, Math.min(Math.floor(BH - O.h), Math.round(p.fy ?? p.y)));
+    p.x = Math.max(0, Math.min(W - O.w, p.fx ?? p.x));
+    p.y = Math.max(0, Math.min(BH - O.h, p.fy ?? p.y));
     delete p.fx; delete p.fy;
+    ima(i, aV, aE);
   }
   function inicio(ev, i) {
     if (travado || arr) return;
@@ -153,7 +170,7 @@ function criaTab(box, cb) {
     const q = sv(ev); sel = i; frente(i);
     arr = { i, id: ev.pointerId, x0: q.x, y0: q.y, px: pc[i].x, py: pc[i].y, t0: Date.now(), mov: 0 };
     try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
-    pc.forEach((p, k) => desenhaPeca(k));
+    redesenha();
   }
   svg.addEventListener('pointermove', ev => {
     if (!arr || ev.pointerId !== arr.id) return;
@@ -165,68 +182,55 @@ function criaTab(box, cb) {
   const fim = ev => {
     if (!arr || ev.pointerId !== arr.id) return;
     const { i, mov, t0 } = arr; arr = null;
-    if (mov < .18 && Date.now() - t0 < 500) { delete pc[i].fx; delete pc[i].fy; gira(i, girarO); }
+    if (mov < .18 && Date.now() - t0 < 500) { delete pc[i].fx; delete pc[i].fy; gira(i, GEO.girarO); }
     else { prende(i); desenhaPeca(i); confere(); }
   };
   svg.addEventListener('pointerup', fim);
   svg.addEventListener('pointercancel', fim);
-  // gira/espelha em torno do centro da peça e prende na grade
+  // gira/espelha em torno do centro da peça; depois o ímã ajeita (com alcance menor)
   function gira(i, f) {
     if (travado || i < 0) return;
     const p = pc[i], A = ORI[TIPOS[i]][p.o], no = f(p.o), B = ORI[TIPOS[i]][no];
-    p.x = p.x + (A.w - B.w) / 2; p.y = p.y + (A.h - B.h) / 2; p.o = no;
-    p.fx = p.x; p.fy = p.y; prende(i); desenhaPeca(i); confere();
+    p.fx = p.x + A.c[0] - B.c[0]; p.fy = p.y + A.c[1] - B.c[1]; p.o = no;
+    prende(i, .3, .2); desenhaPeca(i); confere();
   }
-  function ocupado() {
-    const s = new Set(); let n = 0;
-    pc.forEach((p, i) => quartos(TIPOS[i], p.o, p.x - tx, p.y - ty).forEach(k => { s.add(k); n++; }));
-    return { s, n };
-  }
+  const relativas = () => pc.map(p => [p.o, +(p.x - tx).toFixed(5), +(p.y - ty).toFixed(5)]);
   function confere() {
-    const { s, n } = ocupado();
-    if (n !== s.size || s.size !== F.alvo.size) return;
-    for (const k of s) if (!F.alvo.has(k)) return;
-    travado = true; sel = -1; pc.forEach((p, k) => desenhaPeca(k));
+    const r = relativas(), vg = GEO.vagas(F, r, .3);
+    if (GEO.erro(F, r) >= GEO.TOL && !vg.every(j => j >= 0)) return;
+    // as peças que estão quase no lugar da solução guardada vão para o lugar exato
+    vg.forEach((j, i) => { if (j >= 0) { const s = F.sol[j]; pc[i] = { x: s.x + tx, y: s.y + ty, o: s.o }; } });
+    travado = true; sel = -1; redesenha();
     cb.resolveu && cb.resolveu();
   }
-  // coloca na solução as peças pedidas (todas, ou uma que esteja fora do lugar: dica)
+  // coloca na vaga j da solução a peça i
   function poeSolucao(i, j = i) {
     const s = F.sol[j]; pc[i] = { x: s.x + tx, y: s.y + ty, o: s.o }; frente(i); desenhaPeca(i);
   }
   return {
     monta,
-    girar: () => gira(sel, girarO),
-    espelhar: () => gira(sel, espelharO),
-    travar(v) { travado = v; arr = null; sel = -1; pc.forEach((p, k) => desenhaPeca(k)); },
+    girar: () => gira(sel, GEO.girarO),
+    espelhar: () => gira(sel, GEO.espelharO),
+    travar(v) { travado = v; arr = null; sel = -1; redesenha(); },
     solucao() { pc.forEach((p, i) => poeSolucao(i)); this.travar(true); },
+    // dica: põe no lugar uma peça que falta (peças iguais servem em qualquer vaga do seu tipo)
     dica() {
       if (travado) return false;
-      const chave = (t, o, x, y) => quartos(t, o, x, y).sort().join(';');
-      const pos = pc.map((p, i) => chave(TIPOS[i], p.o, p.x - tx, p.y - ty)), vaga = F.sol.map(s => chave(s.t, s.o, s.x, s.y));
-      // peças iguais (2 triângulos grandes, 2 pequenos) servem em qualquer das duas vagas do seu tipo
-      const cheia = j => pos.some((q, i) => TIPOS[i] === TIPOS[j] && q === vaga[j]);
-      const certa = i => vaga.some((k, j) => TIPOS[j] === TIPOS[i] && pos[i] === k);
-      const j = [0, 1, 2, 6, 5, 3, 4].find(j => !cheia(j));
+      const vg = GEO.vagas(F, relativas()), cheia = new Set(vg.filter(j => j >= 0));
+      const j = [0, 1, 2, 6, 5, 3, 4].find(j => !cheia.has(j));
       if (j === undefined) return false;
-      const i = TIPOS.findIndex((t, i) => t === TIPOS[j] && !certa(i));
-      poeSolucao(i, j); sel = i; pc.forEach((p, k) => desenhaPeca(k)); confere();
+      const i = TIPOS.findIndex((t, i) => t === TIPOS[j] && vg[i] < 0);
+      poeSolucao(i, j); sel = i; redesenha(); confere();
       return true;
     },
-    pecas: () => pc.map(p => [p.o, p.x - tx, p.y - ty]),
+    pecas: relativas,
+    // para os testes: solta a peça i na orientação o, na posição (x, y) relativa à figura
+    _solta(i, o, x, y) { if (travado) return; pc[i].o = o; pc[i].fx = x + tx; pc[i].fy = y + ty; prende(i); desenhaPeca(i); confere(); },
     get travado() { return travado; }
   };
 }
 // confere (no anfitrião) a montagem enviada: [[o, x, y] × 7] relativa à figura
-function montagemOk(F, pcs) {
-  if (!Array.isArray(pcs) || pcs.length !== 7) return false;
-  const s = new Set(); let n = 0;
-  for (let i = 0; i < 7; i++) {
-    const v = pcs[i];
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isInteger) || v[0] < 0 || v[0] > 7) return false;
-    quartos(TIPOS[i], v[0], v[1], v[2]).forEach(k => { s.add(k); n++; });
-  }
-  return n === s.size && s.size === F.alvo.size && [...s].every(k => F.alvo.has(k));
-}
+const montagemOk = GEO.montagemOk;
 
 /* ================= PARTIDA (kit) =================
    Três jeitos, decididos pelos jogadores da partida:
@@ -460,7 +464,7 @@ Kit.start({
   players: { min: 2, max: 4 },
   howto: `<ul>
     <li>Use as <b>7 peças</b> (2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e 1 paralelogramo) para cobrir a silhueta escura. Todas as peças entram, sem sobrar e sem sobrepor.</li>
-    <li><b>Arraste</b> uma peça para movê-la; ela se encaixa na grade ao soltar. <b>Um toque</b> na peça gira 90°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
+    <li><b>Arraste</b> uma peça para movê-la; ao soltar perto do lugar, ela é puxada como um ímã e encaixa canto com canto. <b>Um toque</b> na peça gira 45°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
     <li>A figura está pronta quando todas as peças cobrem a silhueta exatamente. O jogo percebe sozinho.</li>
     <li><b>Sozinho:</b> escolha qualquer figura; o seu melhor tempo fica guardado. 💡 Dica coloca uma peça no lugar (aí o tempo não vale recorde).</li>
     <li><b>Online e contra o computador:</b> é uma corrida. Todos montam a mesma figura ao mesmo tempo, e quem terminar primeiro ganha a rodada.</li>
@@ -558,8 +562,8 @@ soloTela();
 <p>A partida tem 3 ou 5 figuras, e vence quem ganhar mais rodadas. Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo. O Tangram também faz parte do aplicativo <a href="/jogos/">Jogos de Tabuleiro</a>, que pode ser instalado no celular ou no computador.</p>
 <h2>Como mexer nas peças</h2>
 <ul>
-<li><b>Arraste</b> a peça com o dedo (ou o mouse). Ao soltar, ela se encaixa na grade.</li>
-<li><b>Toque</b> na peça para girá-la 90°.</li>
+<li><b>Arraste</b> a peça com o dedo (ou o mouse). Ao soltar perto do lugar certo, ela é puxada como um ímã e encaixa nos cantos e lados da silhueta e das outras peças.</li>
+<li><b>Toque</b> na peça para girá-la 45°. Oito toques dão a volta inteira.</li>
 <li>Os botões <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada. Espelhar só faz diferença no paralelogramo, a única peça que não é simétrica.</li>
 <li>Quando todas as peças cobrem a silhueta, o jogo avisa sozinho.</li>
 </ul>
@@ -574,8 +578,8 @@ soloTela();
 <h2>Perguntas frequentes</h2>
 <h3>Toda figura tem uma solução só?</h3>
 <p>Não. Muitas figuras podem ser montadas de mais de um jeito, e qualquer montagem que cubra a silhueta exatamente vale.</p>
-<h3>Por que as peças só giram de 90 em 90 graus?</h3>
-<p>Para ficar fácil de encaixar no celular. Todas as figuras do jogo foram desenhadas para ser montadas assim.</p>
+<h3>Por que as peças giram de 45 em 45 graus?</h3>
+<p>Porque é assim no Tangram de verdade: as peças têm só ângulos de 45° e 90°, então qualquer figura clássica se monta com giros de 45°. Muitas figuras, como a vela, o gato sentado e a menina, precisam de peças “de quina”, como o quadrado em pé feito losango. Para não precisar de precisão no celular, a peça é puxada como um ímã quando chega perto do lugar.</p>
 <h3>O meu recorde fica salvo?</h3>
 <p>Sim, no próprio aparelho. Se você limpar os dados do navegador, os recordes do modo sozinho são apagados.</p>
 <p class="guia-mais">Veja também: <a href="/jogos/pontinhos/">Pontinhos</a>, <a href="/jogos/bloqueio/">Bloqueio</a>, <a href="/jogos/hex/">Hex</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>

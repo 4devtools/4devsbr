@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Xadrez online – jogue com um amigo ou contra o computador</title>
-<meta name="description" content="Xadrez online grátis: jogue com um amigo, cada um no seu celular, ou contra o computador em cinco níveis, do iniciante ao mestre. Com relógio, nome das aberturas, dicas e PGN.">
+<meta name="description" content="Xadrez online grátis: jogue com um amigo, cada um no seu celular, ou contra o computador em cinco níveis, do iniciante ao mestre. Com relógio, análise da partida, rating Elo, desafio do dia e variantes (960, três xeques, rei da colina).">
 <meta name="theme-color" content="#2f3a2c">
 <link rel="canonical" href="https://4devsbr.com.br/jogos/xadrez/">
 <link rel="manifest" href="manifest.json">
@@ -42,6 +42,22 @@
 #cpuBtns{flex-wrap:wrap}
 #cpuBtns button{min-width:30%}
 .pulse{animation:pulse 1.2s ease-in-out infinite}
+#xana{display:flex;flex-direction:column;gap:5px}
+.evbar{position:relative;height:18px;border-radius:9px;background:#2b2d30;overflow:hidden;border:1px solid var(--line)}
+.evbar .f{position:absolute;left:0;top:0;bottom:0;background:#f4f1ea;transition:width .25s}
+.evbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.74rem;font-weight:800;
+  color:#888;text-shadow:0 0 3px rgba(0,0,0,.25)}
+#xgraph{width:100%;height:58px;display:block;background:var(--card);border-radius:10px;cursor:pointer}
+#xresumo{font-size:.82rem;text-align:center;color:var(--text)}
+.nag{font-weight:800;margin-left:1px}
+.nag.b2{color:#c53030}.nag.b1{color:#dd6b20}.nag.b0{color:#b7791f}.nag.g{color:#2f855a}
+#xmoves .mv.on .nag{color:#fff}
+#desafio{display:flex}
+#desafio.hidden{display:none}
+#dBoard{width:100%;max-width:calc(100vh - 300px);min-width:270px;aspect-ratio:1;align-self:center}
+#dBoard svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#dInfo{display:flex;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums}
+.dstat{font-size:.9rem;margin:4px 0 8px}
 @keyframes pulse{50%{opacity:.35}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -54,7 +70,9 @@
 const X = window.Xadrez;
 /* ================= ESTADO =================
    S.white = lugar (jogador) que joga de brancas; S.fen0 = posição inicial; S.moves = lances em UCI (e2e4, e7e8q);
-   S.san = os mesmos lances em notação algébrica em português; S.fen = posição atual; S.fimTipo = como terminou. */
+   S.san = os mesmos lances em notação algébrica em português; S.fen = posição atual; S.fimTipo = como terminou;
+   S.v = variante ('' clássico, '960', '3x' três xeques, 'kh' rei da colina); S.n960 = nº da posição do 960;
+   S.hc = handicap (peça tirada: 'n', 'r' ou 'q') e S.hcCor = cor que joga sem ela. */
 const colorOf = (S, seat) => seat === S.white ? 0 : 1;
 const seatOf = (S, col) => col === 0 ? S.white : 1 - S.white;
 const COL_NAME = ['brancas', 'pretas'];
@@ -62,14 +80,33 @@ let posCache = { key: null, pos: null };
 // posição atual da partida (com o histórico, para valer a repetição); a cópia em cache não deve ser mudada fora de apply
 function posOf(S) {
   const key = S.gid + ':' + S.moves.length + ':' + (S.moves[S.moves.length - 1] || '') + ':' + S.fen;
-  if (posCache.key !== key) posCache = { key, pos: X.replay(S.fen0, S.moves) };
+  if (posCache.key !== key) posCache = { key, pos: X.replay(S.fen0, S.moves, S.v) };
   return posCache.pos;
 }
-const legalList = pos => pos.legal().map(m => ({ m, uci: pos.uci(m), from: X.sqName(X.mFrom(m)), to: X.sqName(X.mTo(m)), promo: X.mPromo(m),
-  cap: !!(X.mFlags(m) & X.F_CAP) }));
+// lances legais; no 960 o roque é "rei → torre" e alt = casa onde o rei termina (g ou c), que também pode ser tocada
+const legalList = pos => pos.legal().map(m => {
+  const fl = X.mFlags(m), to = X.sqName(X.mTo(m));
+  const o = { m, uci: pos.uci(m), from: X.sqName(X.mFrom(m)), to, promo: X.mPromo(m), cap: !!(fl & X.F_CAP), castle: !!(fl & X.F_CASTLE) };
+  if (o.castle && pos.v === '960') o.alt = (X.mTo(m) > X.mFrom(m) ? 'g' : 'c') + to[1];
+  return o;
+});
 const FIM = { mate: 'Xeque-mate!', afogamento: 'Afogamento: o rei não está em xeque e não há lance possível.',
   material: 'Material insuficiente para dar xeque-mate.', cinquenta: 'Regra dos 50 lances (sem captura nem lance de peão).',
-  repeticao: 'A mesma posição apareceu 3 vezes.' };
+  repeticao: 'A mesma posição apareceu 3 vezes.', tresxeques: 'Três xeques!', colina: 'O rei chegou ao centro do tabuleiro!' };
+const VAR_NOME = { '': 'Clássico', '960': 'Xadrez 960', '3x': 'Três xeques', kh: 'Rei da colina' };
+const VAR_PGN = { '960': 'Chess960', '3x': 'Three-check', kh: 'King of the Hill' };
+const HC_NOME = { n: 'o cavalo', r: 'a torre', q: 'a dama' };
+// handicap: tira da fileira de trás da cor col o cavalo ou a torre da ala da dama (a peça mais à esquerda) ou a dama
+function semPeca(fen, t, col) {
+  const f = fen.split(' '), rows = f[0].split('/'), ri = col === 0 ? 7 : 0;
+  const row = rows[ri].replace(/\d/g, d => '1'.repeat(+d)).split(''), i = row.indexOf(col === 0 ? t.toUpperCase() : t);
+  if (i >= 0) row[i] = '1';
+  rows[ri] = row.join('').replace(/1+/g, m => m.length);
+  f[0] = rows.join('/');
+  if (t === 'r') f[2] = f[2].replace(col === 0 ? 'Q' : 'q', '') || '-';
+  return f.join(' ');
+}
+const ratedGame = S => !S.v && !S.hc && S.fen0 === X.START && S.moves.length >= 2;
 // peças de cada lado que ainda estão no tabuleiro
 function material(fen) {
   const cnt = { P: 0, N: 0, B: 0, R: 0, Q: 0, p: 0, n: 0, b: 0, r: 0, q: 0 };
@@ -87,7 +124,8 @@ const LEVELS = {
   mestre:    { nome: 'Mestre',    icone: '👑', pts: 5, lv: { depth: 64, ms: 3000, book: 1 } } };
 let worker = null, wid = 0;
 const waiting = new Map();
-function engine(fen, moves, lv) {
+function engine(fen, moves, lv, v) { return engineReq({ fen, moves, lv, v }); }
+function engineReq(msg) {
   if (!worker && typeof Worker !== 'undefined') {
     try {
       worker = new Worker('motor.js');
@@ -95,8 +133,9 @@ function engine(fen, moves, lv) {
       worker.onerror = () => { worker = null; waiting.forEach(r => r(null)); waiting.clear(); };
     } catch (e) { worker = null; }
   }
-  if (!worker) return new Promise(res => setTimeout(() => res(X.think(fen, moves, lv)), 30));   // sem worker: pensa aqui mesmo
-  return new Promise(res => { const id = ++wid; waiting.set(id, res); worker.postMessage({ id, fen, moves, lv }); });
+  if (!worker) return new Promise(res => setTimeout(() => res(msg.op === 'analisa' ? X.analyze(msg.fen, msg.moves, msg.v, msg.ms)
+    : X.think(msg.fen, msg.moves, msg.lv, msg.v)), 30));                       // sem worker: pensa aqui mesmo
+  return new Promise(res => { const id = ++wid; waiting.set(id, res); worker.postMessage(Object.assign({ id }, msg)); });
 }
 // tempo para pensar, respeitando o relógio
 function cpuLevel(S, L) {
@@ -110,7 +149,7 @@ function cpuLevel(S, L) {
 async function cpuChoose(S, nivel) {
   const L = LEVELS[nivel] || LEVELS.medio;
   const t0 = Date.now();
-  const r = await engine(S.fen0, S.moves, cpuLevel(S, L));
+  const r = await engine(S.fen0, S.moves, cpuLevel(S, L), S.v);
   if (!r || !r.uci) return null;
   const wait = (r.book ? 700 : 350) - (Date.now() - t0);        // não responder rápido demais
   if (wait > 0) await new Promise(res => setTimeout(res, wait));
@@ -119,7 +158,7 @@ async function cpuChoose(S, nivel) {
 // o computador aceita empate se não estiver melhor (e só depois do 20º lance)
 async function cpuAcceptDraw(S, nivel) {
   if (S.moves.length < 40) return false;
-  const r = await engine(S.fen0, S.moves, { depth: 64, ms: 500 });
+  const r = await engine(S.fen0, S.moves, { depth: 64, ms: 500 }, S.v);
   if (!r) return false;
   const pos = posOf(S), cpuCol = 1 - colorOf(S, S.players.findIndex(p => !p.cpu));
   const sc = pos.side === cpuCol ? r.score : -r.score;
@@ -204,7 +243,7 @@ function sound(san) {
 /* ---------- desenho ---------- */
 function shownPos(S) {
   if (review === null || review >= S.moves.length) return posOf(S);
-  return X.replay(S.fen0, S.moves.slice(0, review));
+  return X.replay(S.fen0, S.moves.slice(0, review), S.v);
 }
 function redraw() { if (lastS) view.render(lastS, lastCtx); }
 function drawBoard(S, ctx) {
@@ -223,6 +262,8 @@ function drawBoard(S, ctx) {
     const t2 = el('text', { x: M / 2, y: M + i * U + U / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, fill: th[0], 'font-weight': 600 }, svg);
     t2.textContent = fl ? i + 1 : 8 - i;
   }
+  // rei da colina: as 4 casas do centro
+  if (S.v === 'kh') ['d4', 'e4', 'd5', 'e5'].forEach(n => { const [x, y] = xy(n); el('rect', { x: x + 4, y: y + 4, width: U - 8, height: U - 8, rx: 10, fill: 'none', stroke: '#d69e2e', 'stroke-width': 5, opacity: .8 }, svg); });
   // último lance
   const lastUci = live ? S.moves[S.moves.length - 1] : review > 0 ? S.moves[review - 1] : null;
   if (lastUci) [lastUci.slice(0, 2), lastUci.slice(2, 4)].forEach(n => { const [x, y] = xy(n); el('rect', { x, y, width: U, height: U, fill: '#f6e05e', opacity: .45 }, svg); });
@@ -245,12 +286,12 @@ function drawBoard(S, ctx) {
   // destinos possíveis
   if (sel) {
     const seen = new Set();
-    moves.filter(m => m.from === sel).forEach(m => {
-      if (seen.has(m.to)) return; seen.add(m.to);
-      const [x, y] = xy(m.to);
-      if (pos.piece(m.to) || m.cap) el('circle', { cx: x + U / 2, cy: y + U / 2, r: 44, fill: 'none', stroke: 'rgba(20,40,20,.45)', 'stroke-width': 8 }, svg);
+    moves.filter(m => m.from === sel).forEach(m => [m.to, m.alt].forEach(to => {
+      if (!to || seen.has(to) || to === sel) return; seen.add(to);
+      const [x, y] = xy(to);
+      if (pos.piece(to) || m.cap) el('circle', { cx: x + U / 2, cy: y + U / 2, r: 44, fill: 'none', stroke: 'rgba(20,40,20,.45)', 'stroke-width': 8 }, svg);
       else el('circle', { cx: x + U / 2, cy: y + U / 2, r: 15, fill: 'rgba(20,40,20,.4)' }, svg);
-    });
+    }));
   }
   // setas e círculos (botão direito) e dica
   const arrow = (a, b, color, w) => {
@@ -264,6 +305,10 @@ function drawBoard(S, ctx) {
   marks.circles.forEach(n => { const [x, y] = xy(n); el('circle', { cx: x + U / 2, cy: y + U / 2, r: 44, fill: 'none', stroke: '#e07b00', 'stroke-width': 6, opacity: .85 }, svg); });
   marks.arrows.forEach(([a, b]) => arrow(a, b, '#e07b00', 14));
   if (hint && live && hint.seq === S.seq) arrow(hint.uci.slice(0, 2), hint.uci.slice(2, 4), '#2f855a', 16);
+  if (S.phase === 'end' && ana && ana.key === anaKey(S)) {
+    const cur = review === null ? S.moves.length : review, r = ana.res[cur];
+    if (r && r.best) arrow(r.best.slice(0, 2), r.best.slice(2, 4), '#3182ce', 14);
+  }
   // peça sendo arrastada
   if (drag && drag.moved) {
     const ch = pos.piece(drag.from);
@@ -271,14 +316,105 @@ function drawBoard(S, ctx) {
   }
 }
 
+/* ---------- análise depois da partida ----------
+   Cada posição da partida passa pelo motor (Web Worker, op 'analisa'): nota de quem joga, melhor lance e a nota do
+   segundo melhor. A perda de cada lance é medida em chance de vitória (0 a 100, fórmula do Lichess):
+   ?? perdeu 30 ou mais, ? 20, ?! 10; ! = era o melhor lance, o segundo melhor era bem pior (25) e a posição ainda não
+   estava ganha (não conta recaptura nem o lance que dá mate). Precisão por lance = 103,17·e^(-0,0435·perda) - 3,17. */
+let ana = null;                 // { key, res: [ por posição ], run }
+const anaKey = S => S.gid + ':' + S.moves.length;
+const sideAt = (S, i) => ((S.fen0.split(' ')[1] === 'b' ? 1 : 0) + i) % 2;
+const wp = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+const cpOf = sc => Math.abs(sc) > X.MATE - 300 ? Math.sign(sc) * 10000 : sc;
+const NAG_CL = { '??': 'b2', '?': 'b1', '?!': 'b0', '!': 'g' };
+function anaOf(S) {
+  if (ana && ana.key === anaKey(S)) return ana;
+  if (ana && ana.run) return null;
+  const sv = JSON.parse(sessionStorage.getItem('xadrez-analise') || 'null');
+  ana = sv && sv.key === anaKey(S) ? { key: sv.key, res: sv.res, run: false } : null;
+  return ana;
+}
+async function analisar() {
+  const S = lastS;
+  if (!S || S.phase !== 'end' || !S.moves.length || (anaOf(S) && (ana.run || ana.res.length > S.moves.length))) return;
+  const key = anaKey(S), n = S.moves.length, ms = Math.round(Math.max(120, Math.min(400, 24000 / (n + 1) / 1.6)));
+  ana = { key, res: [], run: true }; redraw();
+  for (let i = 0; i <= n; i++) {
+    const r = await engineReq({ op: 'analisa', fen: S.fen0, moves: S.moves.slice(0, i), v: S.v, ms });
+    if (!ana || ana.key !== key) return;                     // começou outra partida
+    ana.res.push(r && !r.error ? r : { score: 0, best: null, second: null, legal: 0 });
+    redraw();
+  }
+  ana.run = false;
+  sessionStorage.setItem('xadrez-analise', JSON.stringify({ key, res: ana.res }));
+  redraw();
+}
+// lance k (1 = primeiro): { nag, perda, cor, melhor }
+function anaLances(S, A) {
+  const out = [];
+  for (let k = 1; k <= S.moves.length && k < A.res.length; k++) {
+    const r0 = A.res[k - 1], r1 = A.res[k], u = S.moves[k - 1];
+    const antes = wp(cpOf(r0.score)), depois = wp(-cpOf(r1.score)), perda = Math.max(0, antes - depois);
+    let nag = '';
+    if (u !== r0.best) nag = perda >= 30 ? '??' : perda >= 20 ? '?' : perda >= 10 ? '?!' : '';
+    else if (r0.legal > 1 && r0.second !== null && antes - wp(cpOf(r0.second)) >= 25 && antes < 90 && r1.fim !== 'mate' &&
+      !(k > 1 && S.moves[k - 2].slice(2, 4) === u.slice(2, 4))) nag = '!';
+    out.push({ nag, perda: u === r0.best ? 0 : perda, cor: sideAt(S, k - 1), melhor: r0.best });
+  }
+  return out;
+}
+// nota da posição i para as brancas, em texto (+1.2, M3, 1-0)
+function anaTexto(S, r, i) {
+  if (r.fim) return r.fim === 'mate' || r.fim === 'tresxeques' || r.fim === 'colina' ? (sideAt(S, i) ? '1-0' : '0-1') : '½-½';
+  const w = sideAt(S, i) ? -r.score : r.score;
+  if (Math.abs(w) > X.MATE - 300) { const pl = X.MATE - Math.abs(w); return (w > 0 ? '' : '-') + 'M' + Math.ceil(pl / 2); }
+  return (w > 0 ? '+' : '') + (w / 100).toFixed(1);
+}
+const anaWp = (S, r, i) => wp(cpOf(sideAt(S, i) ? -r.score : r.score));
+function sanAt(S, i, uci) {
+  const pos = X.replay(S.fen0, S.moves.slice(0, i), S.v), m = pos.fromUci(uci);
+  return m ? pos.san(m) : uci;
+}
+function renderAna(S, cur) {
+  const A = S.phase === 'end' ? anaOf(S) : null, box = document.getElementById('xana'), btn = document.getElementById('xAna');
+  btn.classList.toggle('hidden', S.phase !== 'end' || !S.moves.length || !!(A && !A.run));
+  btn.disabled = !!(A && A.run);
+  btn.textContent = A && A.run ? `📊 ${Math.round(A.res.length / (S.moves.length + 1) * 100)}%` : '📊 Analisar';
+  box.classList.toggle('hidden', !A || !A.res.length);
+  if (!A || !A.res.length) return null;
+  const L = anaLances(S, A), r = A.res[Math.min(cur, A.res.length - 1)], i = Math.min(cur, A.res.length - 1);
+  box.querySelector('.f').style.width = anaWp(S, r, i) + '%';
+  box.querySelector('.evbar span').textContent = (i < cur ? '… ' : '') + anaTexto(S, r, i);
+  // gráfico: chance das brancas ao longo da partida
+  const n = S.moves.length, W = 300, H = 58, gx = k => n ? k / n * W : 0, gy = k => H - anaWp(S, A.res[k], k) / 100 * H;
+  let path = `M0 ${H / 2}`;
+  A.res.forEach((x, k) => { path += ` L${gx(k).toFixed(1)} ${gy(k).toFixed(1)}`; });
+  const last = A.res.length - 1;
+  let g = `<rect width="${W}" height="${H}" fill="#2b2d30"/><path d="${path} L${gx(last)} ${H} L0 ${H}Z" fill="#f4f1ea"/>` +
+    `<line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="#999" stroke-width=".6" stroke-dasharray="3 3"/>`;
+  L.forEach((l, k) => { if (NAG_CL[l.nag] && l.nag !== '!' && l.nag !== '?!') g += `<circle cx="${gx(k + 1)}" cy="${gy(k + 1)}" r="3.2" fill="${l.nag === '??' ? '#c53030' : '#dd6b20'}"/>`; });
+  g += `<line x1="${gx(cur)}" y1="0" x2="${gx(cur)}" y2="${H}" stroke="#3182ce" stroke-width="2"/>`;
+  const gs = box.querySelector('#xgraph'); gs.innerHTML = g;
+  // resumo por cor
+  if (!A.run) {
+    const linha = c => {
+      const ls = L.filter(l => l.cor === c), acc = ls.length ? ls.reduce((a, l) => a + Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * l.perda) - 3.1669)), 0) / ls.length : 100;
+      const cnt = t => ls.filter(l => l.nag === t).length;
+      return `${c ? '⬛' : '⬜'} ${S.players[seatOf(S, c)].name}: precisão ${Math.round(acc)}% · ${cnt('??')} ?? · ${cnt('?')} ? · ${cnt('?!')} ?! · ${cnt('!')} !`;
+    };
+    box.querySelector('#xresumo').innerHTML = Kit.esc(linha(0)) + '<br>' + Kit.esc(linha(1));
+  } else box.querySelector('#xresumo').textContent = 'Analisando a partida…';
+  return L;
+}
+
 /* ---------- painel: abertura, lances, botões ---------- */
 function renderPanel(S, ctx) {
   const pan = document.getElementById('xpanel');
   pan.classList.toggle('hidden', !S || S.phase === 'lobby');
   if (!S) return;
-  const name = S.fen0 === X.START ? X.openingName(S.moves) : null;
-  document.getElementById('xopen').textContent = name ? '📖 ' + name : S.moves.length ? '' : 'Brancas começam.';
+  document.getElementById('xopen').textContent = varTexto(S);
   const box = document.getElementById('xmoves'), cur = review === null ? S.moves.length : review;
+  const L = renderAna(S, cur);
   box.innerHTML = '';
   if (!S.san.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Os lances aparecem aqui.'; box.appendChild(d); }
   const startBlack = S.fen0.split(' ')[1] === 'b', base = +(S.fen0.split(' ')[5] || 1);
@@ -287,7 +423,8 @@ function renderPanel(S, ctx) {
     const n = document.createElement('span'); n.className = 'n'; n.textContent = (base + i / 2) + '.'; box.appendChild(n);
     [cells[i], cells[i + 1]].forEach(c => {
       const sp = document.createElement('span');
-      if (c) { sp.className = 'mv' + (c[1] === cur ? ' on' : ''); sp.textContent = c[0]; sp.onclick = () => goTo(c[1]); }
+      if (c) { sp.className = 'mv' + (c[1] === cur ? ' on' : ''); sp.textContent = c[0]; sp.onclick = () => goTo(c[1]);
+        const l = L && L[c[1] - 1]; if (l && l.nag) { const t = document.createElement('span'); t.className = 'nag ' + NAG_CL[l.nag]; t.textContent = l.nag; sp.appendChild(t); } }
       else sp.textContent = c === null ? '…' : '';
       box.appendChild(sp);
     });
@@ -307,7 +444,23 @@ function renderPanel(S, ctx) {
   const notes = [];
   if (review !== null && review < S.moves.length) notes.push(`👀 Revendo o lance ${review} de ${S.moves.length}. Toque em ⏭ para voltar à posição atual.`);
   if (cpu && S.ajuda) notes.push('💡 Partida com ajuda (dica ou desfazer): não vale pontos.');
+  const l = L && cur > 0 ? L[cur - 1] : null;
+  if (l && l.nag) {
+    const num = Math.floor((cur - 1 + sideAt(S, 0)) / 2) + (+(S.fen0.split(' ')[5] || 1)) + (l.cor ? '…' : '.');
+    notes.unshift(l.nag === '!' ? `${num} ${S.san[cur - 1]}! Ótimo lance: era o único bom.` :
+      `${num} ${S.san[cur - 1]}${l.nag} ${{ '??': 'Erro grave', '?': 'Erro', '?!': 'Imprecisão' }[l.nag]}. Melhor era ${l.melhor ? sanAt(S, cur - 1, l.melhor) : '?'}.`);
+  }
   document.getElementById('xnote').textContent = notes.join(' ');
+}
+// linha acima dos lances: abertura (clássico) ou variante e handicap
+function varTexto(S) {
+  const hc = S.hc ? ` · ${COL_NAME[S.hcCor]} sem ${HC_NOME[S.hc]}` : '';
+  if (S.v === '960') return `♞ Xadrez 960 · posição nº ${S.n960}` + hc;
+  if (S.v === '3x') { const c = posOf(S).chk; return `✚ Três xeques · brancas deram ${c & 3}, pretas ${c >> 2}` + hc; }
+  if (S.v === 'kh') return '👑 Rei da colina: leve o rei a d4, e4, d5 ou e5' + hc;
+  if (S.hc) return '⚖ Handicap:' + hc.slice(2);
+  const name = S.fen0 === X.START ? X.openingName(S.moves) : null;
+  return name ? '📖 ' + name : S.moves.length ? '' : 'Brancas começam.';
 }
 function goTo(n) {
   const S = lastS; if (!S) return;
@@ -317,8 +470,9 @@ function goTo(n) {
 
 /* ---------- toques e arrastar ---------- */
 function tryMove(from, to) {
-  const S = lastS, ctx = lastCtx, pos = posOf(S);
-  const ms = legalList(pos).filter(m => m.from === from && m.to === to);
+  const S = lastS, ctx = lastCtx, pos = posOf(S), all = legalList(pos);
+  let ms = all.filter(m => m.from === from && m.to === to);
+  if (!ms.length) ms = all.filter(m => m.from === from && m.alt === to);          // 960: tocou na casa final do rei
   if (!ms.length) return false;
   sel = null;
   if (ms.length > 1) { promoAsk = { from, to, white: pos.side === 0 }; showPromo(); redraw(); return true; }
@@ -351,7 +505,8 @@ function onDown(ev) {
   if (review !== null && review < S.moves.length) { review = null; redraw(); api.toast('Voltando à posição atual.'); return; }
   if (!ctx.canAct) { redraw(); api.toast(ctx.mode === 'cpu' ? 'Aguarde: o computador está pensando.' : `Aguarde: vez de ${S.players[S.turn].name}.`); return; }
   const pos = posOf(S), ch = pos.piece(sq), mine = ch && (ch === ch.toUpperCase()) === (pos.side === 0);
-  if (sel && sel !== sq && !mine) { if (!tryMove(sel, sq)) { sel = null; redraw(); } return; }
+  const roque = sel && mine && legalList(pos).some(m => m.from === sel && m.to === sq && m.castle);   // 960: rei → própria torre
+  if (sel && sel !== sq && (!mine || roque)) { if (!tryMove(sel, sq)) { sel = null; redraw(); } return; }
   if (mine) {
     const any = legalList(pos).some(m => m.from === sq);
     if (!any) { sel = null; redraw(); api.toast(pos.inCheck() ? 'Xeque! Essa peça não tira o rei do xeque.' : 'Essa peça não tem lance agora.'); return; }
@@ -401,12 +556,16 @@ const view = {
     box.appendChild(pr);
     pr.querySelector('#promoNo').onclick = () => { promoAsk = null; showPromo(); redraw(); };
     const pan = document.createElement('div'); pan.id = 'xpanel'; pan.className = 'hidden';
-    pan.innerHTML = `<div id="xopen"></div><div id="xmoves"></div>
+    pan.innerHTML = `<div id="xopen"></div>
+      <div id="xana" class="hidden"><div class="evbar"><div class="f"></div><span></span></div>
+        <svg id="xgraph" viewBox="0 0 300 58" preserveAspectRatio="none"></svg><div id="xresumo"></div></div>
+      <div id="xmoves"></div>
       <div class="xbar"><button class="sec" id="xFirst" title="Início">⏮</button><button class="sec" id="xPrev" title="Lance anterior">◀</button>
         <button class="sec" id="xNext" title="Próximo lance">▶</button><button class="sec" id="xLast" title="Posição atual">⏭</button></div>
       <div class="xbar"><button class="sec" id="xHint">💡 Dica</button><button class="sec" id="xUndo">↩ Desfazer</button>
         <button class="sec" id="xFlip" title="Virar o tabuleiro">🔄</button><button class="sec" id="xTheme" title="Cores do tabuleiro">🎨</button>
         <button class="sec" id="xSound" title="Som">🔊</button><button class="sec" id="xPgn" title="Copiar a partida (PGN)">📋 PGN</button></div>
+      <button class="ok small hidden" id="xAna">📊 Analisar</button>
       <div id="xnote"></div>`;
     box.after(pan);
     const $ = id => document.getElementById(id);
@@ -418,6 +577,11 @@ const view = {
     $('xTheme').onclick = () => { const k = Object.keys(THEMES), i = (k.indexOf(pref.tema || 'verde') + 1) % k.length; pref.tema = k[i]; savePref(); redraw(); api.toast('Tabuleiro: ' + THEME_NAMES[k[i]]); };
     $('xSound').onclick = () => { pref.mudo = !pref.mudo; savePref(); redraw(); };
     $('xPgn').onclick = copyPgn;
+    $('xAna').onclick = analisar;
+    $('xgraph').addEventListener('click', ev => {
+      const S = lastS, b = $('xgraph').getBoundingClientRect();
+      if (S) goTo(Math.round((ev.clientX - b.left) / b.width * S.moves.length));
+    });
     $('xHint').onclick = askHint;
     $('xUndo').onclick = () => { if (!lastS.ajuda && !confirm('Desfazer o último lance? A partida deixa de valer pontos.')) return; hint = null; lastCtx.act({ undo: 1 }); };
     document.addEventListener('keydown', e => {
@@ -450,7 +614,7 @@ async function askHint() {
   const S2 = lastS;
   document.getElementById('xHint').disabled = true;
   api.toast('💡 Pensando…', 1500);
-  const r = await engine(S2.fen0, S2.moves, { depth: 64, ms: 1000 });
+  const r = await engine(S2.fen0, S2.moves, { depth: 64, ms: 1000 }, S2.v);
   if (!r || !r.uci || lastS.seq !== S2.seq) return;
   hint = { seq: S2.seq, uci: r.uci };
   const pos = posOf(S2), m = pos.fromUci(r.uci);
@@ -459,13 +623,14 @@ async function askHint() {
 }
 // PGN (notação em inglês, que todos os programas leem)
 function pgnOf(S) {
-  const pos = X.replay(S.fen0, []), out = [];
+  const pos = X.replay(S.fen0, [], S.v), out = [];
   S.moves.forEach((u, i) => { const m = pos.fromUci(u); if (pos.side === 0 || i === 0) out.push((pos.full) + (pos.side === 0 ? '.' : '...')); out.push(pos.san(m, 'en')); pos.make(m); });
   const w = S.players[S.white], b = S.players[1 - S.white];
   const res = S.phase !== 'end' ? '*' : !S.winner.length ? '1/2-1/2' : S.winner[0] === S.white ? '1-0' : '0-1';
   const d = new Date(S.inicio || Date.now()), dt = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-  const tags = [['Event', 'Xadrez 4DevsBR'], ['Site', 'https://4devsbr.com.br/jogos/xadrez/'], ['Date', dt], ['White', w.name], ['Black', b.name], ['Result', res]];
-  const op = S.fen0 === X.START && X.openingName(S.moves); if (op) tags.push(['Opening', op]);
+  const tags = [['Event', 'Xadrez 4DevsBR' + (S.v ? ' (' + VAR_NOME[S.v] + ')' : '')], ['Site', 'https://4devsbr.com.br/jogos/xadrez/'], ['Date', dt], ['White', w.name], ['Black', b.name], ['Result', res]];
+  const op = S.fen0 === X.START && !S.v && X.openingName(S.moves); if (op) tags.push(['Opening', op]);
+  if (S.v) tags.push(['Variant', VAR_PGN[S.v]]);
   if (S.opt && S.opt.relogio && S.opt.relogio !== '0') { const [mi, inc] = S.opt.relogio.split('+'); tags.push(['TimeControl', mi * 60 + '+' + inc]); }
   if (S.fen0 !== X.START) tags.push(['SetUp', '1'], ['FEN', S.fen0]);
   return tags.map(([k, v]) => `[${k} "${String(v).replace(/"/g, "'")}"]`).join('\n') + '\n\n' + (out.join(' ') + ' ' + res).trim() + '\n';
@@ -474,6 +639,261 @@ async function copyPgn() {
   const t = pgnOf(lastS);
   try { await navigator.clipboard.writeText(t); api.toast('📋 Partida copiada (PGN). Cole no Lichess ou Chess.com para analisar.', 3500); }
   catch (e) { prompt('Copie a partida (PGN):', t); }
+}
+
+/* ================= ELO =================
+   Rating começa em 1200. Só partidas clássicas, sem handicap, com pelo menos 1 lance de cada lado, online ou contra o
+   computador sem ajuda (o kit não chama playerStats nas outras). Contra o computador, cada nível tem um Elo fixo.
+   Online, cada um grava o próprio rating: lê o do adversário (se ele já gravou esta partida, usa eloAnterior).
+   K = 40 nas 10 primeiras partidas (rating provisório, com "?"), 24 até 30 e 16 depois. */
+const CPU_ELO = { iniciante: 600, facil: 900, medio: 1250, dificil: 1650, mestre: 1950 };
+const eloDe = (d, key) => d && d.eloJogo === key && Number.isInteger(d.eloAnterior) ? d.eloAnterior : d && Number.isInteger(d.elo) ? d.elo : 1200;
+async function eloStats(snap, seat, F, c) {
+  if (!c || !ratedGame(snap)) return {};
+  const doc = uid => F.getDoc(F.doc(c.f.db, 'jogos', 'xadrez', 'jogadores', uid)).then(d => d.data()).catch(() => null);
+  const eu = await doc(c.f.uid), meu = eloDe(eu, c.key);
+  let dele;
+  if (c.mode === 'cpu') dele = CPU_ELO[(snap.players.find(p => p.cpu) || {}).cpu] || 1200;
+  else { const u = (snap.players[1 - seat] || {}).uid; if (!u) return {}; dele = eloDe(await doc(u), c.key); }
+  const n = (eu && eu.eloJogo !== c.key ? eu.eloPartidas : (eu && eu.eloPartidas || 1) - 1) || 0, K = n < 10 ? 40 : n < 30 ? 24 : 16;
+  const res = !snap.winner.length ? .5 : snap.winner.includes(seat) ? 1 : 0, esp = 1 / (1 + 10 ** ((dele - meu) / 400));
+  const novo = Math.max(100, Math.round(meu + K * (res - esp))), dif = novo - meu;
+  if (api) setTimeout(() => api.toast(`📈 Elo: ${meu} → ${novo} (${dif >= 0 ? '+' : ''}${dif})`, 4000), 1200);
+  return { elo: novo, eloAnterior: meu, eloJogo: c.key, eloPartidas: n + 1 };
+}
+
+/* ================= DESAFIO DO DIA =================
+   Problemas de mate (problemas.js, carregado só quando abre). O de hoje é o item (dias desde 2026-01-01) % tamanho,
+   com o dia no horário de Brasília. Um lance vale se for o da solução ou se também forçar o mate no número de
+   lances que falta (o solucionador confere); a partir daí as respostas do computador são a defesa que mais demora.
+   A primeira tentativa do dia vai para o ranking (jogos/xadrez/desafio/{dia}: menos erros, depois menos tempo) e fica
+   em localStorage 'xadrez-desafio' { dia: { ok, t, e } }; repetir ou treinar com outros problemas não conta. */
+const DIA0 = Date.UTC(2026, 0, 1), DES_KEY = 'xadrez-desafio';
+const hoje = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+const diaBR = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+const desDados = () => JSON.parse(localStorage.getItem(DES_KEY) || '{}');
+let probs = null, D = null, dTimer = null;
+function carregaProblemas() {
+  if (probs) return Promise.resolve(probs);
+  return new Promise((ok, falha) => {
+    const sc = document.createElement('script'); sc.src = 'problemas.js';
+    sc.onload = () => { probs = window.XADREZ_PROBLEMAS || []; ok(probs); }; sc.onerror = falha;
+    document.head.appendChild(sc);
+  });
+}
+const idxDoDia = (d, n) => ((Math.round((Date.parse(d) - DIA0) / 864e5) % n) + n) % n;
+function desMenu() {
+  const card = document.createElement('div'); card.className = 'card'; card.id = 'desCard';
+  card.innerHTML = `<h2>🧩 Desafio do dia</h2><p class="field dstat" id="desStat"></p>
+    <div class="row"><button id="desHoje" style="flex:2">Resolver o desafio de hoje</button><button class="sec" id="desTreino" style="flex:1">🏋 Treinar</button></div>`;
+  const menu = document.getElementById('menu'), cards = menu.querySelectorAll('.card');
+  menu.insertBefore(card, cards[1]);
+  document.getElementById('desHoje').onclick = () => desAbre('hoje');
+  document.getElementById('desTreino').onclick = () => desAbre('treino');
+  desStatus();
+}
+function desStatus() {
+  const r = desDados()[hoje()], st = document.getElementById('desStat');
+  st.textContent = r ? (r.ok ? `✅ Você resolveu o de hoje em ${fmtT(r.t)}${r.e ? ` (${r.e} ${r.e > 1 ? 'erros' : 'erro'})` : ''}. Volte amanhã!`
+    : '😕 Hoje não deu. Amanhã tem outro!') : 'Um problema de mate por dia, igual para todos. Vale a primeira tentativa: menos erros e menos tempo sobem no ranking.';
+  document.getElementById('desHoje').textContent = r ? '🏆 Ver o ranking de hoje' : 'Resolver o desafio de hoje';
+}
+const fmtT = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function desTela() {
+  const d = document.createElement('div'); d.id = 'desafio'; d.className = 'screen hidden';
+  d.innerHTML = `<div class="center"><h1 id="dTit">🧩 Desafio do dia</h1></div>
+    <div id="dInfo"><span id="dQuem"></span><span id="dTempo"></span></div>
+    <div class="msg go" id="dMsg"></div>
+    <div id="dBoard"></div>
+    <div class="row"><button class="sec small" style="flex:1" id="dSol">🏳 Ver a solução</button><button class="ok small hidden" style="flex:1" id="dProx">Outro problema ›</button>
+      <button class="sec small" style="flex:1" id="dVolta">‹ Voltar</button></div>
+    <div class="card hidden" id="dRank"><h2>🏆 Ranking de hoje</h2><ol class="list" id="dRankList"></ol></div>`;
+  document.getElementById('app').appendChild(d);
+  const bd = document.getElementById('dBoard');
+  let down = null;
+  bd.addEventListener('pointerdown', ev => { down = dSq(ev); dToque(down, true); });
+  bd.addEventListener('pointerup', ev => { const q = dSq(ev); if (down && q && q !== down && D && D.sel === down) dToque(q, false); down = null; });
+  document.getElementById('dSol').onclick = desDesiste;
+  document.getElementById('dVolta').onclick = desSai;
+  document.getElementById('dProx').onclick = () => desAbre('treino');
+}
+async function desAbre(modo) {
+  let lista;
+  try { lista = await carregaProblemas(); } catch (e) { api.toast('Não foi possível carregar os problemas. Verifique a internet.'); return; }
+  if (!lista.length) return;
+  const dia = hoje(), feito = desDados()[dia];
+  let idx = idxDoDia(dia, lista.length);
+  if (modo === 'treino') { do idx = Math.floor(Math.random() * lista.length); while (lista.length > 1 && idx === idxDoDia(dia, lista.length)); }
+  const P = lista[idx], pos = new X.Pos(P.f);
+  D = { P, idx, modo: modo === 'hoje' && !feito ? 'hoje' : modo === 'hoje' ? 'revendo' : 'treino', dia, pos, sol: P.s.split(' '), passo: 0,
+        rest: P.n, livre: false, erros: 0, t0: Date.now(), fim: false, ok: false, sel: null, last: null, erro: null, flip: pos.side === 1, ocupado: false };
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('desafio').classList.remove('hidden');
+  document.getElementById('dTit').textContent = D.modo === 'treino' ? '🏋 Treino' : `🧩 Desafio de ${diaBR(dia)}`;
+  document.getElementById('dQuem').textContent = `${pos.side ? '⬛ Pretas' : '⬜ Brancas'} jogam e dão mate em ${P.n}`;
+  document.getElementById('dSol').classList.remove('hidden');
+  document.getElementById('dProx').classList.add('hidden');
+  document.getElementById('dRank').classList.add('hidden');
+  desMsg(D.modo === 'revendo' ? `Você já fez o desafio de hoje; agora é só treino. Mate em ${P.n}.` : `Ache o mate em ${P.n} ${P.n > 1 ? 'lances' : 'lance'}. Toque na peça e no destino.`, 'go');
+  if (D.modo === 'revendo') desRanking();
+  clearInterval(dTimer); dTimer = setInterval(desRelogio, 250); desRelogio();
+  dDraw(); scrollTo(0, 0);
+}
+function desSai() {
+  D = null; clearInterval(dTimer);
+  document.getElementById('desafio').classList.add('hidden');
+  document.getElementById('menu').classList.remove('hidden');
+  desStatus();
+}
+function desMsg(t, cls) { const m = document.getElementById('dMsg'); m.className = 'msg ' + (cls || ''); m.textContent = t; }
+function desRelogio() {
+  if (!D) return;
+  document.getElementById('dTempo').textContent = `⏱ ${fmtT((D.fimT || Date.now()) - D.t0)}${D.erros ? ` · ✗ ${D.erros}` : ''}`;
+}
+function dSq(ev) {
+  const sv = document.querySelector('#dBoard svg'); if (!sv) return null;
+  const p = sv.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+  const pt = p.matrixTransform(sv.getScreenCTM().inverse()), c = Math.floor((pt.x - M) / U), r = Math.floor((pt.y - M) / U);
+  if (c < 0 || c > 7 || r < 0 || r > 7) return null;
+  return 'abcdefgh'[D.flip ? 7 - c : c] + (D.flip ? r + 1 : 8 - r);
+}
+function dDraw() {
+  if (!D) return;
+  const th = THEMES[pref.tema] || THEMES.verde, fl = D.flip, pos = D.pos;
+  const xyD = n => { const f = n.charCodeAt(0) - 97, r = n.charCodeAt(1) - 49; return [M + (fl ? 7 - f : f) * U, M + (fl ? r : 7 - r) * U]; };
+  const sq = (n, fill, op) => { const [x, y] = xyD(n); return `<rect x="${x}" y="${y}" width="${U}" height="${U}" fill="${fill}" opacity="${op}"/>`; };
+  let h = `<svg viewBox="0 0 ${SZ} ${SZ}" aria-label="Problema de xadrez"><rect width="${SZ}" height="${SZ}" rx="14" fill="${th[2]}"/>`;
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) h += sq('abcdefgh'[f] + (r + 1), (r + f) % 2 ? th[0] : th[1], 1);
+  for (let i = 0; i < 8; i++) h += `<text x="${M + i * U + U / 2}" y="${SZ - 5}" text-anchor="middle" font-size="15" fill="${th[0]}" font-weight="600">${'abcdefgh'[fl ? 7 - i : i]}</text>` +
+    `<text x="${M / 2}" y="${M + i * U + U / 2 + 5}" text-anchor="middle" font-size="15" fill="${th[0]}" font-weight="600">${fl ? i + 1 : 8 - i}</text>`;
+  if (D.last) h += sq(D.last.slice(0, 2), '#f6e05e', .45) + sq(D.last.slice(2, 4), '#f6e05e', .45);
+  if (D.erro) h += sq(D.erro, '#e53e3e', .5);
+  if (pos.inCheck()) h += sq(X.sqName(pos.king[pos.side]), '#e53e3e', .55);
+  if (D.sel) h += sq(D.sel, '#38a169', .45);
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const n = 'abcdefgh'[f] + (r + 1), ch = pos.piece(n); if (!ch) continue;
+    const [x, y] = xyD(n); h += `<g transform="translate(${x} ${y})">${pieceSvg(ch)}</g>`;
+  }
+  if (D.sel && !D.fim) {
+    const seen = new Set();
+    legalList(pos).filter(m => m.from === D.sel).forEach(m => { if (seen.has(m.to)) return; seen.add(m.to);
+      const [x, y] = xyD(m.to);
+      h += pos.piece(m.to) || m.cap ? `<circle cx="${x + U / 2}" cy="${y + U / 2}" r="44" fill="none" stroke="rgba(20,40,20,.45)" stroke-width="8"/>`
+        : `<circle cx="${x + U / 2}" cy="${y + U / 2}" r="15" fill="rgba(20,40,20,.4)"/>`; });
+  }
+  document.getElementById('dBoard').innerHTML = h + '</svg>';
+}
+function dToque(q, novo) {
+  if (!D || D.fim || D.ocupado || !q) return;
+  const pos = D.pos, ch = pos.piece(q), mine = ch && (ch === ch.toUpperCase()) === (pos.side === 0);
+  if (D.sel && D.sel !== q && !mine) { desTenta(D.sel, q); return; }
+  if (mine && novo) { D.sel = D.sel === q ? null : q; D.erro = null; dDraw(); }
+}
+// o lance do jogador mantém o mate forçado em D.rest lances?
+function forcaMate(pos, m, rest) {
+  pos.make(m);
+  const st = pos.status();
+  const ok = st === 'mate' || (!st && rest > 1 && pos.legal().every(r => { pos.make(r); const w = X.mateIn(pos, rest - 1) !== 0; pos.unmake(); return w; }));
+  pos.unmake();
+  return ok;
+}
+function desTenta(from, to) {
+  const pos = D.pos, ms = legalList(pos).filter(m => m.from === from && m.to === to);
+  D.sel = null;
+  if (!ms.length) { dDraw(); return; }
+  const esp = !D.livre ? D.sol[D.passo] : null;
+  const m = ms.find(x => x.uci === esp) || ms.find(x => !x.promo || x.promo === X.Q);
+  let ok = m.uci === esp;
+  if (!ok && forcaMate(pos, m.m, D.rest)) { ok = true; D.livre = true; }
+  if (!ok) {
+    D.erros++; D.erro = to; dDraw(); desRelogio();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    desMsg(`✗ ${pos.san(m.m)} não dá mate em ${D.rest}. Tente outro lance.`, '');
+    return;
+  }
+  D.erro = null; D.last = m.uci; sound(pos.san(m.m)); pos.make(m.m);
+  if (pos.status() === 'mate') return desFim(true);
+  D.rest--; D.ocupado = true; dDraw();
+  desMsg('Certo! Agora o adversário responde…', 'go');
+  setTimeout(() => {
+    if (!D || D.pos !== pos) return;
+    let r = !D.livre ? pos.fromUci(D.sol[D.passo + 1]) : 0;
+    if (!r) r = defesaLonga(pos, D.rest);          // fora da linha guardada: a defesa que mais demora
+    const san = pos.san(r); D.last = pos.uci(r); sound(san); pos.make(r);
+    D.passo += 2; D.ocupado = false; dDraw();
+    desMsg(`${san}. Continue: mate em ${D.rest}.`, 'go');
+  }, 450);
+}
+function desFim(ok) {
+  D.fim = true; D.ok = ok; D.fimT = Date.now(); dDraw(); desRelogio();
+  const t = D.fimT - D.t0;
+  document.getElementById('dSol').classList.add('hidden');
+  document.getElementById('dProx').classList.remove('hidden');
+  if (ok) desMsg(`✅ Xeque-mate! Resolvido em ${fmtT(t)}${D.erros ? ` com ${D.erros} ${D.erros > 1 ? 'erros' : 'erro'}` : ' sem erros'}.`, 'win');
+  if (D.modo === 'hoje') {
+    const r = { ok, t, e: D.erros }, all = desDados(); all[D.dia] = r;
+    localStorage.setItem(DES_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-60))));
+    desSalva(D.dia, r).then(desRanking);
+  } else if (D.modo === 'revendo') desRanking();
+}
+// defesa que mais demora a levar mate (fora da linha guardada)
+function defesaLonga(pos, rest) {
+  let r = 0, bd = -1;
+  for (const x of pos.legal()) { pos.make(x); const d = X.mateDist(pos, rest) || 99; pos.unmake(); if (d > bd) { bd = d; r = x; } }
+  return r;
+}
+// mostra a solução lance a lance (no desafio de hoje, conta como não resolvido)
+function desDesiste() {
+  if (!D || D.fim || D.ocupado) return;
+  if (D.modo === 'hoje' && !confirm('Ver a solução? O desafio de hoje conta como não resolvido.')) return;
+  const pos = D.pos, atk = new X.Pos(D.P.f).side;
+  D.ocupado = true; D.sel = null; D.erro = null;
+  desMsg('Mostrando a solução…', '');
+  const passo = () => {
+    if (!D || D.pos !== pos) return;
+    const guardado = !D.livre && pos.fromUci(D.sol[D.passo] || '');
+    const m = guardado || (pos.side === atk ? X.mateIn(pos, D.rest) : defesaLonga(pos, D.rest));
+    if (!m) { D.ocupado = false; desFim(false); return; }
+    D.last = pos.uci(m); sound(pos.san(m)); pos.make(m); D.passo++;
+    if (pos.side !== atk) D.rest--;
+    dDraw();
+    if (pos.status() === 'mate') { D.ocupado = false; desFim(false); desMsg('Essa era a solução. Tente outro problema!', ''); return; }
+    setTimeout(passo, 750);
+  };
+  passo();
+}
+async function desFb() {
+  const o = await Kit.fbOpen();
+  if (!o.auth.currentUser) await o.Au.signInAnonymously(o.auth);
+  return o;
+}
+async function desSalva(dia, r) {
+  try {
+    const o = await desFb(), F = o.F, uid = o.auth.currentUser.uid, pf = JSON.parse(localStorage.getItem('jogos-perfil') || '{}');
+    const a = String(pf.name || 'Jogador').slice(0, 14) || 'Jogador', v = Kit.AVATARS.includes(pf.avatar) ? pf.avatar : '🙂';
+    await F.setDoc(F.doc(o.db, 'jogos', 'xadrez', 'desafio', dia), { r: { [uid]: { a, v, t: Math.round(r.t), e: r.e, ok: r.ok } } }, { merge: true });
+    if (r.ok) await F.setDoc(F.doc(o.db, 'jogos', 'xadrez', 'jogadores', uid), { apelido: a, avatar: v, desafios: F.increment(1), desafioDia: dia }, { merge: true });
+  } catch (e) { console.warn('desafio:', e.code || e.message); }
+}
+async function desRanking() {
+  const box = document.getElementById('dRank'), ol = document.getElementById('dRankList');
+  box.classList.remove('hidden'); ol.innerHTML = '<li>Carregando…</li>';
+  try {
+    const o = await desFb(), F = o.F, uid = o.auth.currentUser.uid;
+    const d = await F.getDoc(F.doc(o.db, 'jogos', 'xadrez', 'desafio', D ? D.dia : hoje()));
+    const l = Object.entries((d.exists() && d.data().r) || {}).sort((a, b) => (b[1].ok - a[1].ok) || (a[1].e - b[1].e) || (a[1].t - b[1].t));
+    ol.innerHTML = '';
+    l.slice(0, 15).forEach(([u, x], i) => {
+      const li = document.createElement('li'); if (u === uid) li.className = 'me';
+      li.innerHTML = `<span class="pos">${i + 1}.</span><span class="av"></span><span class="grow"></span><span class="meta"></span>`;
+      li.querySelector('.av').textContent = x.v; li.querySelector('.grow').textContent = x.a;
+      li.querySelector('.meta').textContent = x.ok ? `✅ ${fmtT(x.t)}${x.e ? ` · ✗ ${x.e}` : ''}` : '😕 não resolveu';
+      ol.appendChild(li);
+    });
+    const meu = l.findIndex(([u]) => u === uid);
+    if (meu >= 15) { const li = document.createElement('li'); li.className = 'me'; li.textContent = `Você ficou em ${meu + 1}º de ${l.length}.`; ol.appendChild(li); }
+    if (!l.length) ol.innerHTML = '<li>Ninguém resolveu ainda hoje.</li>';
+  } catch (e) { ol.innerHTML = '<li>Não foi possível carregar o ranking agora.</li>'; }
 }
 
 /* ================= JOGO ================= */
@@ -491,13 +911,31 @@ Kit.start({
     <li><b>Empates</b>: afogamento (sem lances e sem xeque), material insuficiente, mesma posição 3 vezes, 50 lances sem captura nem lance de peão, ou empate combinado.</li>
     <li><b>Relógio</b>: o tempo de cada um só corre na sua vez; quem zerar perde. Nos relógios com acréscimo (ex.: “3 min + 2 s”), cada lance soma esses segundos ao seu tempo.</li>
     <li>Para jogar: toque na peça e no destino, ou arraste. No computador, o botão direito desenha setas e círculos. Os botões ◀ ▶ reveem a partida, e 📋 PGN copia a partida para analisar em outros sites.</li>
-    <li>Contra o computador, 💡 Dica e ↩ Desfazer ajudam a aprender, mas a partida deixa de valer pontos.</li></ul>`,
+    <li>Contra o computador, 💡 Dica e ↩ Desfazer ajudam a aprender, mas a partida deixa de valer pontos.</li>
+    <li><b>Depois da partida</b>, 📊 Analisar mostra a avaliação de cada posição e marca os lances: <b>??</b> erro grave, <b>?</b> erro, <b>?!</b> imprecisão e <b>!</b> ótimo lance. Reveja com ◀ ▶ para ver o melhor lance (seta azul).</li>
+    <li><b>Elo:</b> partidas clássicas online e contra o computador (sem ajuda) mudam o seu rating, que começa em 1200.</li>
+    <li><b>Variantes</b> (em “Regras da partida”): <b>Xadrez 960</b> sorteia a fileira de trás (o roque leva o rei para g ou c: toque no rei e depois na torre ou na casa final); <b>Três xeques</b>: vence também quem der 3 xeques; <b>Rei da colina</b>: vence também quem levar o rei a d4, e4, d5 ou e5.</li>
+    <li><b>Handicap:</b> o computador (ou, sem computador, o jogador 1) joga sem uma peça. Variantes e handicap não mudam o Elo.</li></ul>`,
+  options: [
+    { id: 'variante', label: 'Variante', type: 'select', def: '',
+      values: [['', 'Clássico'], ['960', 'Xadrez 960 (Fischer)'], ['3x', 'Três xeques'], ['kh', 'Rei da colina']] },
+    { id: 'handicap', label: 'Handicap: o computador (ou o jogador 1) joga sem', type: 'select', def: '',
+      values: [['', 'nenhuma peça'], ['n', 'um cavalo'], ['r', 'uma torre'], ['q', 'a dama']] }
+  ],
   color: (S, i) => colorOf(S, i) === 0 ? '#f4f1ea' : '#1d1d1d',
   colorName: (S, i) => COL_NAME[colorOf(S, i)],
   lobbyColor: i => i === 0 ? '#f4f1ea' : '#1d1d1d',
   newGame(S) {
-    const white = S.starter % 2;
-    return { white, turn: white, fen0: X.START, fen: X.START, moves: [], san: [], fimTipo: null, ajuda: false };
+    const white = S.starter % 2, v = X.VARIANTES.includes(S.opt.variante) ? S.opt.variante : '';
+    const n960 = v === '960' ? Math.floor(Math.random() * 960) : null;
+    let fen0 = v === '960' ? X.start960(n960) : X.START;
+    const hc = HC_NOME[S.opt.handicap] ? S.opt.handicap : '';
+    let hcCor = null;
+    if (hc) {
+      const cs = S.players.findIndex(p => p.cpu), seat = cs >= 0 ? cs : 0;
+      hcCor = seat === white ? 0 : 1; fen0 = semPeca(fen0, hc, hcCor);
+    }
+    return { white, turn: white, v, n960, hc, hcCor, fen0, fen: fen0, moves: [], san: [], fimTipo: null, ajuda: false };
   },
   apply(S, a, actor) {
     const cpuGame = S.players.some(p => p.cpu);
@@ -505,7 +943,7 @@ Kit.start({
     if (a.undo) {                                   // contra o computador: volta o seu último lance e a resposta
       if (!cpuGame || S.players[actor].cpu || S.moves.length < 2) return false;
       S.moves.splice(-2); S.san.splice(-2);
-      const pos = X.replay(S.fen0, S.moves);
+      const pos = X.replay(S.fen0, S.moves, S.v);
       S.fen = pos.fen(); S.ajuda = true;
       return 'meta';
     }
@@ -519,7 +957,7 @@ Kit.start({
     S.moves.push(a.m); S.san.push(san); S.fen = pos.fen();
     posCache.key = S.gid + ':' + S.moves.length + ':' + a.m + ':' + S.fen;
     const st = pos.status();
-    if (st) { S.fimTipo = st; S.winner = st === 'mate' ? [actor] : []; }
+    if (st) { S.fimTipo = st; S.winner = ['mate', 'tresxeques', 'colina'].includes(st) ? [actor] : []; }
     else S.turn = seatOf(S, pos.side);
     return true;
   },
@@ -531,6 +969,7 @@ Kit.start({
   },
   // tempo esgotado: perde, a não ser que o adversário não tenha peças para dar mate
   timeout(S, seat) {
+    if (S.v === 'kh' || S.v === '3x') return [1 - seat];         // nas variantes, o rei sozinho ainda pode vencer
     const c = material(S.fen), opp = colorOf(S, seat) === 0 ? 'pnbrq' : 'PNBRQ';
     const n = ch => c[ch] || 0, minors = n(opp[1]) + n(opp[2]);
     const cantMate = !n(opp[0]) && !n(opp[3]) && !n(opp[4]) && minors <= 1;
@@ -552,19 +991,24 @@ Kit.start({
       for (let k = 0; k < lost; k++) caps += `<svg viewBox="0 0 100 100">${pieceSvg(ch)}</svg>`;
       mine += PVAL[t] * (c[col === 0 ? t.toUpperCase() : t] || 0); theirs += PVAL[t] * (c[ch] || 0);
     }
-    const adv = mine - theirs;
-    return `<span class="cap">${caps}${adv > 0 ? `<b>+${adv}</b>` : ''}</span>`;
+    const adv = mine - theirs, chk = S.v === '3x' ? (col === 0 ? posOf(S).chk & 3 : posOf(S).chk >> 2) : -1;
+    return `<span class="cap">${caps}${adv > 0 ? `<b>+${adv}</b>` : ''}</span>` + (chk >= 0 ? `<span>✚ ${chk}/3</span>` : '');
   },
   endNote: S => FIM[S.fimTipo] || '',
   semPontos: S => !!S.ajuda,
+  statsNote: d => [d.elo ? `Elo ${d.elo}${(d.eloPartidas || 0) < 10 ? '?' : ''}` : '', d.desafios ? `🧩 ${d.desafios}` : ''].filter(Boolean).join(' · '),
+  playerStats: eloStats,
   cpu: { levels: Object.fromEntries(Object.entries(LEVELS).map(([k, L]) => [k, { nome: L.nome, icone: L.icone, pts: L.pts }])),
          choose: cpuChoose, acceptDraw: cpuAcceptDraw, delay: 150 },
   view,
   record(S) {
-    const op = S.fen0 === X.START ? X.openingName(S.moves) : null;
-    return { pgn: S.san.join(' '), uci: S.moves.join(' '), brancas: S.white, final: S.fen, fimTipo: S.fimTipo || null, abertura: op || null, ajuda: !!S.ajuda };
+    const op = S.fen0 === X.START && !S.v ? X.openingName(S.moves) : null;
+    return { pgn: S.san.join(' '), uci: S.moves.join(' '), brancas: S.white, final: S.fen, fimTipo: S.fimTipo || null, abertura: op || null, ajuda: !!S.ajuda,
+      variante: S.v || null, inicial: S.fen0 === X.START ? null : S.fen0, handicap: S.hc || null };
   }
 });
+desMenu();
+desTela();
 </script>
 <!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
 <article class="guia" id="guia">
@@ -589,6 +1033,19 @@ Kit.start({
 <li><b>Empate:</b> afogamento (quem tem a vez não está em xeque e não tem lance legal), material insuficiente para dar mate, a mesma posição repetida três vezes, 50 lances de cada lado sem captura nem movimento de peão, ou acordo entre os jogadores.</li>
 </ul>
 <p>Aqui você pode jogar com relógio de partida (com ou sem acréscimo por lance), ver o nome da abertura que está sendo jogada, rever os lances com ◀ ▶ e copiar a partida em PGN para analisar em outros programas.</p>
+<h2>Variantes e handicap</h2>
+<p>Em <b>Regras da partida</b> dá para escolher outra forma de jogar:</p>
+<ul>
+<li><b>Xadrez 960</b> (Fischer Random): as peças da fileira de trás começam embaralhadas, numa das 960 posições possíveis, com o rei entre as torres e os bispos em casas de cores diferentes. O roque continua valendo: toque no rei e depois na torre (ou na casa onde o rei termina, g ou c).</li>
+<li><b>Três xeques</b>: além do xeque-mate, vence quem der três xeques no adversário.</li>
+<li><b>Rei da colina</b>: além do xeque-mate, vence quem levar o próprio rei a uma das quatro casas do centro (d4, e4, d5 ou e5) sem ficar em xeque.</li>
+<li><b>Handicap</b>: o computador (ou, no mesmo celular, o jogador 1) começa sem um cavalo, uma torre ou a dama. É um bom jeito de equilibrar a partida entre jogadores de força diferente.</li>
+</ul>
+<h2>Análise da partida e rating Elo</h2>
+<p>No fim da partida, o botão <b>📊 Analisar</b> passa o computador por todos os lances: aparece a barra de avaliação, um gráfico de quem estava melhor em cada momento, a precisão de cada jogador e os lances marcados como <b>!</b> (lance forte), <b>?!</b> (imprecisão), <b>?</b> (erro) e <b>??</b> (erro grave), com o melhor lance indicado por uma seta azul.</p>
+<p>Cada jogador também tem um <b>rating Elo</b>, que começa em 1200 e sobe ou desce a cada partida clássica (sem variante nem handicap), online ou contra o computador, conforme a força do adversário.</p>
+<h2>Desafio do dia</h2>
+<p>Todo dia há um problema de mate em 1, 2 ou 3 lances, igual para todos. Vale a primeira tentativa: quem resolver com menos erros e em menos tempo fica no alto do ranking do dia. Em <b>Treinar</b> há centenas de outros problemas para praticar sem pressa. Os problemas vêm do banco aberto do Lichess (domínio público).</p>
 <h2>Dicas para jogar melhor</h2>
 <ul>
 <li><b>Controle o centro.</b> Peões e peças nas casas centrais (e4, d4, e5, d5) têm mais alcance e limitam o adversário.</li>
@@ -602,7 +1059,9 @@ Kit.start({
 <h3>Qual nível do computador devo escolher?</h3>
 <p>Se você está aprendendo os movimentos, comece no Iniciante, que às vezes comete erros de propósito. Quando estiver vencendo com facilidade, suba um nível. O Mestre é o nível mais forte: pensa por mais tempo a cada lance e não comete erros de propósito.</p>
 <h3>Posso analisar a partida depois?</h3>
-<p>Sim. Use os botões ◀ ▶ para rever os lances e o botão 📋 PGN para copiar a partida no formato padrão PGN, aceito pela maioria dos programas e sites de análise de xadrez.</p>
+<p>Sim. Toque em 📊 Analisar no fim da partida para ver a avaliação de cada lance, os erros e o melhor lance em cada momento. Use os botões ◀ ▶ para rever os lances e o botão 📋 PGN para copiar a partida no formato padrão PGN, aceito pela maioria dos programas e sites de xadrez.</p>
+<h3>Por que meu Elo não mudou?</h3>
+<p>O Elo só conta partidas clássicas com pelo menos um lance de cada lado, sem variante nem handicap, e sem usar 💡 Dica ou ↩ Desfazer contra o computador. Partidas no mesmo celular também não contam.</p>
 <h3>O que acontece se o tempo acabar?</h3>
 <p>Com relógio, quem deixar o tempo zerar perde a partida. A exceção é quando o adversário não tem material suficiente para dar mate: nesse caso a partida termina empatada.</p>
 <p class="guia-mais">Veja também: <a href="/jogos/damas/">Damas</a>, <a href="/jogos/reversi/">Reversi</a>, <a href="/jogos/hex/">Hex</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>

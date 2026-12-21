@@ -1,7 +1,9 @@
 /* Figuras do Tangram (jogos/tangram). Unidade = cateto do triângulo pequeno; y para baixo.
-   Cada figura é a lista dos 7 polígonos de uma solução, com vértices inteiros: 2 triângulos grandes, 1 médio,
-   2 pequenos, 1 quadrado e 1 paralelogramo. nivel: 1 fácil, 2 médio, 3 difícil.
+   Cada figura é a lista dos 7 polígonos de uma solução: 2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e
+   1 paralelogramo. As peças giradas de 45° têm vértices com R = √2/2 (escreva a + b*R). nivel: 1 fácil, 2 médio, 3 difícil.
    Depois de mudar, confira com: node scripts/tangram-figuras.js */
+(() => {
+const R = Math.SQRT1_2;
 window.TANGRAM_FIGS = [
   { id: 'diamante', nome: 'Diamante', nivel: 1, p: [
     [2,0, 4,2, 2,2], [2,0, 2,2, 0,2], [2,4, 1,3, 3,3], [3,2, 4,2, 3,3], [2,2, 3,2, 3,3, 2,3], [2,2, 2,3, 1,2], [0,2, 1,2, 2,3, 1,3]] },
@@ -36,5 +38,55 @@ window.TANGRAM_FIGS = [
   { id: 'pessoa', nome: 'Pessoa', nivel: 3, p: [
     [1,0, 2,0, 1,1], [2,2, 0,2, 2,0], [3,3, 3,2, 2,1, 2,2], [0,2, 2,2, 0,4], [3,3, 1,3, 2,2], [1,4, 0,4, 1,3], [2,3, 3,3, 3,4, 2,4]] },
   { id: 'ponte', nome: 'Ponte', nivel: 3, p: [
-    [0,0, 2,0, 0,2], [3,1, 1,1, 2,0], [4,0, 4,2, 2,0], [1,2, 0,2, 1,1], [4,3, 4,2, 3,1, 3,2], [0,2, 1,2, 1,3, 0,3], [3,3, 3,2, 4,3]] }
+    [0,0, 2,0, 0,2], [3,1, 1,1, 2,0], [4,0, 4,2, 2,0], [1,2, 0,2, 1,1], [4,3, 4,2, 3,1, 3,2], [0,2, 1,2, 1,3, 0,3], [3,3, 3,2, 4,3]] },
+  // com peças giradas de 45°
+  { id: 'vela', nome: 'Vela', nivel: 2, p: [
+    [0, 1, 2, 1, 0, 3],
+    [2, 1, 2, 3, 0, 3],
+    [0, 3, 2, 3, 1, 4],
+    [0, 3, 1, 4, 0, 4],
+    [2, 3, 2, 4, 1, 4],
+    [1, 1-2*R, 1+R, 1-R, 1, 1, 1-R, 1-R],
+    [1+1.5*R, 4, 1+0.5*R, 4+R, 1-1.5*R, 4+R, 1-0.5*R, 4]] },
+  { id: 'arvore', nome: 'Árvore de Natal', nivel: 2, p: [
+    [0, 0, 0, 2, -2, 2],
+    [0, 0, 0, 2, 2, 2],
+    [-1, 0, 1, 0, 0, -1],
+    [-1, 0, 0, 0, -1, 1],
+    [1, 0, 0, 0, 1, 1],
+    [0, -1-2*R, R, -1-R, 0, -1, -R, -1-R],
+    [-0.5, 2, 0.5, 2, 1.5, 3, 0.5, 3]] },
+  { id: 'gato-sentado', nome: 'Gato sentado', nivel: 2, p: [
+    [0, R, 0, 2+R, -2, 2+R],
+    [0, R, 0, 2+R, 2, 2+R],
+    [-1, 2+R, 1, 2+R, 0, 3+R],
+    [-R, 0, 0, -R, -R, -2*R],
+    [R, 0, 0, -R, R, -2*R],
+    [0, -R, R, 0, 0, R, -R, 0],
+    [2, 2-R, 2+R, 2, 2+R, 2+2*R, 2, 2+R]] },
+  { id: 'casa-chamine', nome: 'Casa com chaminé', nivel: 3, p: [
+    [0, 0, 2*R, -2*R, 4*R, 0],
+    [0, 0, 4*R, 0, 2*R, 2*R],
+    [0, 0, 2*R, 2*R, 0, 2*R],
+    [4*R, 0, 4*R, 2*R, 3*R, R],
+    [4*R, 2*R, 2*R, 2*R, 3*R, R],
+    [4*R, -4*R, 5*R, -3*R, 4*R, -2*R, 3*R, -3*R],
+    [3*R, -3*R, 4*R, -2*R, 4*R, 0, 3*R, -R]] },
+  { id: 'peixinho', nome: 'Peixinho', nivel: 3, p: [
+    [0, 0, 2*R, -2*R, 4*R, 0],
+    [0, 0, 4*R, 0, 2*R, 2*R],
+    [4*R, 0, 1+4*R, -1, 1+4*R, 1],
+    [2*R, 2*R, 1+2*R, -1+2*R, 1+2*R, 2*R],
+    [2*R, 2*R, -1+2*R, -1+2*R, -1+2*R, 2*R],
+    [-R, -R, 0, 0, -R, R, -2*R, 0],
+    [2*R, -4*R, 3*R, -3*R, 3*R, -R, 2*R, -2*R]] },
+  { id: 'menina', nome: 'Menina', nivel: 3, p: [
+    [-2*R, 0, 2*R, 0, 0, 2*R],
+    [0, 2*R, 2*R, 4*R, -2*R, 4*R],
+    [-1, 4*R, -1, 6*R, -1+2*R, 6*R],
+    [-2*R, 0, 1-2*R, 1, -2*R, 1],
+    [2*R, 0, -1+2*R, 1, 2*R, 1],
+    [0, -2*R, R, -R, 0, 0, -R, -R],
+    [0.5, 4*R, 0.5+R, 5*R, 0.5+R, 7*R, 0.5, 6*R]] }
 ];
+})();

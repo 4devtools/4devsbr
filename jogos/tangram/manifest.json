@@ -1,0 +1,13 @@
+{
+  "name": "Tangram",
+  "short_name": "Tangram",
+  "description": "Tangram: monte as figuras com as 7 peças, sozinho ou apostando corrida com os amigos",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9f1f0",
+  "theme_color": "#0f6b6b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -152,15 +152,17 @@ const view = {
         S.players[o].avatar);
     });
     const can = ctx.canAct && S.phase === 'play';
+    // traços e pontos proporcionais à casa: até 6×6 ficam como sempre foram; nos tabuleiros maiores, mais finos
+    const k = Math.min(1, u / (800 / 6));
     for (let x = 0; x < g.E; x++) {
       const [x1, y1, x2, y2] = seg(g, x);
       if (S.e[x] >= 0) {
-        if (x === S.last) el('line', { x1, y1, x2, y2, stroke: '#fff1b8', 'stroke-width': 26, 'stroke-linecap': 'round' }, svg);
-        el('line', { x1, y1, x2, y2, stroke: COL[S.e[x]], 'stroke-width': 12, 'stroke-linecap': 'round' }, svg);
-      } else if (can) el('line', { x1, y1, x2, y2, stroke: '#e4dfee', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '2 16' }, svg);
+        if (x === S.last) el('line', { x1, y1, x2, y2, stroke: '#fff1b8', 'stroke-width': 26 * k, 'stroke-linecap': 'round' }, svg);
+        el('line', { x1, y1, x2, y2, stroke: COL[S.e[x]], 'stroke-width': 12 * k, 'stroke-linecap': 'round' }, svg);
+      } else if (can) el('line', { x1, y1, x2, y2, stroke: '#e4dfee', 'stroke-width': 6 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `${2 * k} ${16 * k}` }, svg);
     }
     for (let r = 0; r <= g.H; r++) for (let c = 0; c <= g.W; c++)
-      el('circle', { cx: M + c * u, cy: M + r * u, r: Math.max(8, 60 / Math.max(g.W, g.H)), fill: '#3b2f52' }, svg);
+      el('circle', { cx: M + c * u, cy: M + r * u, r: u * .075, fill: '#3b2f52' }, svg);
   }
 };
 function onTap(x, y) {
@@ -187,7 +189,7 @@ Kit.start({
   regrasNoJogo: true,
   id: 'pontinhos', nome: 'Pontinhos', sub: 'Ligue os pontos e feche quadrados · de 2 a 4 jogadores',
   players: { min: 2, max: 4 },
-  options: [{ id: 'tam', label: 'Tabuleiro', type: 'select', def: '4x4', values: SIZES },
+  options: [{ id: 'tam', label: 'Tabuleiro', type: 'select', def: '8x8', values: SIZES },
     { id: 'comeca', label: 'Quem começa', type: 'select', def: 'sorteio',
       values: [['sorteio', 'Sorteio a cada partida'], ['alterna', 'Alternando a cada partida']] }],
   howto: `<ul>
@@ -242,7 +244,7 @@ Kit.start({
 <p>Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo (vitória online vale 3 pontos e empate, 1). Se quiser garantir o seu apelido no ranking, use o botão <b>“Esse apelido é meu!”</b>, que é opcional. O jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
 <h2>Regras do jogo de Pontinhos</h2>
 <ul>
-<li>O tabuleiro é uma grade de pontos que forma de 3×3 a 10×10 quadrados (4×4 é o padrão). Também há tabuleiros mais altos que largos: 6×8 e 8×12.</li>
+<li>O tabuleiro é uma grade de pontos que forma de 3×3 a 10×10 quadrados (8×8 é o padrão). Também há tabuleiros mais altos que largos: 6×8 e 8×12.</li>
 <li>Quem começa é sorteado a cada partida. Se preferir, em <b>Regras da partida</b> dá para ir alternando quem começa.</li>
 <li>Na sua vez, ligue dois pontos vizinhos com um traço horizontal ou vertical.</li>
 <li>Quem faz o <b>quarto lado</b> de um quadrado fica com ele (o quadrado ganha a sua cor) e <b>joga de novo</b>.</li>
@@ -263,7 +265,7 @@ Kit.start({
 <h3>Fechei um quadrado. E agora?</h3>
 <p>Você joga de novo. Se fechar outro, joga mais uma vez, e assim por diante.</p>
 <h3>Qual tamanho de tabuleiro escolher?</h3>
-<p>3×3 dá partidas rapidíssimas; 4×4 é equilibrado; 5×5 e 6×6 deixam a estratégia de correntes mais importante e são bons para 3 ou 4 jogadores. 6×8, 8×8, 8×12 e 10×10 são para partidas longas, com muitas correntes; os tabuleiros mais altos (6×8 e 8×12) aproveitam melhor a tela do celular em pé.</p>
+<p>O 8×8, o padrão, dá partidas completas, com muitas correntes para disputar. 3×3 e 4×4 são rápidos e bons para aprender; 5×5 e 6×6 ficam no meio-termo; 8×12 e 10×10 são para partidas bem longas; os tabuleiros mais altos (6×8 e 8×12) aproveitam melhor a tela do celular em pé.</p>
 <p class="guia-mais">Veja também: <a href="/jogos/wallgo/">Wall Go</a>, <a href="/jogos/velha/">Jogo da Velha</a>, <a href="/jogos/ludo/">Ludo</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
 </article>
 <footer class="guia-rodape">

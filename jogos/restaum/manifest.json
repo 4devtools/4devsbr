@@ -1,0 +1,13 @@
+{
+  "name": "Resta Um",
+  "short_name": "Resta Um",
+  "description": "Resta Um: pule os pinos até sobrar um só, sozinho ou apostando corrida com os amigos",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ede3",
+  "theme_color": "#7a4a22",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

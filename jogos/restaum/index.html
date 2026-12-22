@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Resta Um online – pule os pinos até sobrar um só, sozinho ou apostando corrida</title>
+<meta name="description" content="Resta Um online: pule os pinos até sobrar um só. Tabuleiro clássico de 33 casas, triângulos e desafios mais curtos. Jogue sozinho, aposte corrida online com amigos, reveze no mesmo celular ou desafie o computador.">
+<meta name="theme-color" content="#7a4a22">
+<link rel="canonical" href="https://4devsbr.com.br/jogos/restaum/">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../comum/kit.css">
+<link rel="stylesheet" href="../comum/corrida.css">
+<style>
+:root{ --bg:#f4ede3; --pri:#7a4a22; --line:#e3d4c0; --soft:#ede1d1; }
+.ruBox{position:relative;width:100%;margin:0 auto}
+#boardWrap{aspect-ratio:auto;max-height:none;min-height:0;max-width:none}
+#boardWrap .ruBox svg,.ruBox svg{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.ruBox .cs{cursor:pointer}
+.ruSt{text-align:center;font-weight:600;margin:6px 0 0;min-height:1.4em}
+.ruSt.fim{color:var(--pri)}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../comum/kit.js"></script>
+<script src="../comum/corrida.js"></script>
+<script src="tabuleiros.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const R = window.RESTAUM;
+const TABS = R.TABS.map(T => R.prepara(T));
+const TAB = Object.fromEntries(TABS.map(B => [B.id, B]));
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, at, pai) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; }
+const pinos = n => n + (n === 1 ? ' pino' : ' pinos');
+// posição de cada casa no desenho (o triângulo fica com as fileiras deslocadas e mais juntas)
+function xy(B, i) {
+  const [r, c] = B.casas[i];
+  return B.tipo === 't' ? [c - r / 2 + (B.linhas - 1) / 2 + .5, r * .87 + .5] : [c + .5, r + .5];
+}
+const tamanho = B => B.tipo === 't' ? [B.linhas, (B.linhas - 1) * .87 + 1] : [B.colunas, B.linhas];
+// miniatura (lista do modo sozinho e ícones)
+function mini(B) {
+  const [w, h] = tamanho(B), m = Math.max(w, h), s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', `${(w - m) / 2} ${(h - m) / 2} ${m} ${m}`);
+  B.casas.forEach((_, i) => { const [x, y] = xy(B, i); el('circle', { cx: x, cy: y, r: B.ini[i] ? .36 : .22, fill: B.ini[i] ? '#b5541c' : '#c9ab86' }, s); });
+  return s;
+}
+
+/* ================= TABULEIRO =================
+   Toque num pino para escolher (as casas para onde ele pode pular ficam marcadas) e toque na casa de destino;
+   também dá para arrastar o pino. Com 1 pino, termina sozinho; sem pulos, ✔ Terminar ou ↶ Desfazer. */
+function criaTab(box, cb) {
+  const pre = cb.solo ? 'so' : 'cr';
+  const cx = document.createElement('div'); cx.className = 'ruBox'; box.appendChild(cx);
+  const svg = el('svg', { 'aria-label': 'Tabuleiro do Resta Um' }, cx);
+  const st = document.createElement('p'); st.className = 'ruSt'; cx.appendChild(st);
+  let B = null, p = [], hist = [], lista = [], sel = -1, travado = false, acabou = false, gC = null, arr = null;
+  const sv = ev => { const q = svg.createSVGPoint(); q.x = ev.clientX; q.y = ev.clientY; return q.matrixTransform(svg.getScreenCTM().inverse()); };
+  const destinos = i => i < 0 ? [] : B.pulos[i].filter(([a, b]) => p[a] && !p[b]).map(([, b]) => b);
+  function desenha() {
+    const ds = destinos(sel);
+    [...gC.children].forEach((g, i) => {
+      const [, , peg, ring] = g.children;
+      peg.setAttribute('visibility', p[i] ? 'visible' : 'hidden');
+      peg.setAttribute('fill', `url(#${pre}${i === sel ? 'Sel' : 'Peg'})`);
+      ring.setAttribute('visibility', ds.includes(i) ? 'visible' : 'hidden');
+    });
+    const n = R.conta(p), preso = !acabou && n > 1 && !R.jogadas(B, p).length;
+    st.className = 'ruSt' + (preso || acabou ? ' fim' : '');
+    st.textContent = preso ? `Sem pulos: ${n === 1 ? 'sobrou' : 'sobraram'} ${pinos(n)}. ↶ Desfazer ou ✔ Terminar.` : `${n === 1 ? 'Resta' : 'Restam'} ${pinos(n)}`;
+    const f = document.getElementById(pre + 'Fim'), d = document.getElementById(pre + 'Desf');
+    if (f) f.classList.toggle('hidden', !preso || travado);
+    if (d) d.disabled = travado || !lista.length;
+  }
+  function monta(T) {
+    B = TAB[T.id]; p = B.ini.slice(); hist = [p.slice()]; lista = []; sel = -1; travado = false; acabou = false; arr = null;
+    const [w, h] = tamanho(B);
+    svg.setAttribute('viewBox', `-.15 -.15 ${w + .3} ${h + .3}`);
+    cx.style.maxWidth = `calc((100vh - 330px) * ${((w + .3) / (h + .3)).toFixed(4)})`;
+    svg.innerHTML = `<defs><radialGradient id="${pre}Peg" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffe0a6"/><stop offset=".45" stop-color="#d0752e"/>
+      <stop offset="1" stop-color="#7c3410"/></radialGradient><radialGradient id="${pre}Sel" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff6c8"/>
+      <stop offset=".5" stop-color="#f2b51d"/><stop offset="1" stop-color="#a86d00"/></radialGradient></defs>`;
+    el('rect', { x: -.15, y: -.15, width: w + .3, height: h + .3, rx: .5, fill: '#dcb07c' }, svg);
+    gC = el('g', {}, svg);
+    B.casas.forEach((_, i) => {
+      const [x, y] = xy(B, i), g = el('g', { class: 'cs' }, gC);
+      el('circle', { cx: x, cy: y, r: .45, fill: 'transparent' }, g);
+      el('circle', { cx: x, cy: y, r: .17, fill: '#8a5426', stroke: '#6b3f1c', 'stroke-width': .03 }, g);
+      el('circle', { cx: x, cy: y, r: .33, stroke: '#5a2a0c', 'stroke-width': .03 }, g);
+      el('circle', { cx: x, cy: y, r: .3, fill: 'none', stroke: '#2e9d4f', 'stroke-width': .07, 'stroke-dasharray': '.12 .08' }, g);
+      g.addEventListener('pointerdown', ev => toque(ev, i));
+    });
+    desenha();
+  }
+  function pula(de, para) {
+    const pl = B.pulos[de].find(([, b]) => b === para);
+    if (!pl || !p[de] || !p[pl[0]] || p[para]) return false;
+    p[de] = 0; p[pl[0]] = 0; p[para] = 1; lista.push([de, para]); hist.push(p.slice()); sel = -1;
+    desenha();
+    if (R.conta(p) === 1) termina();
+    return true;
+  }
+  function termina() {
+    if (acabou || travado) return;
+    acabou = true; travado = true; sel = -1; desenha();
+    cb.terminou && cb.terminou(R.conta(p));
+  }
+  function toque(ev, i) {
+    if (travado) return;
+    ev.preventDefault();
+    if (sel >= 0 && destinos(sel).includes(i)) { pula(sel, i); return; }
+    sel = p[i] && destinos(i).length ? i : -1;
+    if (sel >= 0) { arr = { i, id: ev.pointerId }; try { svg.setPointerCapture(ev.pointerId); } catch (e) {} }
+    desenha();
+  }
+  // arrastar: solta o pino na casa de destino
+  svg.addEventListener('pointerup', ev => {
+    if (!arr || ev.pointerId !== arr.id) return;
+    const i = arr.i; arr = null;
+    const q = sv(ev); let k = -1, dm = .45;
+    B.casas.forEach((_, j) => { const [x, y] = xy(B, j), d = Math.hypot(x - q.x, y - q.y); if (d < dm) { dm = d; k = j; } });
+    if (k >= 0 && k !== i && sel === i && destinos(i).includes(k)) pula(i, k);
+  });
+  svg.addEventListener('pointercancel', () => { arr = null; });
+  return {
+    monta,
+    desfaz() {
+      if (travado || !lista.length) return;
+      lista.pop(); hist.pop(); p = hist[hist.length - 1].slice(); sel = -1; desenha();
+    },
+    terminar() { if (!travado && !R.jogadas(B, p).length) termina(); },
+    travar(v) { travado = v; arr = null; sel = -1; desenha(); },
+    solucao() { this.travar(true); },
+    dados: () => ({ j: lista.slice() }),
+    pula, get travado() { return travado; }, get id() { return B.id; }, get hist() { return hist.map(h => h.slice()); }
+  };
+}
+
+/* ================= DICA (Web Worker com motor.js) ================= */
+let worker = null;
+function calcula(id, hist) {
+  return new Promise(res => {
+    try {
+      if (!worker) worker = new Worker('motor.js');
+      const t = setTimeout(() => { worker.terminate(); worker = null; res({ tempo: true }); }, 8000);
+      worker.onmessage = e => { clearTimeout(t); res(e.data); };
+      worker.postMessage({ id, hist });
+    } catch (e) {   // sem Worker: calcula aqui mesmo, com menos tempo
+      const B = TAB[id], s = R.resolve(B, hist[hist.length - 1], 1500);
+      res(s ? { pulo: s[0] } : { tempo: true });
+    }
+  });
+}
+async function dica(t) {
+  if (t.travado) return '';
+  const r = await calcula(t.id, t.hist);
+  if (r.pulo) { t.pula(r.pulo[0], r.pulo[1]); return 'Fiz um pulo que ainda leva a 1 pino.'; }
+  if (r.voltar) return { txt: `Daqui não dá mais para ficar com 1 pino. Desfaça ${r.voltar === 1 ? 'o último pulo' : `os últimos ${r.voltar} pulos`}.` };
+  return { txt: 'Não consegui calcular a tempo. Tente desfazer alguns pulos.' };
+}
+
+/* ================= PARTIDA (comum/corrida.js) =================
+   Nota = pinos que sobraram (1 é perfeito). Ação { feito: rodada, j: [[de, para], …], ms }: o anfitrião refaz os pulos
+   e só aceita se sobrou 1 pino ou não há mais pulos. */
+const LEVELS = {
+  facil:   { nome: 'Fácil',   icone: '🙂', pts: 1, seg: 7 },
+  medio:   { nome: 'Médio',   icone: '🤔', pts: 2, seg: 4.5 },
+  dificil: { nome: 'Difícil', icone: '😈', pts: 3, seg: 3 } };
+const CORES = ['#2f80d1', '#e5533d', '#2ea65a', '#ee7d22'];
+Corrida.start({
+  id: 'restaum', itens: TABS, perfeito: 1, levels: LEVELS,
+  txt: { item: 'desafio', itens: 'desafios', Item: 'Desafio', Itens: 'Desafios', proxima: 'Próximo desafio', aProxima: 'o próximo desafio',
+    desta: 'deste desafio', aparecer: 'o tabuleiro aparecer', ninguem: 'Ninguém terminou o desafio.',
+    niveis: ['Fáceis', 'Médios', 'Difíceis'], nivel1: ['fácil', 'médio', 'difícil'],
+    terminou: (n, t) => n === 1 ? `Resta um! Em ${t}.` : `Sobraram ${pinos(n)} em ${t}.`,
+    jogar: F => `${F.nome}: pule os pinos até sobrar um só. Toque no pino e depois na casa vazia.`,
+    soloTexto: 'Escolha um desafio. O seu melhor resultado fica guardado neste aparelho.',
+    soloInicio: 'Toque num pino e depois na casa vazia para onde ele vai pular. O pino pulado sai do tabuleiro.' },
+  fmtNota: pinos,
+  criaTab, mini,
+  botoes: [['Desf', '↶ Desfazer', t => t.desfaz()], ['Fim', '✔ Terminar', t => t.terminar()]],
+  avalia(F, a) {
+    const B = TAB[F.id];
+    if (!Array.isArray(a.j) || a.j.length >= B.n) return null;
+    const p = R.refaz(B, B.ini, a.j);
+    if (!p) return null;
+    const n = R.conta(p);
+    return n === 1 || !R.jogadas(B, p).length ? n : null;
+  },
+  // o computador leva alguns segundos por pino e, nos níveis mais baixos, às vezes não acerta
+  cpuSeg: (F, lv) => LEVELS[lv].seg * (R.conta(F.ini) + 4),
+  cpuNota(F, lv, r) {
+    const p1 = { facil: [.7, .45, .3], medio: [.9, .7, .55], dificil: [1, .9, .8] }[lv][F.nivel - 1];
+    return r < p1 ? 1 : 2 + Math.floor((r - p1) / (1 - p1) * 2);
+  },
+  dica,
+  kit: {
+    id: 'restaum', nome: 'Resta Um', sub: 'Pule os pinos até sobrar um só · sozinho ou apostando corrida',
+    players: { min: 2, max: 4 },
+    howto: `<ul>
+      <li>Um pino <b>pula por cima de um vizinho</b> e cai na casa vazia logo depois dele, em linha reta. O pino pulado sai do tabuleiro.</li>
+      <li>No tabuleiro quadriculado os pulos são na horizontal e na vertical; no triângulo, também na diagonal.</li>
+      <li><b>Toque no pino</b> (as casas para onde ele pode pular ficam marcadas) e <b>toque na casa de destino</b>. Também dá para arrastar o pino.</li>
+      <li>O objetivo é que <b>reste um</b> pino só. Quando não houver mais pulos, ↶ desfaça ou toque em ✔ Terminar com os pinos que sobraram.</li>
+      <li><b>Sozinho:</b> escolha qualquer desafio; o seu melhor resultado fica guardado. 💡 Dica faz um pulo certo ou avisa quantos pulos desfazer (aí o tempo não vale recorde).</li>
+      <li><b>Online e contra o computador:</b> é uma corrida no mesmo desafio. Quem deixar 1 pino primeiro ganha a rodada; se ninguém conseguir, ganha quem deixar menos pinos e, empatando, quem terminou mais rápido.</li>
+      <li><b>No mesmo celular:</b> revezamento. Cada um faz o desafio na sua vez, contando o tempo; ganha a rodada quem deixar menos pinos (empatando, o menor tempo).</li>
+      <li>Ganha a partida quem vencer mais rodadas (3 ou 5 desafios). Quem 🏳 desistir fica sem a rodada.</li></ul>`,
+    options: [
+      { id: 'nivel', label: 'Desafios', type: 'select', def: 'facil',
+        values: [['facil', 'Fáceis'], ['medio', 'Médios'], ['dificil', 'Difíceis'], ['todas', 'Misturados']] },
+      { id: 'rodadas', label: 'Rodadas', type: 'select', def: 3, values: [[3, '3 desafios (melhor de 3)'], [5, '5 desafios (melhor de 5)']] }
+    ],
+    color: (S, i) => CORES[i],
+    colorName: (S, i) => ['azul', 'vermelho', 'verde', 'laranja'][i],
+    lobbyColor: i => CORES[i]
+  }
+});
+</script>
+<!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
+<article class="guia" id="guia">
+<h2>Sobre o Resta Um</h2>
+<p>O Resta Um é um quebra-cabeça de pinos para uma pessoa, conhecido há séculos e muito popular no Brasil no tabuleiro de madeira em forma de cruz. O tabuleiro clássico tem <b>33 casas</b>: todas começam com pino, menos a do centro. A cada jogada, um pino pula por cima de outro, que sai do tabuleiro. O objetivo é terminar com <b>um pino só</b>, de preferência no centro.</p>
+<p>A regra cabe numa frase, mas terminar com um pino é difícil: a maioria das partidas trava com vários pinos espalhados. Por isso aqui há também desafios mais curtos, que começam com poucos pinos, e tabuleiros triangulares.</p>
+<h2>Como jogar Resta Um no 4DevsBR</h2>
+<p>Não precisa de cadastro nem de instalar nada. Há quatro jeitos de jogar:</p>
+<ul>
+<li><b>Sozinho:</b> escolha um desafio da lista (fáceis, médios e difíceis). O seu melhor resultado em cada um fica guardado no aparelho. Se travar, a 💡 dica faz um pulo certo ou diz quantos pulos desfazer.</li>
+<li><b>Corrida online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link para até 3 amigos. Todos recebem o mesmo desafio ao mesmo tempo, e quem deixar um pino só primeiro ganha a rodada.</li>
+<li><b>Contra o computador:</b> uma corrida contra o relógio do computador, nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. Quanto mais difícil, mais rápido ele termina e mais vezes deixa um pino só.</li>
+<li><b>Revezamento no mesmo celular:</b> cada um faz o desafio na sua vez, com o tempo contando, e passa o aparelho. Ganha quem deixar menos pinos; empatando, o menor tempo.</li>
+</ul>
+<p>A partida tem 3 ou 5 desafios, e vence quem ganhar mais rodadas. Partidas online e contra o computador somam pontos no <b>ranking</b> do jogo. O Resta Um também faz parte do aplicativo <a href="/jogos/">Jogos de Tabuleiro</a>, que pode ser instalado no celular ou no computador.</p>
+<h2>Regras</h2>
+<ul>
+<li>Um pino pula por cima de um pino vizinho e cai na casa <b>vazia</b> logo depois, em linha reta.</li>
+<li>O pino que foi pulado sai do tabuleiro. Cada pulo tira exatamente um pino.</li>
+<li>No tabuleiro em cruz, os pulos são na horizontal e na vertical, nunca na diagonal. No triângulo, os pulos seguem as três direções das linhas.</li>
+<li>O jogo acaba quando não há mais pulos. Sobrar 1 pino é a solução perfeita.</li>
+</ul>
+<h2>Desafios</h2>
+<ul>
+<li><b>Fáceis:</b> Cruz, Mais, Lareira e Triângulo pequeno, com poucos pinos para aprender os movimentos.</li>
+<li><b>Médios:</b> Seta, Pirâmide, Diamante e Triângulo de 15 casas.</li>
+<li><b>Difíceis:</b> o Clássico de 33 casas, começando pelo centro ou pelo alto (Clássico do alto) e o Triângulo grande de 21 casas.</li>
+</ul>
+<h2>Dicas para sobrar um pino só</h2>
+<ul>
+<li><b>Não deixe pinos isolados.</b> Um pino sozinho num canto, sem vizinhos, dificilmente sai depois.</li>
+<li><b>Limpe os braços da cruz primeiro.</b> No clássico, esvazie um braço de cada vez e deixe o centro para o fim.</li>
+<li><b>Pense em grupos de três.</b> Três pinos em linha com uma casa vazia na ponta podem ser eliminados juntos com uma sequência curta de pulos.</li>
+<li><b>Use o ↶ Desfazer</b> no modo sozinho para testar caminhos diferentes sem recomeçar.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>Todo desafio tem solução?</h3>
+<p>Sim. Todos os desafios do jogo foram conferidos por computador e podem terminar com um pino só.</p>
+<h3>Por que não tem o tabuleiro francês de 37 casas?</h3>
+<p>Começando pelo centro, ele não tem solução com um pino só, e a dica levaria tempo demais para calcular nele. Por enquanto ficaram o clássico de 33 casas e os triângulos.</p>
+<h3>O meu recorde fica salvo?</h3>
+<p>Sim, no próprio aparelho. Se você limpar os dados do navegador, os recordes do modo sozinho são apagados.</p>
+<p class="guia-mais">Veja também: <a href="/jogos/tangram/">Tangram</a>, <a href="/jogos/trilha/">Trilha</a>, <a href="/jogos/damas/">Damas</a> e os <a href="/jogos/">outros jogos do 4DevsBR</a>.</p>
+</article>
+<footer class="guia-rodape">
+<a href="/">4DevsBR</a> · <a href="/jogos/">Jogos</a> · <a href="/contact.html#sobre">Sobre</a> · <a href="/contact.html">Contato</a> · <a href="/policy.html">Privacidade</a> · <a href="/cookies.html">Cookies</a> · <a href="/termos.html">Termos de Uso</a>
+</footer>
+<!-- guia:fim -->
+</body>
+</html>

@@ -19,3 +19,6 @@
 - [x] Console do Firebase configurado (regras, domínio, modelos de e-mail com a URL de ação).
 - [x] Bloqueio (corrida com barreiras, 2 a 4 jogadores, computador em 3 níveis, tabuleiro girado online).
 - [x] Tangram: sozinho (com recordes), corrida online, corrida contra o computador e revezamento no mesmo celular. Cooperativo e por equipe ficaram de fora (ver `jogos/tangram/leiame.md`).
+- [x] Módulo comum de corrida (`comum/corrida.js`), com o Tangram migrado para ele.
+- [x] Resta Um: 11 desafios (cruz e triângulos), sozinho com dica, corrida online, contra o computador e revezamento.
+- [ ] Sudoku e quebra-cabeças deslizantes (números, imagem, Klotski, engarrafamento) sobre o módulo de corrida.

@@ -205,7 +205,7 @@
         formato: salvo.formato || "datauri",
         fonte: salvo.fonte === "b64" ? "b64" : "texto"
     };
-    if (location.hash === "#imagem") est.aba = "imagem";
+    if (location.hash === "#imagem" || location.hash === "#arquivo") est.aba = "imagem";
     if (location.hash === "#texto") est.aba = "texto";
 
     var txt = $("txtTexto"), b64 = $("txtB64");
@@ -286,7 +286,9 @@
                 dica = " Se for um texto de sistema antigo, tente a codificação Windows-1252.";
             }
             $("avisoBinTxt").textContent = "O conteúdo decodificado parece ser " + desc + ", não texto em " + nomeCod(est.cod) + "." + dica;
-            $("btnBinImagem").hidden = !(tipo && tipo.img);
+            var temPrevia = !!(tipo && (tipo.img || tipo.mime === "application/pdf"));
+            $("btnBinImagem").hidden = !temPrevia;
+            if (temPrevia) $("btnBinImagem").textContent = tipo.img ? "Ver como imagem" : "Ver o PDF";
             setSt(stTexto, ilegivel ? "" : "Alguns bytes não formam texto em " + nomeCod(est.cod) + " e aparecem como \ufffd.", ilegivel ? "" : "aviso");
         } else {
             txt.placeholder = PH_TEXTO;
@@ -368,7 +370,22 @@
             var tipo = detectarTipo(bytes);
             var mime = (tipo && tipo.mime) || arquivo.type || "application/octet-stream";
             imgAtual = { nome: arquivo.name || ("imagem." + (tipo ? tipo.ext : "png")), mime: mime, b64: codificar(bytes), tamanho: bytes.length, w: 0, h: 0 };
-            var prev = $("prevImg");
+            var prev = $("prevImg"), cartao = $("cartaoArq");
+            var ehImagem = /^image\//.test(mime) && mime !== "image/heic" && mime !== "image/tiff";
+            imgAtual.img = /^image\//.test(mime);
+            $("zonaImg").classList.add("tem");
+            if (!ehImagem) {
+                prev.removeAttribute("src");
+                prev.hidden = true;
+                cartao.hidden = false;
+                $("cartaoTipo").textContent = (tipo ? tipo.nome : (mime !== "application/octet-stream" ? mime : "Arquivo"));
+                $("cartaoNome").textContent = imgAtual.nome;
+                infoImagem();
+                gerarSaida();
+                return;
+            }
+            prev.hidden = false;
+            cartao.hidden = true;
             var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
             prev.onload = function () {
                 imgAtual.w = prev.naturalWidth; imgAtual.h = prev.naturalHeight;
@@ -377,7 +394,6 @@
             };
             prev.onerror = function () { infoImagem(true); URL.revokeObjectURL(url); };
             prev.src = url;
-            $("zonaImg").classList.add("tem");
             infoImagem();
             gerarSaida();
         };
@@ -388,12 +404,16 @@
     function infoImagem(semPrevia) {
         if (!imgAtual) return;
         var partes = [imgAtual.nome, imgAtual.mime, tamanho(imgAtual.tamanho)];
-        if (imgAtual.w) partes.push(imgAtual.w + " × " + imgAtual.h + " px");
+        if (imgAtual.w && imgAtual.img) partes.push(imgAtual.w + " × " + imgAtual.h + " px");
         partes.push("Base64: " + tamanho(imgAtual.b64.length));
         $("metaImg").textContent = partes.join(" · ");
         if (semPrevia) setSt(stImg, "O navegador não consegue mostrar este arquivo, mas o Base64 foi gerado.", "aviso");
         else if (imgAtual.b64.length > 1048576) setSt(stImg, "Base64 com " + tamanho(imgAtual.b64.length) + ": Data URIs grandes deixam HTML e CSS pesados. Para imagens grandes, prefira um arquivo separado.", "aviso");
         else setSt(stImg, "Pronto. O Base64 tem cerca de 33% a mais que o arquivo original.", "ok");
+        // formatos que só fazem sentido para imagens
+        var so = optFormato.querySelectorAll("option[data-img]");
+        for (var i = 0; i < so.length; i++) so[i].disabled = !imgAtual.img;
+        if (optFormato.selectedOptions[0] && optFormato.selectedOptions[0].disabled) { optFormato.value = "datauri"; gerarSaida(); }
     }
 
     function gerarSaida() {
@@ -403,8 +423,12 @@
         var f = optFormato.value, s;
         if (f === "base64") s = imgAtual.b64;
         else if (f === "css") s = "background-image: url(\"" + d + "\");";
-        else if (f === "html") s = "<img src=\"" + d + "\" alt=\"" + alt + "\"" + (imgAtual.w ? " width=\"" + imgAtual.w + "\" height=\"" + imgAtual.h + "\"" : "") + ">";
-        else if (f === "markdown") s = "![" + alt + "](" + d + ")";
+        else if (f === "html") {
+            if (imgAtual.img) s = "<img src=\"" + d + "\" alt=\"" + alt + "\"" + (imgAtual.w ? " width=\"" + imgAtual.w + "\" height=\"" + imgAtual.h + "\"" : "") + ">";
+            else if (imgAtual.mime === "application/pdf") s = "<embed src=\"" + d + "\" type=\"application/pdf\" width=\"100%\" height=\"600\">";
+            else s = "<a href=\"" + d + "\" download=\"" + imgAtual.nome.replace(/"/g, "") + "\">" + imgAtual.nome.replace(/[<>&]/g, "") + "</a>";
+        }
+        else if (f === "markdown") s = (imgAtual.img ? "!" : "") + "[" + alt + "](" + d + ")";
         else if (f === "json") s = JSON.stringify({ nome: imgAtual.nome, tipo: imgAtual.mime, base64: imgAtual.b64 }, null, 2);
         else s = d;
         saidaImg.value = s;
@@ -430,7 +454,7 @@
         var itens = e.clipboardData && e.clipboardData.items;
         if (!itens) return;
         for (var i = 0; i < itens.length; i++) {
-            if (itens[i].kind === "file" && /^image\//.test(itens[i].type)) {
+            if (itens[i].kind === "file") {
                 e.preventDefault();
                 mudarAba("imagem");
                 lerImagem(itens[i].getAsFile());
@@ -457,6 +481,7 @@
         decAtual = null;
         $("baixarDec").hidden = true;
         $("prevDec").hidden = true;
+        $("pdfDec").hidden = true; $("pdfDec").removeAttribute("src");
         $("zonaDec").classList.remove("tem");
         $("metaDec").textContent = "";
         if (decUrl) { URL.revokeObjectURL(decUrl); decUrl = null; }
@@ -470,8 +495,18 @@
         decAtual = { bytes: r.bytes, mime: mime, ext: tipo ? tipo.ext : (r.mime && r.mime.split("/")[1]) || "bin" };
         $("baixarDec").hidden = false;
         $("metaDec").textContent = (tipo ? tipo.nome : (r.mime || "tipo desconhecido")) + " · " + tamanho(r.bytes.length);
+        if (mime === "application/pdf") {
+            decUrl = URL.createObjectURL(new Blob([r.bytes], { type: mime }));
+            var fr = $("pdfDec");
+            fr.src = decUrl;
+            fr.hidden = false;
+            $("zonaDec").classList.add("tem");
+            setSt(stDec, "PDF decodificado. Se a prévia não aparecer no seu navegador, use Baixar arquivo.", "ok");
+            return;
+        }
         if (!(tipo && tipo.img) && !(r.mime && /^image\//.test(r.mime))) {
-            setSt(stDec, "O conteúdo não parece ser uma imagem" + (tipo ? " (é " + tipo.nome + ")" : "") + ". Você ainda pode baixar o arquivo.", "aviso");
+            setSt(stDec, tipo || r.mime ? "Arquivo " + (tipo ? tipo.nome : r.mime) + " decodificado. Este tipo não tem prévia: use Baixar arquivo." :
+                "Tipo de arquivo não reconhecido pelos primeiros bytes. Você ainda pode baixar o arquivo e abri-lo no programa certo.", tipo || r.mime ? "ok" : "aviso");
             return;
         }
         decUrl = URL.createObjectURL(new Blob([r.bytes], { type: mime }));
@@ -491,11 +526,11 @@
     var tDec = null;
     txtDec.addEventListener("input", function () { clearTimeout(tDec); tDec = setTimeout(mostrarDecodificada, 150); });
     $("baixarDec").addEventListener("click", function () {
-        if (decAtual) baixar(new Blob([decAtual.bytes], { type: decAtual.mime }), "imagem." + decAtual.ext);
+        if (decAtual) baixar(new Blob([decAtual.bytes], { type: decAtual.mime }), (/^image\//.test(decAtual.mime) ? "imagem." : "arquivo.") + decAtual.ext);
     });
     $("btnLimparDec").addEventListener("click", function () { txtDec.value = ""; mostrarDecodificada(); txtDec.focus(); });
     $("btnLimparImg").addEventListener("click", function () {
-        imgAtual = null; saidaImg.value = ""; $("prevImg").removeAttribute("src");
+        imgAtual = null; saidaImg.value = ""; $("prevImg").removeAttribute("src"); $("cartaoArq").hidden = true;
         $("zonaImg").classList.remove("tem"); $("metaImg").textContent = ""; setSt(stImg, "");
     });
 

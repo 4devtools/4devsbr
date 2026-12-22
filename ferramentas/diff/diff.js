@@ -15,7 +15,8 @@
 (function () {
     "use strict";
 
-    var ESTADO_KEY = "diff-estado";
+    var ESTADO_KEY = "diff-estado";   // opções (e, em versões antigas, os textos)
+    var ABAS_KEY = "diff-abas";       // as comparações abertas em abas
     var LH = 20, PADY = 6, PADX = 10;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -626,8 +627,11 @@
     });
 
     $("btnExemplo").addEventListener("click", function () {
-        lados.a.ta.value = EXEMPLO_A; lados.b.ta.value = EXEMPLO_B;
-        lados.a.nome.value = "pedido.js (antes)"; lados.b.nome.value = "pedido.js (depois)";
+        var dados = { a: EXEMPLO_A, b: EXEMPLO_B, nomeA: "pedido.js (antes)", nomeB: "pedido.js (depois)" };
+        // não apaga uma comparação em andamento: o exemplo abre numa aba nova
+        if (lados.a.ta.value || lados.b.ta.value) { abrirAba(dados); return; }
+        lados.a.ta.value = dados.a; lados.b.ta.value = dados.b;
+        lados.a.nome.value = dados.nomeA; lados.b.nome.value = dados.nomeB;
         lados.a.arq = {}; lados.b.arq = {};
         atual = -1;
         comparar();
@@ -728,32 +732,244 @@
         lerArquivo(fs[0], e.clientX < r.left + r.width / 2 ? "a" : "b");
     });
 
-    // ------------------------------------------------------------ salvar e iniciar
+    // ------------------------------------------------------------ abas
+
+    // Cada aba guarda uma comparação: os dois textos, os nomes e a posição da
+    // rolagem. As opções (vista, espaços, maiúsculas) valem para todas.
+    var abas = null, avisouCheio = false;
+    var listaAbas = $("listaAbas");
+
+    function novaAba() {
+        abas.seq = (abas.seq || 0) + 1;
+        return { id: "c" + Date.now().toString(36) + abas.seq, n: abas.seq, nome: "", a: "", b: "", nomeA: "", nomeB: "", arqA: {}, arqB: {}, st: 0, sl: 0, ndif: 0 };
+    }
+    function acharAba(id) {
+        for (var i = 0; i < abas.abas.length; i++) if (abas.abas[i].id === id) return i;
+        return -1;
+    }
+    function abaAtual() { return abas.abas[acharAba(abas.ativa)]; }
+
+    function rotulo(t) {
+        if (t.nome) return t.nome;
+        var a = (t.nomeA || "").trim(), b = (t.nomeB || "").trim();
+        if (a && b) return a === b ? a : a + " × " + b;
+        return a || b || "Comparação " + t.n;
+    }
+
+    // copia o que está na tela para a aba ativa
+    function capturar() {
+        var t = abas && abaAtual();
+        if (!t) return;
+        t.a = lados.a.ta.value; t.b = lados.b.ta.value;
+        t.nomeA = lados.a.nome.value; t.nomeB = lados.b.nome.value;
+        t.arqA = lados.a.arq || {}; t.arqB = lados.b.arq || {};
+        t.st = lados.a.ta.scrollTop; t.sl = lados.a.ta.scrollLeft;
+        t.ndif = mudancas.length;
+    }
+
+    // mostra a aba ativa na tela
+    function aplicarAba() {
+        var t = abaAtual();
+        lados.a.ta.value = t.a || ""; lados.b.ta.value = t.b || "";
+        lados.a.nome.value = t.nomeA || ""; lados.b.nome.value = t.nomeB || "";
+        lados.a.arq = t.arqA || {}; lados.b.arq = t.arqB || {};
+        atual = -1;
+        comparar();
+        lados.a.ta.scrollTop = t.st || 0;
+        lados.a.ta.scrollLeft = t.sl || 0;
+        sincronizar("a");
+        desenharVista();
+    }
+
+    function gravar() {
+        var opc = { vista: estado.vista, espacos: estado.espacos, maiusculas: estado.maiusculas, soAlt: estado.soAlt };
+        storageSet(ESTADO_KEY, opc);
+        if (!abas) return;
+        var ok = true;
+        try { localStorage.setItem(ABAS_KEY, JSON.stringify(abas)); } catch (e) { ok = false; }
+        if (!ok && !avisouCheio) {
+            avisouCheio = true;
+            setStatus("Não foi possível guardar as abas no navegador: o espaço de armazenamento acabou. Feche abas com textos grandes.", "erro");
+        }
+    }
 
     var tSalvar = null;
     function salvarDepois() {
         clearTimeout(tSalvar);
         tSalvar = setTimeout(function () {
-            var a = lados.a.ta.value, b = lados.b.ta.value;
-            var dados = {
-                vista: estado.vista, espacos: estado.espacos, maiusculas: estado.maiusculas, soAlt: estado.soAlt,
-                nomeA: lados.a.nome.value, nomeB: lados.b.nome.value
-            };
-            if (a.length + b.length < 1500000) { dados.a = a; dados.b = b; }
-            storageSet(ESTADO_KEY, dados);
+            if (abas) {
+                var t = abaAtual(), antes = rotulo(t) + "|" + t.ndif;
+                capturar();
+                if (rotulo(t) + "|" + t.ndif !== antes) desenharAbas();
+            }
+            gravar();
         }, 400);
     }
+
+    function desenharAbas() {
+        listaAbas.innerHTML = "";
+        abas.abas.forEach(function (t) {
+            var li = document.createElement("li");
+            var ativa = t.id === abas.ativa;
+            li.className = "df-aba" + (ativa ? " ativa" : "");
+            li.setAttribute("role", "tab");
+            li.setAttribute("aria-selected", ativa ? "true" : "false");
+            li.tabIndex = 0;
+            li.dataset.id = t.id;
+            li.title = rotulo(t) + " (duplo clique para renomear)";
+            var nome = document.createElement("span");
+            nome.className = "df-aba-nome";
+            nome.textContent = rotulo(t);
+            li.appendChild(nome);
+            if (t.ndif) {
+                var q = document.createElement("span");
+                q.className = "df-aba-qt";
+                q.textContent = t.ndif;
+                q.title = t.ndif + (t.ndif === 1 ? " diferença" : " diferenças");
+                li.appendChild(q);
+            }
+            var x = document.createElement("button");
+            x.type = "button";
+            x.className = "df-aba-fechar";
+            x.title = "Fechar aba";
+            x.setAttribute("aria-label", "Fechar " + rotulo(t));
+            x.innerHTML = "&times;";
+            li.appendChild(x);
+            listaAbas.appendChild(li);
+        });
+        var at = listaAbas.querySelector(".ativa");
+        if (at && at.scrollIntoView) at.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    function ativarAba(id) {
+        if (id === abas.ativa) return;
+        capturar();
+        abas.ativa = id;
+        aplicarAba();
+        gravar();
+        desenharAbas();
+    }
+
+    function abrirAba(dados) {
+        capturar();
+        var t = novaAba();
+        if (dados) for (var k in dados) t[k] = dados[k];
+        abas.abas.push(t);
+        abas.ativa = t.id;
+        aplicarAba();
+        gravar();
+        desenharAbas();
+        lados.a.ta.focus();
+        return t;
+    }
+
+    function fecharAba(id) {
+        var i = acharAba(id);
+        if (i < 0) return;
+        if (id === abas.ativa) capturar();
+        var t = abas.abas[i];
+        if (((t.a || "").trim() || (t.b || "").trim()) && !confirm("Fechar a aba \"" + rotulo(t) + "\"? Os textos dela serão perdidos.")) return;
+        abas.abas.splice(i, 1);
+        if (!abas.abas.length) abas.abas.push(novaAba());
+        if (id === abas.ativa) {
+            abas.ativa = abas.abas[Math.min(i, abas.abas.length - 1)].id;
+            aplicarAba();
+        }
+        gravar();
+        desenharAbas();
+    }
+
+    function renomearAba(li) {
+        var t = abas.abas[acharAba(li.dataset.id)];
+        if (!t) return;
+        var nome = li.querySelector(".df-aba-nome");
+        var inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "df-aba-ren";
+        inp.value = rotulo(t);
+        inp.maxLength = 50;
+        nome.replaceWith(inp);
+        inp.focus();
+        inp.select();
+        var feito = false;
+        function fim(salvar) {
+            if (feito) return;
+            feito = true;
+            var v = inp.value.trim();
+            // vazio volta ao nome automático (pelos nomes dos textos)
+            if (salvar) t.nome = v && v !== rotulo(Object.assign({}, t, { nome: "" })) ? v : "";
+            gravar();
+            desenharAbas();
+        }
+        inp.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") fim(true);
+            else if (e.key === "Escape") fim(false);
+            e.stopPropagation();
+        });
+        inp.addEventListener("blur", function () { fim(true); });
+        inp.addEventListener("click", function (e) { e.stopPropagation(); });
+        inp.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+    }
+
+    listaAbas.addEventListener("click", function (e) {
+        var li = e.target.closest(".df-aba");
+        if (!li) return;
+        if (e.target.closest(".df-aba-fechar")) { fecharAba(li.dataset.id); return; }
+        ativarAba(li.dataset.id);
+    });
+    listaAbas.addEventListener("auxclick", function (e) {
+        var li = e.target.closest(".df-aba");
+        if (li && e.button === 1) { e.preventDefault(); fecharAba(li.dataset.id); }
+    });
+    listaAbas.addEventListener("dblclick", function (e) {
+        var li = e.target.closest(".df-aba");
+        if (li && !e.target.closest(".df-aba-fechar")) renomearAba(li);
+    });
+    listaAbas.addEventListener("keydown", function (e) {
+        var li = e.target.closest(".df-aba");
+        if (!li || e.target.tagName === "INPUT") return;
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ativarAba(li.dataset.id); }
+        else if (e.key === "F2") { e.preventDefault(); renomearAba(li); }
+        else if (e.key === "Delete") { e.preventDefault(); fecharAba(li.dataset.id); }
+    });
+    $("btnNovaAba").addEventListener("click", function () { abrirAba(); });
+
+    // outra janela com a página aberta mudou as abas: atualiza a lista
+    window.addEventListener("storage", function (e) {
+        if (e.key !== ABAS_KEY || !e.newValue) return;
+        var s = storageGet(ABAS_KEY);
+        if (!s || !s.abas || !s.abas.length) return;
+        var manter = abas.ativa;
+        abas = s;
+        if (acharAba(manter) >= 0) { abas.ativa = manter; capturar(); }
+        else { abas.ativa = abas.abas[0].id; aplicarAba(); }
+        desenharAbas();
+    });
+
     lados.a.nome.addEventListener("input", salvarDepois);
     lados.b.nome.addEventListener("input", salvarDepois);
 
     window.addEventListener("resize", desenharDepois);
     if (window.ResizeObserver) new ResizeObserver(desenharDepois).observe(meio);
 
+    // ------------------------------------------------------------ início
+
     lados.a.arq = {}; lados.b.arq = {};
-    if (salvo.a || salvo.b) {
-        lados.a.ta.value = salvo.a || ""; lados.b.ta.value = salvo.b || "";
-        lados.a.nome.value = salvo.nomeA || ""; lados.b.nome.value = salvo.nomeB || "";
+    abas = storageGet(ABAS_KEY);
+    if (!abas || !abas.abas || !abas.abas.length) {
+        abas = { ativa: null, seq: 0, abas: [] };
+        var primeira = novaAba();
+        // versão anterior guardava uma comparação só, em "diff-estado"
+        if (salvo.a || salvo.b) {
+            primeira.a = salvo.a || ""; primeira.b = salvo.b || "";
+            primeira.nomeA = salvo.nomeA || ""; primeira.nomeB = salvo.nomeB || "";
+        }
+        abas.abas.push(primeira);
+        abas.ativa = primeira.id;
     }
-    comparar();
+    if (acharAba(abas.ativa) < 0) abas.ativa = abas.abas[0].id;
     mudarVista(estado.vista);
+    aplicarAba();
+    desenharAbas();
+    gravar();
 })();

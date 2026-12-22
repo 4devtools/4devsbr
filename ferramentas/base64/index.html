@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Base64 Online: Codificar e Decodificar Texto e Imagem – 4DevsBR</title>
+    <meta name="description" content="Codifique e decodifique Base64 online: texto em UTF-8, Windows-1252 ou UTF-16, alfabeto URL-safe, imagem para Base64 (Data URI, CSS, HTML) e Base64 para imagem com prévia e download. Tudo no navegador.">
+    <meta name="keywords" content="base64, base64 online, codificar base64, decodificar base64, base64 encode, base64 decode, imagem para base64, base64 para imagem, data uri, base64 url safe, converter base64">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/base64/">
+    <meta property="og:title" content="Base64 Online: Codificar e Decodificar Texto e Imagem – 4DevsBR">
+    <meta property="og:description" content="Codifique e decodifique Base64 de textos e imagens direto no navegador, de graça.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/base64/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="base64.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body class="tema-b64">
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
+                <a href="/ferramentas/xmlformatter/">Formatador XML</a>
+                <a href="/ferramentas/sqlformatter/">Formatador SQL</a>
+                <a href="/ferramentas/4mat/">Visualizador JSON</a>
+                <a href="/ferramentas/jolt/">JOLT</a>
+                <a href="/ferramentas/diff/">Diff</a>
+                <a href="/ferramentas/base64/">Base64</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="b64-wrap">
+        <h1 class="b64-title">Base64: codificar e decodificar</h1>
+        <p class="b64-sub">Converta texto e imagens para Base64 e de volta, na hora e sem enviar nada para servidores.</p>
+
+        <div class="b64-abas" role="tablist" aria-label="Tipo de conteúdo">
+            <button type="button" role="tab" data-aba="texto" aria-controls="abaTexto">Texto</button>
+            <button type="button" role="tab" data-aba="imagem" aria-controls="abaImagem">Imagem</button>
+        </div>
+
+        <!-- ============================== aba Texto -->
+        <section id="abaTexto" role="tabpanel" aria-label="Texto">
+            <div class="b64-ops">
+                <div class="grp"><label for="optCod">Codificação do texto</label>
+                    <select id="optCod">
+                        <option value="utf-8">UTF-8</option>
+                        <option value="windows-1252">Windows-1252 / ISO-8859-1 (Latin-1)</option>
+                        <option value="utf-16le">UTF-16 LE (PowerShell)</option>
+                    </select></div>
+                <div class="grp"><label for="optUrl">Alfabeto</label>
+                    <select id="optUrl">
+                        <option value="padrao">Padrão (+ e /)</option>
+                        <option value="url">URL-safe (- e _)</option>
+                    </select></div>
+                <div class="grp"><label for="optLinha">Quebra de linha</label>
+                    <select id="optLinha">
+                        <option value="0">Nenhuma</option>
+                        <option value="76">A cada 76 (MIME, e-mail)</option>
+                        <option value="64">A cada 64 (PEM, certificados)</option>
+                    </select></div>
+                <label class="chk"><input type="checkbox" id="optPad" checked> Completar com "=" no fim</label>
+            </div>
+
+            <div class="b64-tool">
+                <section class="panel" aria-label="Texto">
+                    <div class="panel-head">
+                        <strong>Texto</strong>
+                        <button type="button" class="tb" id="btnCopiarTexto">Copiar</button>
+                        <button type="button" class="tb" id="btnLimparTexto">Limpar</button>
+                    </div>
+                    <textarea id="txtTexto" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto" placeholder="Digite ou cole o texto aqui para codificar em Base64"></textarea>
+                    <div class="b64-st" id="stTexto" role="status"></div>
+                </section>
+
+                <div class="b64-meio">
+                    <span class="seta" aria-hidden="true">&rarr;<br>&larr;</span>
+                    <button type="button" class="tb" id="btnTrocarTexto" title="Usa o resultado como nova entrada (para codificar ou decodificar de novo)">&#8646;</button>
+                </div>
+
+                <section class="panel" aria-label="Base64">
+                    <div class="panel-head">
+                        <strong>Base64</strong>
+                        <button type="button" class="tb" id="btnCopiarB64">Copiar</button>
+                    </div>
+                    <textarea id="txtB64" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Base64" placeholder="Ou cole aqui o Base64 para decodificar"></textarea>
+                    <div class="b64-st" id="stB64" role="status"></div>
+                </section>
+            </div>
+
+            <div class="b64-bin" id="avisoBin" hidden>
+                <span id="avisoBinTxt"></span>
+                <button type="button" class="tb pri" id="btnBinImagem">Ver como imagem</button>
+                <button type="button" class="tb" id="btnBinBaixar">Baixar arquivo</button>
+            </div>
+        </section>
+
+        <!-- ============================== aba Imagem -->
+        <section id="abaImagem" role="tabpanel" aria-label="Imagem" hidden>
+            <div class="b64-img">
+                <section class="card-img" aria-label="Imagem para Base64">
+                    <h2>Imagem &rarr; Base64</h2>
+                    <div class="zona" id="zonaImg" tabindex="0" role="button" aria-label="Escolher imagem">
+                        <img id="prevImg" alt="Prévia da imagem escolhida">
+                        <span class="zona-txt">Clique para escolher, arraste uma imagem para cá<br>ou cole com <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+                    </div>
+                    <input type="file" id="fileImg" accept="image/*,.svg,.ico" hidden>
+                    <div class="meta" id="metaImg"></div>
+                    <div class="linha-ops">
+                        <label for="optFormato">Formato</label>
+                        <select id="optFormato">
+                            <option value="datauri">Data URI (data:image/...;base64,...)</option>
+                            <option value="base64">Só o Base64</option>
+                            <option value="css">CSS background-image</option>
+                            <option value="html">HTML &lt;img&gt;</option>
+                            <option value="markdown">Markdown</option>
+                            <option value="json">JSON (nome, tipo e base64)</option>
+                        </select>
+                        <button type="button" class="tb pri" id="btnCopiarImg">Copiar</button>
+                        <button type="button" class="tb" id="btnBaixarImgTxt">Baixar .txt</button>
+                        <button type="button" class="tb" id="btnLimparImg">Limpar</button>
+                    </div>
+                    <textarea id="txtImgSaida" readonly spellcheck="false" aria-label="Resultado em Base64" placeholder="O Base64 da imagem aparece aqui."></textarea>
+                    <div class="b64-st" id="stImg" role="status"></div>
+                </section>
+
+                <section class="card-img" aria-label="Base64 para imagem">
+                    <h2>Base64 &rarr; Imagem</h2>
+                    <textarea id="txtDecImg" spellcheck="false" aria-label="Base64 da imagem" placeholder="Cole aqui o Base64 ou o Data URI (data:image/png;base64,...)"></textarea>
+                    <div class="linha-ops">
+                        <button type="button" class="tb pri" id="baixarDec" hidden>Baixar imagem</button>
+                        <button type="button" class="tb" id="btnLimparDec">Limpar</button>
+                        <span class="meta" id="metaDec"></span>
+                    </div>
+                    <div class="zona zona-dec" id="zonaDec">
+                        <img id="prevDec" alt="Imagem decodificada" hidden>
+                        <span class="zona-txt">A imagem aparece aqui.</span>
+                    </div>
+                    <div class="b64-st" id="stDec" role="status"></div>
+                </section>
+            </div>
+        </section>
+
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="b64-text">
+            <article class="article">
+                <h2>O que é Base64?</h2>
+                <p><strong>Base64</strong> é uma forma de escrever qualquer sequência de bytes (um texto, uma imagem, um PDF) usando só 64 caracteres seguros: as letras de <code>A</code> a <code>Z</code> e de <code>a</code> a <code>z</code>, os números e os sinais <code>+</code> e <code>/</code>. Cada grupo de 3 bytes vira 4 caracteres, por isso o resultado fica cerca de 33% maior que o original. O sinal <code>=</code> no fim completa o último grupo.</p>
+                <p>Ele é usado onde só cabe texto: anexos de e-mail (MIME), imagens embutidas em HTML e CSS (Data URI), certificados e chaves (PEM), tokens JWT, cabeçalho <code>Authorization: Basic</code>, campos binários em JSON e XML e mensagens de APIs.</p>
+                <p><strong>Base64 não é criptografia.</strong> Qualquer pessoa decodifica um Base64 em segundos, então não use para esconder senhas ou dados sensíveis.</p>
+            </article>
+
+            <article class="article">
+                <h2>Como usar</h2>
+                <h3>Texto</h3>
+                <ul>
+                    <li>Digite no quadro <strong>Texto</strong> para codificar; o Base64 aparece ao lado enquanto você digita.</li>
+                    <li>Cole no quadro <strong>Base64</strong> para decodificar. Espaços e quebras de linha são ignorados, os dois alfabetos (padrão e URL-safe) são aceitos e o <code>=</code> do fim pode faltar. Se houver um caractere inválido, a ferramenta mostra a linha e a coluna dele.</li>
+                    <li>Se o Base64 for de uma imagem ou de outro arquivo, aparece um aviso com o tipo detectado e os botões para ver a imagem ou baixar o arquivo.</li>
+                    <li>O botão <strong>&#8646;</strong> usa o resultado como nova entrada, para codificar ou decodificar duas vezes.</li>
+                </ul>
+                <h3>Imagem</h3>
+                <ul>
+                    <li>Em <strong>Imagem &rarr; Base64</strong>, escolha, arraste ou cole (<kbd>Ctrl</kbd>+<kbd>V</kbd>) uma imagem PNG, JPEG, GIF, WebP, SVG, ICO, BMP ou AVIF. Escolha o formato da saída: Data URI, só o Base64, CSS, HTML, Markdown ou JSON.</li>
+                    <li>Em <strong>Base64 &rarr; Imagem</strong>, cole o Base64 (com ou sem o prefixo <code>data:image/...;base64,</code>). O tipo da imagem é descoberto pelos primeiros bytes, mesmo sem o prefixo, e você pode baixar o arquivo com a extensão certa.</li>
+                </ul>
+            </article>
+
+            <article class="article">
+                <h2>Codificação de caracteres e variantes</h2>
+                <ul>
+                    <li><strong>UTF-8</strong> é o padrão da web e das APIs, e o certo na maioria dos casos. Letras acentuadas ocupam 2 bytes: <code>ação</code> vira <code>YcOnw6Nv</code>.</li>
+                    <li><strong>Windows-1252 / ISO-8859-1</strong> é o Latin-1 de sistemas antigos, bancos de dados legados e arquivos gerados no Windows. Cada letra ocupa 1 byte: <code>ação</code> vira <code>Yefjbw==</code>. Se um texto decodificado aparece com <code>&#65533;</code> ou letras estranhas, troque a codificação.</li>
+                    <li><strong>UTF-16 LE</strong> é o usado pelo PowerShell no parâmetro <code>-EncodedCommand</code>.</li>
+                    <li><strong>URL-safe</strong> (Base64URL, RFC 4648) troca <code>+</code> por <code>-</code> e <code>/</code> por <code>_</code>, para o valor poder ir numa URL ou nome de arquivo. É o usado nos tokens JWT, que também não levam o <code>=</code> no fim.</li>
+                    <li><strong>Quebra de linha</strong> a cada 76 caracteres é exigida em e-mails (MIME); a cada 64 é o formato dos arquivos PEM, como certificados <code>.crt</code> e chaves <code>.pem</code>.</li>
+                </ul>
+            </article>
+
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Meus dados são enviados para algum servidor?</strong><br>
+                Não. A conversão roda inteira no seu navegador, com JavaScript, inclusive a das imagens. O texto da aba Texto fica guardado só no armazenamento local do navegador.</p>
+                <p><strong>Quando vale a pena embutir uma imagem em Base64?</strong><br>
+                Para imagens pequenas, como ícones e logotipos de poucos KB, em e-mails HTML ou em páginas que precisam funcionar num arquivo só. Para imagens grandes, um arquivo separado é melhor: o Base64 é maior e não fica em cache sozinho.</p>
+                <p><strong>Por que o meu Base64 dá erro de comprimento?</strong><br>
+                Um Base64 válido sem o <code>=</code> nunca deixa 1 caractere sobrando no último grupo de 4. Quando isso acontece, quase sempre faltou copiar um pedaço do início ou do fim.</p>
+                <p>Trabalha com APIs? Use também o <a href="/ferramentas/jsonformatter/">Formatador de JSON</a>, o <a href="/ferramentas/diff/">comparador de textos</a> e as outras <a href="/ferramentas/">ferramentas</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="base64.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

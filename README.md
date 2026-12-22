@@ -15,6 +15,8 @@ ferramentas/       Página da categoria (index.html) e as ferramentas:
   sqlformatter/    Formatador de SQL
   jolt/            Transformador JOLT (spec + entrada → saída)
   4mat/            Visualizador de JSON em árvore
+  diff/            Comparador de textos (Meld / Beyond Compare / git diff)
+  base64/          Base64 de texto e de imagem (codificar e decodificar)
 musica/            Categoria Música e Áudio (musica.css comum)
   afinador/        Afinador pelo microfone (cromático e por instrumento)
   metronomo/       Metrônomo (compassos, subdivisões, acentos, treino)

@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-adsense-account" content="ca-pub-5035319374320902">
-    <title>Base64 Online: Codificar e Decodificar Texto e Imagem – 4DevsBR</title>
-    <meta name="description" content="Codifique e decodifique Base64 online: texto em UTF-8, Windows-1252 ou UTF-16, alfabeto URL-safe, imagem para Base64 (Data URI, CSS, HTML) e Base64 para imagem com prévia e download. Tudo no navegador.">
-    <meta name="keywords" content="base64, base64 online, codificar base64, decodificar base64, base64 encode, base64 decode, imagem para base64, base64 para imagem, data uri, base64 url safe, converter base64">
+    <title>Base64 Online: Codificar e Decodificar Texto, Imagem e PDF – 4DevsBR</title>
+    <meta name="description" content="Codifique e decodifique Base64 online: texto em UTF-8, Windows-1252 ou UTF-16, alfabeto URL-safe, imagem, PDF ou qualquer arquivo para Base64 (Data URI, CSS, HTML) e Base64 de volta para arquivo, com prévia e download. Tudo no navegador.">
+    <meta name="keywords" content="base64, base64 online, codificar base64, decodificar base64, base64 encode, base64 decode, imagem para base64, base64 para imagem, data uri, base64 url safe, pdf para base64, base64 para pdf, arquivo para base64, converter base64">
     <link rel="canonical" href="https://4devsbr.com.br/ferramentas/base64/">
-    <meta property="og:title" content="Base64 Online: Codificar e Decodificar Texto e Imagem – 4DevsBR">
-    <meta property="og:description" content="Codifique e decodifique Base64 de textos e imagens direto no navegador, de graça.">
+    <meta property="og:title" content="Base64 Online: Codificar e Decodificar Texto, Imagem e PDF – 4DevsBR">
+    <meta property="og:description" content="Codifique e decodifique Base64 de textos, imagens, PDFs e outros arquivos direto no navegador, de graça.">
     <meta property="og:url" content="https://4devsbr.com.br/ferramentas/base64/">
     <meta property="og:type" content="website">
     <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
@@ -36,11 +36,11 @@
 
     <main class="b64-wrap">
         <h1 class="b64-title">Base64: codificar e decodificar</h1>
-        <p class="b64-sub">Converta texto e imagens para Base64 e de volta, na hora e sem enviar nada para servidores.</p>
+        <p class="b64-sub">Converta texto, imagens, PDFs e qualquer outro arquivo para Base64 e de volta, na hora e sem enviar nada para servidores.</p>
 
         <div class="b64-abas" role="tablist" aria-label="Tipo de conteúdo">
             <button type="button" role="tab" data-aba="texto" aria-controls="abaTexto">Texto</button>
-            <button type="button" role="tab" data-aba="imagem" aria-controls="abaImagem">Imagem</button>
+            <button type="button" role="tab" data-aba="imagem" aria-controls="abaImagem">Imagem e arquivo</button>
         </div>
 
         <!-- ============================== aba Texto -->
@@ -100,23 +100,24 @@
         </section>
 
         <!-- ============================== aba Imagem -->
-        <section id="abaImagem" role="tabpanel" aria-label="Imagem" hidden>
+        <section id="abaImagem" role="tabpanel" aria-label="Imagem e arquivo" hidden>
             <div class="b64-img">
-                <section class="card-img" aria-label="Imagem para Base64">
-                    <h2>Imagem &rarr; Base64</h2>
-                    <div class="zona" id="zonaImg" tabindex="0" role="button" aria-label="Escolher imagem">
+                <section class="card-img" aria-label="Arquivo para Base64">
+                    <h2>Imagem ou arquivo &rarr; Base64</h2>
+                    <div class="zona" id="zonaImg" tabindex="0" role="button" aria-label="Escolher imagem ou arquivo">
                         <img id="prevImg" alt="Prévia da imagem escolhida">
-                        <span class="zona-txt">Clique para escolher, arraste uma imagem para cá<br>ou cole com <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+                        <div class="cartao" id="cartaoArq" hidden><b id="cartaoTipo"></b><span id="cartaoNome"></span></div>
+                        <span class="zona-txt">Clique para escolher, arraste para cá ou cole com <kbd>Ctrl</kbd>+<kbd>V</kbd><br>uma imagem, um PDF ou qualquer outro arquivo</span>
                     </div>
-                    <input type="file" id="fileImg" accept="image/*,.svg,.ico" hidden>
+                    <input type="file" id="fileImg" hidden>
                     <div class="meta" id="metaImg"></div>
                     <div class="linha-ops">
                         <label for="optFormato">Formato</label>
                         <select id="optFormato">
                             <option value="datauri">Data URI (data:image/...;base64,...)</option>
                             <option value="base64">Só o Base64</option>
-                            <option value="css">CSS background-image</option>
-                            <option value="html">HTML &lt;img&gt;</option>
+                            <option value="css" data-img>CSS background-image (imagens)</option>
+                            <option value="html">HTML (&lt;img&gt;, &lt;embed&gt; para PDF ou link de download)</option>
                             <option value="markdown">Markdown</option>
                             <option value="json">JSON (nome, tipo e base64)</option>
                         </select>
@@ -124,21 +125,22 @@
                         <button type="button" class="tb" id="btnBaixarImgTxt">Baixar .txt</button>
                         <button type="button" class="tb" id="btnLimparImg">Limpar</button>
                     </div>
-                    <textarea id="txtImgSaida" readonly spellcheck="false" aria-label="Resultado em Base64" placeholder="O Base64 da imagem aparece aqui."></textarea>
+                    <textarea id="txtImgSaida" readonly spellcheck="false" aria-label="Resultado em Base64" placeholder="O Base64 do arquivo aparece aqui."></textarea>
                     <div class="b64-st" id="stImg" role="status"></div>
                 </section>
 
-                <section class="card-img" aria-label="Base64 para imagem">
-                    <h2>Base64 &rarr; Imagem</h2>
-                    <textarea id="txtDecImg" spellcheck="false" aria-label="Base64 da imagem" placeholder="Cole aqui o Base64 ou o Data URI (data:image/png;base64,...)"></textarea>
+                <section class="card-img" aria-label="Base64 para arquivo">
+                    <h2>Base64 &rarr; imagem ou arquivo</h2>
+                    <textarea id="txtDecImg" spellcheck="false" aria-label="Base64 do arquivo" placeholder="Cole aqui o Base64 ou o Data URI (data:image/png;base64,... ou data:application/pdf;base64,...)"></textarea>
                     <div class="linha-ops">
-                        <button type="button" class="tb pri" id="baixarDec" hidden>Baixar imagem</button>
+                        <button type="button" class="tb pri" id="baixarDec" hidden>Baixar arquivo</button>
                         <button type="button" class="tb" id="btnLimparDec">Limpar</button>
                         <span class="meta" id="metaDec"></span>
                     </div>
                     <div class="zona zona-dec" id="zonaDec">
                         <img id="prevDec" alt="Imagem decodificada" hidden>
-                        <span class="zona-txt">A imagem aparece aqui.</span>
+                        <iframe id="pdfDec" title="Prévia do PDF decodificado" hidden></iframe>
+                        <span class="zona-txt">A prévia aparece aqui (imagens e PDF).</span>
                     </div>
                     <div class="b64-st" id="stDec" role="status"></div>
                 </section>
@@ -167,10 +169,10 @@
                     <li>Se o Base64 for de uma imagem ou de outro arquivo, aparece um aviso com o tipo detectado e os botões para ver a imagem ou baixar o arquivo.</li>
                     <li>O botão <strong>&#8646;</strong> usa o resultado como nova entrada, para codificar ou decodificar duas vezes.</li>
                 </ul>
-                <h3>Imagem</h3>
+                <h3>Imagem e arquivo</h3>
                 <ul>
-                    <li>Em <strong>Imagem &rarr; Base64</strong>, escolha, arraste ou cole (<kbd>Ctrl</kbd>+<kbd>V</kbd>) uma imagem PNG, JPEG, GIF, WebP, SVG, ICO, BMP ou AVIF. Escolha o formato da saída: Data URI, só o Base64, CSS, HTML, Markdown ou JSON.</li>
-                    <li>Em <strong>Base64 &rarr; Imagem</strong>, cole o Base64 (com ou sem o prefixo <code>data:image/...;base64,</code>). O tipo da imagem é descoberto pelos primeiros bytes, mesmo sem o prefixo, e você pode baixar o arquivo com a extensão certa.</li>
+                    <li>Em <strong>Imagem ou arquivo &rarr; Base64</strong>, escolha, arraste ou cole (<kbd>Ctrl</kbd>+<kbd>V</kbd>) qualquer arquivo de até 25 MB: imagens (PNG, JPEG, GIF, WebP, SVG, ICO, BMP, AVIF), PDF, planilhas, documentos do Word, ZIP, áudio, certificados... Escolha o formato da saída: Data URI, só o Base64, CSS, HTML, Markdown ou JSON.</li>
+                    <li>Em <strong>Base64 &rarr; imagem ou arquivo</strong>, cole o Base64 (com ou sem o prefixo <code>data:...;base64,</code>). O tipo é descoberto pelos primeiros bytes, mesmo sem o prefixo: imagens e PDFs aparecem na prévia, e qualquer tipo pode ser baixado com a extensão certa.</li>
                 </ul>
             </article>
 
@@ -189,6 +191,8 @@
                 <h2>Perguntas frequentes</h2>
                 <p><strong>Meus dados são enviados para algum servidor?</strong><br>
                 Não. A conversão roda inteira no seu navegador, com JavaScript, inclusive a das imagens. O texto da aba Texto fica guardado só no armazenamento local do navegador.</p>
+                <p><strong>Dá para converter um PDF em Base64?</strong><br>
+                Sim. Base64 funciona com qualquer arquivo, porque trabalha com os bytes e não com o conteúdo: PDF, DOCX, XLSX, ZIP, MP3, certificados <code>.pfx</code> e assim por diante. Use a aba <strong>Imagem e arquivo</strong>. É o formato pedido por muitas APIs para enviar anexos dentro de um JSON (boletos, notas fiscais, contratos para assinatura). Para decodificar, cole o Base64 do PDF no quadro da direita: ele aparece na prévia e pode ser baixado.</p>
                 <p><strong>Quando vale a pena embutir uma imagem em Base64?</strong><br>
                 Para imagens pequenas, como ícones e logotipos de poucos KB, em e-mails HTML ou em páginas que precisam funcionar num arquivo só. Para imagens grandes, um arquivo separado é melhor: o Base64 é maior e não fica em cache sozinho.</p>
                 <p><strong>Por que o meu Base64 dá erro de comprimento?</strong><br>

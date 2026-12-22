@@ -68,6 +68,11 @@
             </div>
         </div>
 
+        <div class="df-abas">
+            <ul class="df-abas-lista" id="listaAbas" role="tablist" aria-label="Comparações abertas"></ul>
+            <button type="button" class="df-aba-nova" id="btnNovaAba" title="Nova comparação" aria-label="Nova comparação">+</button>
+        </div>
+
         <div id="areaDiff" class="df-area">
             <div class="df-heads">
                 <div class="df-head">
@@ -126,6 +131,7 @@
                     <li>Cole o texto original à esquerda e o modificado à direita. Também dá para usar <strong>Abrir arquivo</strong> em cada lado ou arrastar os arquivos para a área de comparação (dois arquivos de uma vez vão um para cada lado).</li>
                     <li>As diferenças aparecem enquanto você digita. Use <strong>Próxima</strong> e <strong>Anterior</strong> (ou <kbd>Alt</kbd>+<kbd>&darr;</kbd> e <kbd>Alt</kbd>+<kbd>&uarr;</kbd>) para ir de uma diferença para outra, ou clique no mapa à direita.</li>
                     <li>Na faixa do meio, a seta <strong>&rsaquo;</strong> copia o trecho da esquerda para a direita e a <strong>&lsaquo;</strong> faz o contrário. Dá para desfazer com <kbd>Ctrl</kbd>+<kbd>Z</kbd> no quadro que mudou.</li>
+                    <li>Precisa comparar outro par de textos? Clique no <strong>+</strong> acima dos quadros para abrir uma nova comparação em outra aba, sem perder a atual. As abas ficam guardadas no navegador; dê um duplo clique no nome de uma aba para renomeá-la.</li>
                     <li>Para guardar ou enviar as diferenças, use <strong>Copiar .diff</strong> ou <strong>Baixar .diff</strong>: o resultado sai no formato diff unificado, o mesmo do <code>git diff</code> e do <code>diff -u</code>, e pode ser aplicado com <code>patch</code> ou <code>git apply</code>.</li>
                 </ol>
             </article>
@@ -155,7 +161,7 @@
             <article class="article">
                 <h2>Perguntas frequentes</h2>
                 <p><strong>Os meus textos são enviados para algum servidor?</strong><br>
-                Não. A comparação roda inteira no seu navegador, com JavaScript. Os textos ficam guardados só no armazenamento local do navegador, para não se perderem se você recarregar a página; use <strong>Limpar</strong> para apagá-los.</p>
+                Não. A comparação roda inteira no seu navegador, com JavaScript. Os textos de cada aba ficam guardados só no armazenamento local do navegador, para não se perderem se você recarregar a página; use <strong>Limpar</strong> para apagar os textos da aba atual, ou feche a aba no <strong>&times;</strong>.</p>
                 <p><strong>Como a comparação é feita?</strong><br>
                 Pelo algoritmo de Myers, o mesmo usado por padrão no Git, que encontra o menor conjunto de linhas removidas e adicionadas. Em arquivos muito diferentes, as linhas que aparecem uma única vez em cada lado servem de âncora (o chamado <em>patience diff</em>). Quando a posição de um bloco inserido é ambígua, ele é ajustado para terminar numa linha em branco, o que deixa funções e parágrafos inteiros juntos.</p>
                 <p><strong>Dá para comparar arquivos grandes?</strong><br>

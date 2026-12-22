@@ -72,6 +72,13 @@ kbd{font:12px var(--mono);background:#eaf4f7;border:1px solid #c5dde5;border-bot
 .zona.tem img{display:block}
 .zona.tem .zona-txt{display:none}
 .zona-dec{cursor:default}
+.zona img[hidden],.zona .cartao[hidden],.zona iframe[hidden]{display:none}
+.zona .cartao{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 26px;background:#fff;border:1px solid var(--border);border-radius:10px;
+       box-shadow:0 2px 6px rgba(0,0,0,.06);max-width:90%}
+.zona .cartao b{font-size:1.3rem;color:var(--pri-d)}
+.zona .cartao span{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.zona iframe{width:100%;height:420px;border:0;background:#fff}
+.zona.tem iframe:not([hidden]) ~ .zona-txt{display:none}
 .zona-dec img[hidden]{display:none}
 .meta{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}
 .meta:empty{display:none}

@@ -25,4 +25,5 @@ Página: https://4devsbr.com.br/ferramentas/diff/
 
 ## Armazenamento no navegador
 
-- `diff-estado`: textos (até ~1,5 MB), nomes e opções.
+- `diff-abas`: as comparações abertas em abas (textos, nomes, rolagem e quantidade de diferenças).
+- `diff-estado`: opções (vista, espaços, maiúsculas, só as diferenças). Versões antigas guardavam aqui uma comparação só, que vira a primeira aba.

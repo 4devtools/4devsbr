@@ -8,13 +8,14 @@
 .crBar .info{display:flex;justify-content:space-between;gap:8px;font-weight:600;align-items:center}
 .crBar .info .tm{font-variant-numeric:tabular-nums}
 .crBar .row button,#solo .row button{flex:1;padding:9px 6px;font-size:.9rem}
-.crFig{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:6px}
+.crFig{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:6px}
 .crFig button{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;
   align-items:center;gap:2px;font-size:.78rem;font-weight:600;color:var(--text)}
 .crFig button.ok{border-color:#2e9d4f}
-.crFig button svg{width:44px;height:44px}
+.crFig button svg{width:60px;height:60px}
 .crFig .t{color:var(--muted);font-weight:400}
 .crNivel{margin:10px 0 0;font-weight:700;font-size:.9rem}
 #solo{display:flex}
 #solo.hidden{display:none}
 #soloWrap{width:100%;align-self:center}
+#solo .players{grid-template-columns:1fr}

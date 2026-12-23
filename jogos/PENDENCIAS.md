@@ -10,8 +10,9 @@
 - [x] Xadrez (fase 1): regras completas, motor próprio em Web Worker (5 níveis), livro de aberturas com nomes,
       dica/desfazer contra o computador, relógio de partida, Abandonar/Propor empate e ranking resumido no kit.
 - [x] Publicar as novas regras do Firestore (`jogos/firestore.rules`: `resumo/ranking` e `resumo/partidas`) no console (conferido: o console está igual ao repositório).
-- [ ] Xadrez fase 2: análise depois da partida (barra de avaliação, ?? ? ?! !) e rating Elo.
-- [ ] Xadrez fase 3: desafio do dia (problemas de mate com ranking) e variantes (960, três xeques, rei da colina, handicap).
+- [x] Xadrez fase 2: análise depois da partida (barra de avaliação, ?? ? ?! !) e rating Elo.
+- [x] Xadrez fase 3: desafio do dia (problemas de mate com ranking) e variantes (960, três xeques, rei da colina, handicap).
+- [ ] Publicar as regras do Firestore atualizadas (`jogos/firestore.rules`: `r` no ranking e `desafio/{dia}`) no console.
 - [ ] Se o online crescer: servidor PeerJS próprio (e TURN) em vez do servidor público gratuito.
 - [x] Lista de jogos concluída: Damas, Ludo, Jogo da Velha, Velha de Totens, Quatro em Linha, Reversi, Batalha Naval,
       Pontinhos, Mancala, Gamão e Hex.

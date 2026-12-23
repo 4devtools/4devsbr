@@ -759,10 +759,16 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
           upd.vitorias = F.increment(won && !draw ? 1 : 0); upd.empates = F.increment(draw ? 1 : 0);
           upd.derrotas = F.increment(!won && !draw ? 1 : 0); upd.partidas = F.increment(1);
         }
-        if (G.playerStats) Object.assign(upd, G.playerStats(snap, seat, F));   // campos extras do jogo (ex.: casas conquistadas)
+        // campos extras do jogo (ex.: casas conquistadas, Elo); pode ser assíncrono e ler outros documentos
+        if (G.playerStats) Object.assign(upd, await G.playerStats(snap, seat, F, { f, key, mode: m }));
         await F.setDoc(fref('jogadores', f.uid), upd, { merge: true });
         const d = await loadMyStats();
-        if (RESUMO.includes(G.id) && d && d.pontos > 0) await F.setDoc(fref('resumo', 'ranking'), { j: { [f.uid]: rankEntry(d) } }, { merge: true });
+        if (RESUMO.includes(G.id) && d && d.pontos > 0) {
+          const e = rankEntry(d);
+          // r (Elo) só passa com as regras novas publicadas; se recusar, grava sem ele
+          try { await F.setDoc(fref('resumo', 'ranking'), { j: { [f.uid]: e } }, { merge: true }); }
+          catch (err) { if (e.r === undefined) throw err; delete e.r; await F.setDoc(fref('resumo', 'ranking'), { j: { [f.uid]: e } }, { merge: true }); }
+        }
       }
       if (m === 'guest') return;
       if (m === 'host') snap.players[0].uid = f.uid;
@@ -790,8 +796,8 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
     });
   }
   // entrada do jogador no ranking resumo (as regras conferem apelido e pontos com jogos/{id}/jogadores/{uid})
-  const rankEntry = d => ({ a: d.apelido, v: d.avatar || '🙂', s: !!d.protegido, p: d.pontos || 0, vi: d.vitorias || 0, e: d.empates || 0,
-    d: d.derrotas || 0, cv: d.cpuVitorias || 0, cd: d.cpuDerrotas || 0 });
+  const rankEntry = d => Object.assign({ a: d.apelido, v: d.avatar || '🙂', s: !!d.protegido, p: d.pontos || 0, vi: d.vitorias || 0, e: d.empates || 0,
+    d: d.derrotas || 0, cv: d.cpuVitorias || 0, cd: d.cpuDerrotas || 0 }, Number.isInteger(d.elo) ? { r: d.elo } : {});
   async function loadMyStats() {
     const d = await fbSafe(async (f, F) => (await F.getDoc(fref('jogadores', f.uid))).data());
     if (!d || d.pontos === undefined) return d;
@@ -809,7 +815,7 @@ ${G.regrasNoJogo ? `<div id="rulesModal" class="modal hidden" style="background:
         const [rk, pt] = await Promise.all([F.getDoc(fref('resumo', 'ranking')), F.getDoc(fref('resumo', 'partidas'))]);
         const j = (rk.exists() && rk.data().j) || {};
         const top = Object.entries(j).filter(([, x]) => x && x.p > 0).sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, x]) => ({ id,
-          data: () => ({ apelido: x.a, avatar: x.v, protegido: x.s, pontos: x.p, vitorias: x.vi, empates: x.e, derrotas: x.d, cpuVitorias: x.cv, cpuDerrotas: x.cd }) }));
+          data: () => ({ apelido: x.a, avatar: x.v, protegido: x.s, pontos: x.p, vitorias: x.vi, empates: x.e, derrotas: x.d, cpuVitorias: x.cv, cpuDerrotas: x.cd, elo: x.r }) }));
         const l = (pt.exists() && pt.data().l) || [];
         const last = l.map(x => ({ data: () => ({ jogadores: (x.j || []).map(p => ({ apelido: p.a, avatar: p.v })), uids: x.u, vencedores: x.w,
           modo: x.m, lances: x.n, fim: { toDate: () => new Date(x.f) } }) }));

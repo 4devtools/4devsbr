@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sala de Bate-papo</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #111; color: #eee; height: 100vh; display: flex; flex-direction: column; }
+
+    #topbar {
+      background: #1a001a;
+      border-bottom: 2px solid #ff1493;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    #topbar h1 { color: #ff69b4; font-size: 18px; margin-right: 8px; }
+
+    #room-area { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #room-area input { background: #2a002a; color: #eee; border: 1px solid #ff1493; padding: 5px 8px; border-radius: 4px; width: 180px; }
+    #room-area button { background: #3d003d; color: #ff69b4; border: 1px solid #ff1493; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+    #room-area button:hover { background: #5a005a; }
+
+    #nick-area { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    #nick-area label { color: #ff69b4; font-size: 13px; }
+    #nickInput { background: #2a002a; color: #ff69b4; border: 1px solid #ff1493; padding: 4px 8px; border-radius: 4px; width: 120px; font-weight: bold; }
+    #btnSaveNick { background: #3d003d; color: #ff69b4; border: 1px solid #ff1493; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+
+    #btnEncerrar { background: #2a002a; color: #ff6699; border: 1px solid #5a005a; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    #nick-area { flex-wrap: wrap; }
+
+    #status-bar {
+      background: #120012;
+      border-bottom: 1px solid #5a005a;
+      padding: 5px 16px;
+      font-size: 12px;
+      color: #cc88cc;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    #status-bar span { color: #ff69b4; font-weight: bold; }
+
+    #main { display: flex; flex: 1; overflow: hidden; }
+
+    #sidebar {
+      width: 160px;
+      min-width: 120px;
+      background: #130013;
+      border-right: 1px solid #5a005a;
+      padding: 10px 8px;
+      overflow-y: auto;
+    }
+    #sidebar h3 { color: #ff1493; font-size: 12px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+    .user-item {
+      font-size: 13px;
+      padding: 4px 6px;
+      margin-bottom: 4px;
+      border-radius: 4px;
+      background: #220022;
+      color: #ff99cc;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-item:hover { background: #3a003a; }
+    .user-item.me { color: #ffcc00; border-left: 2px solid #ffcc00; }
+
+    .user-item.offline { opacity: 0.45; font-style: italic; }
+
+    #chat-area { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      background: #0e000e;
+    }
+    .msg { padding: 5px 0; border-bottom: 1px solid #1e001e; font-size: 14px; line-height: 1.5; }
+    .msg .author { font-weight: bold; color: #ff69b4; margin-right: 6px; }
+    .msg .author.me { color: #ffcc00; }
+    .msg .author.sys { color: #888; font-style: italic; }
+    .msg .text { color: #ddd; white-space: pre-wrap; word-break: break-word; }
+    .msg .mention { background: #3d0060; color: #dd88ff; padding: 1px 3px; border-radius: 3px; }
+    .msg.dm { background: #1a0030; border-left: 3px solid #aa44ff; padding-left: 10px; border-radius: 0 4px 4px 0; }
+    .msg img { max-width: 280px; display: block; margin-top: 6px; border: 1px solid #ff00ff; border-radius: 4px; }
+    .msg video { max-width: 280px; display: block; margin-top: 6px; }
+
+    #input-area {
+      border-top: 2px solid #ff1493;
+      background: #1a001a;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #dm-indicator {
+      font-size: 12px;
+      color: #aa44ff;
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    #dm-indicator span { background: #2a0050; padding: 2px 8px; border-radius: 10px; }
+    #dm-indicator button { background: none; border: none; color: #ff6699; cursor: pointer; font-size: 14px; }
+
+    #input-row { display: flex; gap: 8px; align-items: flex-end; }
+    #msgInput {
+      flex: 1;
+      background: #2a002a;
+      color: #eee;
+      border: 1px solid #ff1493;
+      padding: 7px 10px;
+      border-radius: 6px;
+      resize: none;
+      min-height: 38px;
+      max-height: 120px;
+      font-size: 14px;
+      font-family: Arial, sans-serif;
+    }
+    #msgInput:focus { outline: none; border-color: #ff69b4; box-shadow: 0 0 6px #ff00ff55; }
+    #btnSend { background: #5a005a; color: #ff69b4; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 18px; align-self: flex-end; }
+    #btnSend:hover { background: #7a007a; }
+
+    #file-row { display: flex; gap: 8px; align-items: center; }
+    #fileInput { font-size: 12px; color: #cc88cc; flex: 1; min-width: 0; }
+    #btnFile { flex-shrink: 0; background: #2a002a; color: #cc88cc; border: 1px solid #5a005a; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    #btnFile:hover { background: #3a003a; }
+
+    @media (max-width: 600px) {
+      #sidebar { width: 100px; }
+      #topbar { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>💬 Chat</h1>
+  <div id="room-area">
+    <input id="roomIdInput" placeholder="ID da sala..." />
+    <button onclick="entrarSala()">Entrar</button>
+    <button onclick="criarSala()">Criar sala</button>
+  </div>
+  <div id="nick-area">
+    <label>Nick:</label>
+    <input id="nickInput" maxlength="20" />
+    <button id="btnSaveNick" onclick="salvarNick()">✔</button>
+    <button id="btnEncerrar" onclick="encerrarSessao()" title="Sai de todas as salas e apaga sua identidade deste computador">Encerrar minha sessão</button>
+  </div>
+</div>
+
+<div id="status-bar">
+  <span id="statusText">Desconectado</span>
+  <span>Sala: <span id="statusRoom">—</span></span>
+  <span>Online: <span id="userCount">0</span></span>
+</div>
+
+<div id="main">
+  <div id="sidebar">
+    <h3>Usuários</h3>
+    <div id="usersList"></div>
+  </div>
+  <div id="chat-area">
+    <div id="messages"></div>
+    <div id="input-area">
+      <div id="dm-indicator">
+        Mensagem privada para: <span id="dmTarget"></span>
+        <button onclick="cancelarDM()" title="Cancelar DM">✕</button>
+      </div>
+      <div id="input-row">
+        <textarea id="msgInput" placeholder="Digite sua mensagem... (Shift+Enter = nova linha)" rows="1"></textarea>
+        <button id="btnSend" onclick="enviarMensagem()" title="Enviar">➤</button>
+      </div>
+      <div id="file-row">
+        <input type="file" id="fileInput" accept="image/*,video/*">
+        <button id="btnFile" onclick="enviarArquivo()">📎 Enviar arquivo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+  const WELCOME_ROOM = "sala-welcome";
+
+  const PRAZO_OFFLINE = 60 * 1000;      // sem conexão por 1 min: aparece como offline
+  const PRAZO_REMOVER = 5 * 60 * 1000;  // sem conexão por 5 min: sai da lista
+  const PRAZO_SESSAO = 5 * 60 * 1000;   // tempo para voltar com a mesma identidade depois de fechar a página
+  const INTERVALO = 2000;               // frequência da verificação de presença
+  const ESPERA_CONEXAO = 10 * 1000;     // tempo máximo esperando uma conexão abrir
+
+  let meuUid = null; // identidade da pessoa: não muda quando a conexão cai
+  let myNick = localStorage.getItem("chat_nick") || "";
+
+  /*
+    Cada sala:
+      peer        conexão desta pessoa (meuId é o ID técnico dela no PeerJS)
+      pessoas     { uid: { nick, peerId, caiuEm, offline } }, sem incluir você
+      connections { peerId: conexão }
+      farol       Peer registrado com o nome da sala. Só um participante (o host) tem;
+                  serve para quem chega descobrir os outros. Se o host sai, outro assume
+                  o farol sem derrubar as conexões entre os demais.
+      dono        uid de quem está com o farol
+  */
+  let salas = {};
+  let salaAtual = null;
+  let dmTarget = null; // uid do destinatário
+  let arquivoPendente = null;
+
+  const AVATARES = ["🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🦄","🐙","🦉","🦇","🐺","🐗","🐴","🐢","🐍","🐳","🐘","🦒","🦘","🦥","🦦","🦝","🦍"];
+
+  function getAvatar(id) {
+    if (!id) return "👤";
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = id.charCodeAt(i) + ((hash << 5) - hash);
+    return AVATARES[Math.abs(hash) % AVATARES.length];
+  }
+
+  function novoId(prefixo) {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    return prefixo + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  // ---------- Sessão (identidade guardada no navegador) ----------
+
+  let soltarTrava = null;
+
+  function lerSessoes() {
+    try {
+      const todas = JSON.parse(localStorage.getItem("chat_sessoes")) || {};
+      Object.keys(todas).forEach(uid => {
+        if (Date.now() - todas[uid].visto > PRAZO_SESSAO) delete todas[uid];
+      });
+      return todas;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function salvarSessao(fechada = false) {
+    if (!meuUid) return;
+    const todas = lerSessoes();
+    const contatos = {}; // com quem religar direto na volta, sem esperar a busca pela sala
+    Object.values(salas).forEach(s => { contatos[s.room] = Object.values(s.pessoas).filter(x => !x.offline).map(x => x.peerId); });
+    todas[meuUid] = { nick: myNick, salas: Object.keys(salas), contatos, atual: salaAtual, visto: Date.now(), fechada };
+    localStorage.setItem("chat_sessoes", JSON.stringify(todas));
+  }
+
+  // Impede que duas abas abertas usem a mesma identidade
+  function travarIdentidade(uid, sessao) {
+    if (!navigator.locks) {
+      return Promise.resolve(!sessao || sessao.fechada || Date.now() - sessao.visto > 15000);
+    }
+    return new Promise(resolve => {
+      navigator.locks.request("chat-" + uid, { ifAvailable: true }, trava => {
+        if (!trava) return resolve(false);
+        resolve(true);
+        return new Promise(soltar => { soltarTrava = soltar; });
+      }).catch(() => resolve(true));
+    });
+  }
+
+  async function iniciarSessao() {
+    const todas = lerSessoes();
+    const destaAba = sessionStorage.getItem("chat_uid");
+    const candidatas = Object.keys(todas).sort((a, b) =>
+      (b === destaAba) - (a === destaAba) || todas[b].visto - todas[a].visto);
+
+    for (const uid of candidatas) {
+      if (await travarIdentidade(uid, todas[uid])) {
+        meuUid = uid;
+        myNick = todas[uid].nick || myNick;
+        sessionStorage.setItem("chat_uid", uid);
+        return todas[uid];
+      }
+    }
+    await criarIdentidade();
+    return null;
+  }
+
+  async function criarIdentidade() {
+    const uid = novoId("p");
+    await travarIdentidade(uid);
+    meuUid = uid;
+    sessionStorage.setItem("chat_uid", uid);
+    if (!myNick) {
+      myNick = "Pessoa" + Math.floor(Math.random() * 1000).toString().padStart(3, "0");
+      localStorage.setItem("chat_nick", myNick);
+    }
+  }
+
+  async function encerrarSessao() {
+    if (!confirm("Encerrar sua sessão? Você sai de todas as salas e sua identidade é apagada deste computador.")) return;
+
+    Object.keys(salas).forEach(sairSala);
+
+    const todas = lerSessoes();
+    delete todas[meuUid];
+    localStorage.setItem("chat_sessoes", JSON.stringify(todas));
+    localStorage.removeItem("chat_nick");
+    localStorage.removeItem("chat_id"); // usado pela versão anterior
+    sessionStorage.removeItem("chat_uid");
+
+    if (soltarTrava) soltarTrava();
+    soltarTrava = null;
+    meuUid = null;
+    myNick = "";
+    document.getElementById("nickInput").value = "";
+    document.getElementById("statusText").textContent = "Sessão encerrada";
+  }
+
+  window.onload = async () => {
+    const tabsContainer = document.createElement("div");
+    tabsContainer.id = "room-tabs";
+    tabsContainer.style.cssText = "background: #1a001a; border-bottom: 2px solid #5a005a; padding: 5px 16px; display: flex; gap: 8px; overflow-x: auto; flex-shrink: 0;";
+    document.getElementById("topbar").after(tabsContainer);
+
+    const textarea = document.getElementById("msgInput");
+    const anexoUI = document.createElement("div");
+    anexoUI.id = "anexoUI";
+    anexoUI.style.cssText = "display: none; padding: 5px; background: #2a002a; border: 1px dashed #ff1493; margin-bottom: 5px; border-radius: 4px; align-items: center; gap: 10px;";
+    anexoUI.innerHTML = `<img id="anexoPreview" style="max-height: 40px; max-width: 40px; border-radius: 4px;"><span id="anexoNome" style="font-size: 12px; flex-grow: 1; color: #eee;"></span><button onclick="removerAnexo()" style="background: #ff1493; color: white; border: none; padding: 2px 8px; cursor: pointer; border-radius: 4px; font-weight: bold;">X</button>`;
+    textarea.parentNode.insertBefore(anexoUI, textarea);
+
+    const fileInp = document.getElementById("fileInput");
+    if (fileInp) {
+      fileInp.addEventListener("change", (e) => {
+        if (e.target.files.length > 0) anexarArquivo(e.target.files[0]);
+        e.target.value = "";
+      });
+    }
+
+    const anterior = await iniciarSessao();
+    document.getElementById("nickInput").value = myNick;
+
+    if (anterior && anterior.salas.length) {
+      anterior.salas.forEach(room => abrirSala(room, false, false, anterior.contatos[room]));
+      alternarSala(salas[anterior.atual] ? anterior.atual : anterior.salas[0]);
+      document.getElementById("roomIdInput").value = salaAtual;
+    } else {
+      document.getElementById("roomIdInput").value = WELCOME_ROOM;
+      abrirSala(WELCOME_ROOM, false);
+    }
+
+    setInterval(() => {
+      Object.values(salas).forEach(verificarSala);
+      atualizarStatus();
+      salvarSessao();
+    }, INTERVALO);
+  };
+
+  // Fechar ou recarregar não encerra a sessão: os outros veem a queda e aguardam a volta
+  window.addEventListener("pagehide", () => {
+    salvarSessao(true);
+    if (soltarTrava) soltarTrava();
+    Object.values(salas).forEach(encerrarConexoes);
+    salas = {};
+    meuUid = null;
+  });
+
+  // Página restaurada pelo botão Voltar: as conexões já foram fechadas
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+  function salvarNick() {
+    const novo = document.getElementById("nickInput").value.trim();
+    if (!novo || novo === myNick) return;
+
+    const oldNick = myNick;
+    myNick = novo;
+    localStorage.setItem("chat_nick", myNick);
+    if (!meuUid) return; // sessão encerrada: vale para a próxima
+
+    salvarSessao();
+    atualizarStatus();
+    Object.keys(salas).forEach(room => broadcast(room, { type: "nick-change", nick: myNick }));
+    atualizarLista();
+    mensagemGeral("Você alterou seu nick de " + oldNick + " para " + myNick);
+  }
+
+  // ---------- Salas ----------
+
+  function criarSala() {
+    let room = document.getElementById("roomIdInput").value.trim();
+    if (!room || room === WELCOME_ROOM) {
+      room = "sala-" + Math.random().toString(36).substring(2, 10);
+      document.getElementById("roomIdInput").value = room;
+    }
+    pedirSala(room, true);
+  }
+
+  function entrarSala() {
+    const room = document.getElementById("roomIdInput").value.trim();
+    if (!room) return alert("Informe o ID da sala.");
+    pedirSala(room, false);
+  }
+
+  async function pedirSala(room, criando) {
+    if (!/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(room)) {
+      return alert("O ID da sala só pode ter letras sem acento, números, hífen, _ e espaço.");
+    }
+    if (!meuUid) {
+      await criarIdentidade();
+      document.getElementById("nickInput").value = myNick;
+    }
+    abrirSala(room, criando);
+  }
+
+  function abrirSala(room, criando, focar = true, contatos = []) {
+    if (!salas[room]) {
+      salas[room] = {
+        room,
+        peer: null,
+        meuId: novoId("c"),
+        connections: {},
+        conectando: {},
+        contatos,
+        pessoas: {},
+        farol: null,
+        dono: null,
+        pronta: false,
+        assumirDireto: criando,
+        busca: null,
+        proximaBusca: 0,
+        unreadMsg: 0,
+        unreadDM: 0
+      };
+
+      const msgDiv = document.createElement("div");
+      msgDiv.id = "msgs_" + room;
+      msgDiv.style.display = "none";
+      document.getElementById("messages").appendChild(msgDiv);
+
+      criarPeer(salas[room]);
+    }
+    if (focar) alternarSala(room);
+    else renderizarAbas();
+    salvarSessao();
+  }
+
+  function alternarSala(room) {
+    if (salaAtual && document.getElementById("msgs_" + salaAtual)) {
+      document.getElementById("msgs_" + salaAtual).style.display = "none";
+    }
+
+    salaAtual = room;
+    salas[room].unreadMsg = 0;
+    salas[room].unreadDM = 0;
+    document.getElementById("msgs_" + room).style.display = "block";
+    document.getElementById("statusRoom").textContent = room;
+    cancelarDM();
+    atualizarLista();
+    atualizarStatus();
+    renderizarAbas();
+
+    const msgsWrapper = document.getElementById("messages");
+    msgsWrapper.scrollTop = msgsWrapper.scrollHeight;
+  }
+
+  function renderizarAbas() {
+    const container = document.getElementById("room-tabs");
+    container.innerHTML = "";
+    Object.keys(salas).forEach(room => {
+      const s = salas[room];
+      const btn = document.createElement("button");
+
+      let label = room;
+      if (s.unreadMsg > 0) label += ` #${s.unreadMsg}`;
+      if (s.unreadDM > 0) label += ` @${s.unreadDM}`;
+
+      btn.textContent = label;
+      btn.style.cssText = `background: ${room === salaAtual ? '#ff1493' : '#3d003d'}; color: #fff; border: 1px solid #ff1493; padding: 4px 12px; border-radius: 4px 0 0 4px; cursor: pointer; font-size: 13px; font-weight: bold;`;
+      btn.onclick = () => alternarSala(room);
+
+      const btnSair = document.createElement("button");
+      btnSair.textContent = "✕";
+      btnSair.title = "Sair da sala " + room;
+      btnSair.style.cssText = "background: #2a002a; color: #ff6699; border: 1px solid #ff1493; border-left: none; padding: 4px 8px; border-radius: 0 4px 4px 0; cursor: pointer; font-size: 13px;";
+      btnSair.onclick = () => sairSala(room);
+
+      const aba = document.createElement("div");
+      aba.style.cssText = "display: flex; flex-shrink: 0;";
+      aba.append(btn, btnSair);
+      container.appendChild(aba);
+    });
+  }
+
+  // Saída de propósito: avisa os outros, que removem você da lista na hora
+  function sairSala(room) {
+    const sala = salas[room];
+    if (!sala) return;
+
+    broadcast(room, { type: "tchau" });
+    delete salas[room];
+    if (sala.farol) sala.farol.destroy();
+    sala.farol = null;
+    setTimeout(() => encerrarConexoes(sala), 500); // tempo para o aviso sair
+
+    document.getElementById("msgs_" + room).remove();
+    salvarSessao();
+
+    if (salaAtual !== room) return renderizarAbas();
+
+    salaAtual = null;
+    const outra = Object.keys(salas)[0];
+    if (outra) return alternarSala(outra);
+
+    cancelarDM();
+    renderizarAbas();
+    document.getElementById("usersList").innerHTML = "";
+    document.getElementById("userCount").textContent = "0";
+    document.getElementById("statusRoom").textContent = "—";
+    document.getElementById("statusText").textContent = "Desconectado";
+  }
+
+  function encerrarConexoes(sala) {
+    if (sala.farol) sala.farol.destroy();
+    if (sala.peer) sala.peer.destroy();
+  }
+
+  function atualizarStatus() {
+    const sala = salas[salaAtual];
+    if (!sala) return;
+    let texto = "Conectado como " + myNick;
+    if (!sala.peer.open) texto = sala.pronta ? "Reconectando ao servidor..." : "Conectando...";
+    else if (!sala.pronta) texto = "Procurando a sala...";
+    document.getElementById("statusText").textContent = texto;
+  }
+
+  // ---------- Conexões ----------
+
+  function ativa(sala) {
+    return salas[sala.room] === sala;
+  }
+
+  function criarPeer(sala) {
+    const p = sala.peer = new Peer(sala.meuId);
+
+    p.on("open", () => {
+      if (!ativa(sala)) return;
+      // Voltou de uma queda: dá tempo de reencontrar as pessoas antes de removê-las
+      const limite = Date.now() - PRAZO_REMOVER + 30000;
+      Object.values(sala.pessoas).forEach(x => { if (x.caiuEm) x.caiuEm = Math.max(x.caiuEm, limite); });
+      sala.contatos.forEach(id => conectar(sala, id));
+      sala.contatos = [];
+      verificarSala(sala);
+      atualizarStatus();
+    });
+
+    p.on("connection", (conn) => setupConn(sala, conn));
+
+    p.on("error", (err) => {
+      if (!ativa(sala)) return;
+      if (err.type === "peer-unavailable") {
+        // Ninguém está com o farol: tenta assumir. Para um participante comum, não há o que fazer.
+        if (sala.busca && String(err.message).endsWith(" " + sala.room)) {
+          fimDaBusca(sala);
+          assumirFarol(sala);
+        }
+        return;
+      }
+      console.warn("PeerJS:", err.type, err.message);
+      if (err.type === "unavailable-id") {
+        sala.meuId = novoId("c");
+        p.destroy(); // verificarSala cria outro
+      }
+    });
+  }
+
+  // Roda a cada INTERVALO e sempre que uma conexão cai
+  function verificarSala(sala) {
+    if (!ativa(sala)) return;
+    const agora = Date.now();
+
+    verificarPresenca(sala, agora);
+
+    if (sala.peer.destroyed) return criarPeer(sala);
+    if (sala.peer.disconnected) {
+      if (agora - (sala.ultimaTentativa || 0) > 3000) {
+        sala.ultimaTentativa = agora;
+        sala.peer.reconnect();
+      }
+      return;
+    }
+    if (!sala.peer.open) return;
+
+    // Refaz conexões perdidas (só um dos lados chama, para não duplicar)
+    Object.values(sala.pessoas).forEach(x => {
+      if (x.caiuEm && agora - x.caiuEm > 3000 && sala.meuId < x.peerId) conectar(sala, x.peerId);
+    });
+
+    if (sala.farol) {
+      if (sala.farol.destroyed) perderFarol(sala);
+      else if (sala.farol.disconnected) sala.farol.reconnect();
+      return;
+    }
+
+    if (sala.assumindo) return;
+
+    if (sala.busca) {
+      // Sem resposta: o host caiu e o servidor ainda não percebeu
+      if (agora - sala.busca.inicio > ESPERA_CONEXAO) {
+        fimDaBusca(sala);
+        assumirFarol(sala);
+      }
+      return;
+    }
+
+    const dono = sala.pessoas[sala.dono];
+    if (dono && conexaoAtiva(sala.connections[dono.peerId])) return;
+    if (agora < sala.proximaBusca) return;
+
+    if (sala.dono || sala.assumirDireto) {
+      sala.dono = null;
+      sala.assumirDireto = false;
+      assumirFarol(sala);
+    } else {
+      buscarSala(sala);
+    }
+  }
+
+  function buscarSala(sala) {
+    const conn = sala.peer.connect(sala.room, { reliable: true });
+    if (!conn) return;
+    sala.busca = { conn, inicio: Date.now() };
+    conn.on("data", (data) => {
+      if (!ativa(sala) || !data || data.type !== "lista") return;
+      fimDaBusca(sala);
+      sala.pronta = true;
+      sala.dono = data.dono;
+      sala.proximaBusca = Date.now() + ESPERA_CONEXAO;
+
+      (data.ausentes || []).forEach(x => {
+        if (x.uid === meuUid || sala.pessoas[x.uid]) return;
+        sala.pessoas[x.uid] = { nick: String(x.nick), peerId: x.peerId, caiuEm: Date.now() - x.ha, offline: x.ha >= PRAZO_OFFLINE };
+      });
+      data.peers.forEach(id => conectar(sala, id));
+      if (salaAtual === sala.room) atualizarLista();
+      atualizarStatus();
+    });
+  }
+
+  function fimDaBusca(sala) {
+    if (sala.busca) sala.busca.conn.close();
+    sala.busca = null;
+  }
+
+  // O servidor só aceita um Peer com o nome da sala, então ele decide quem vira host
+  function assumirFarol(sala) {
+    sala.assumindo = true;
+    const f = new Peer(sala.room);
+
+    f.on("open", () => {
+      if (!ativa(sala)) return f.destroy();
+      if (sala.farol === f) return; // só reconectou
+      sala.assumindo = false;
+      sala.farol = f;
+      sala.dono = meuUid;
+      sala.pronta = true;
+      broadcast(sala.room, { type: "farol" });
+      mensagemSistema("Você assumiu a sala como host.", sala.room);
+      atualizarStatus();
+    });
+
+    f.on("connection", (conn) => {
+      conn.on("open", () => {
+        const agora = Date.now();
+        const pessoas = Object.entries(sala.pessoas);
+        conn.send({
+          type: "lista",
+          dono: meuUid,
+          peers: [sala.meuId, ...idsConectados(sala)],
+          ausentes: pessoas.filter(([, x]) => x.caiuEm)
+            .map(([uid, x]) => ({ uid, nick: x.nick, peerId: x.peerId, ha: agora - x.caiuEm }))
+        });
+      });
+    });
+
+    f.on("error", (err) => {
+      if (sala.farol === f) {
+        // Outra pessoa assumiu enquanto eu estava fora do ar
+        if (err.type === "unavailable-id") f.destroy();
+        return;
+      }
+      sala.assumindo = false;
+      sala.proximaBusca = Date.now() + 500 + Math.random() * 2000;
+      f.destroy();
+    });
+  }
+
+  function perderFarol(sala) {
+    sala.farol = null;
+    sala.dono = null;
+    broadcast(sala.room, { type: "sem-farol" });
+  }
+
+  function idsConectados(sala) {
+    return Object.values(sala.pessoas).filter(x => conexaoAtiva(sala.connections[x.peerId])).map(x => x.peerId);
+  }
+
+  function conectar(sala, peerId) {
+    if (peerId === sala.meuId || conexaoAtiva(sala.connections[peerId])) return;
+    if (Date.now() - (sala.conectando[peerId] || 0) < ESPERA_CONEXAO) return;
+    const conn = sala.peer.connect(peerId, { reliable: true });
+    if (!conn) return;
+    sala.conectando[peerId] = Date.now();
+    conn.euChamei = true;
+    setupConn(sala, conn);
+  }
+
+  function setupConn(sala, conn) {
+    conn.on("open", () => {
+      if (!ativa(sala)) return;
+      delete sala.conectando[conn.peer];
+      sala.connections[conn.peer] = conn;
+      conn.send({ type: "handshake", uid: meuUid, nick: myNick, host: !!sala.farol, peers: idsConectados(sala) });
+    });
+
+    conn.on("data", (data) => {
+      if (ativa(sala) && data) handleData(sala, data, conn);
+    });
+
+    conn.on("close", () => {
+      if (!ativa(sala) || sala.connections[conn.peer] !== conn) return;
+      delete sala.connections[conn.peer];
+      verificarSala(sala);
+    });
+  }
+
+  // ---------- Presença ----------
+
+  // conn.open continua true por vários segundos depois que o outro lado cai; o estado ICE percebe antes
+  function conexaoAtiva(conn) {
+    if (!conn || !conn.open) return false;
+    const ice = conn.peerConnection && conn.peerConnection.iceConnectionState;
+    return ice !== "disconnected" && ice !== "failed" && ice !== "closed";
+  }
+
+  function verificarPresenca(sala, agora) {
+    let mudou = false;
+    const euSemRede = !sala.peer.open;
+
+    Object.entries(sala.pessoas).forEach(([uid, x]) => {
+      if (conexaoAtiva(sala.connections[x.peerId])) {
+        x.caiuEm = null;
+        if (x.offline) {
+          x.offline = false;
+          mudou = true;
+          mensagemSistema(x.nick + " voltou.", sala.room);
+        }
+        return;
+      }
+
+      if (!x.caiuEm) x.caiuEm = agora;
+      const fora = agora - x.caiuEm;
+
+      if (fora >= PRAZO_REMOVER && !euSemRede) {
+        removerPessoa(sala, uid);
+      } else if (fora >= PRAZO_OFFLINE && !x.offline) {
+        x.offline = true;
+        mudou = true;
+        mensagemSistema(x.nick + " ficou offline.", sala.room);
+      }
+    });
+
+    if (mudou && salaAtual === sala.room) atualizarLista();
+  }
+
+  function removerPessoa(sala, uid) {
+    const x = sala.pessoas[uid];
+    if (!x) return;
+    delete sala.pessoas[uid];
+    delete sala.connections[x.peerId];
+    if (sala.dono === uid) sala.dono = null;
+    mensagemSistema(x.nick + " saiu da sala.", sala.room);
+    if (salaAtual === sala.room) atualizarLista();
+  }
+
+  function handleData(sala, data, conn) {
+    const room = sala.room;
+
+    if (data.type === "handshake") {
+      const uid = String(data.uid);
+      const nick = String(data.nick || "Visitante");
+      if (uid === meuUid) return conn.close();
+
+      conn.uid = uid; // daqui em diante, o remetente é o dono desta conexão
+      const antes = sala.pessoas[uid];
+      if (antes && antes.peerId !== conn.peer) {
+        const antiga = sala.connections[antes.peerId];
+        delete sala.connections[antes.peerId];
+        if (antiga) antiga.close();
+      }
+      sala.pessoas[uid] = { nick, peerId: conn.peer, caiuEm: null, offline: false };
+      if (data.host) sala.dono = uid;
+      sala.pronta = true;
+
+      if (antes && antes.offline) mensagemSistema(nick + " voltou.", room);
+      else if (!antes && !conn.euChamei) mensagemSistema(nick + " entrou na sala.", room);
+
+      (data.peers || []).forEach(id => conectar(sala, id));
+      if (salaAtual === room) atualizarLista();
+      return;
+    }
+
+    const uid = conn.uid;
+    const pessoa = sala.pessoas[uid];
+    if (!pessoa) return;
+
+    if (data.type === "nick-change") {
+      const old = pessoa.nick;
+      pessoa.nick = String(data.nick);
+      if (salaAtual === room) atualizarLista();
+      mensagemSistema(old + " alterou o nick para " + pessoa.nick, room);
+    }
+    else if (data.type === "tchau") {
+      removerPessoa(sala, uid);
+    }
+    else if (data.type === "farol") {
+      sala.dono = uid;
+    }
+    else if (data.type === "sem-farol") {
+      if (sala.dono === uid) sala.dono = null;
+    }
+    else if (data.type === "msg" || data.type === "file") {
+      const isDM = !!data.dm;
+      if (data.type === "msg") {
+        exibirMensagem(room, pessoa.nick, uid, String(data.text), false, isDM);
+      } else {
+        const mime = String(data.mime);
+        const url = URL.createObjectURL(new Blob([data.buffer], { type: mime }));
+        exibirArquivo(room, pessoa.nick, uid, url, mime, isDM);
+      }
+      if (room !== salaAtual) {
+        if (isDM) sala.unreadDM++;
+        else sala.unreadMsg++;
+        renderizarAbas();
+      }
+    }
+  }
+
+  function broadcast(room, data) {
+    const sala = salas[room];
+    if (!sala) return;
+    Object.values(sala.pessoas).forEach(x => {
+      const conn = sala.connections[x.peerId];
+      if (conn && conn.open) conn.send(data);
+    });
+  }
+
+  function anexarArquivo(file) {
+    arquivoPendente = file;
+    const ui = document.getElementById("anexoUI");
+    const preview = document.getElementById("anexoPreview");
+    document.getElementById("anexoNome").textContent = file.name || "Imagem da área de transferência";
+    
+    if (file.type.startsWith("image")) {
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+    } else {
+      preview.style.display = "none";
+    }
+    ui.style.display = "flex";
+    document.getElementById("msgInput").focus();
+  }
+
+  function removerAnexo() {
+    arquivoPendente = null;
+    document.getElementById("anexoUI").style.display = "none";
+    document.getElementById("anexoPreview").src = "";
+  }
+
+  function enviarArquivo() {
+    const fileInp = document.getElementById("fileInput");
+    if (fileInp) fileInp.click();
+  }
+
+  function enviarMensagem() {
+    if (!salaAtual) return;
+    const text = document.getElementById("msgInput").value;
+    
+    if (!text.trim() && !arquivoPendente) return;
+
+    // Fixados aqui: a leitura do arquivo é assíncrona e o usuário pode trocar de sala ou cancelar a DM
+    const room = salaAtual;
+    const destino = dmTarget;
+    const arquivo = arquivoPendente;
+    const sala = salas[room];
+
+    if (!sala.pronta) {
+      mensagemSistema("Mensagem não enviada: a sala ainda está conectando. Tente de novo em instantes.", room);
+      return;
+    }
+
+    const pessoa = destino ? sala.pessoas[destino] : null;
+    const nomeDestino = pessoa ? pessoa.nick : "o destinatário";
+    // Busca na hora de usar: a conexão muda se a pessoa cair e voltar
+    const connDestino = () => {
+      const x = sala.pessoas[destino];
+      return x && sala.connections[x.peerId];
+    };
+    const targetName = destino ? "Você → " + nomeDestino : "Você";
+
+    const enviarDados = (msgData) => {
+      if (salas[room] !== sala) return false;
+      if (!destino) {
+        broadcast(room, msgData);
+        return true;
+      }
+      const conn = connDestino();
+      if (!conexaoAtiva(conn)) return false;
+      conn.send(msgData);
+      return true;
+    };
+
+    if (destino && !conexaoAtiva(connDestino())) {
+      mensagemSistema("Mensagem privada não enviada: " + nomeDestino + " está sem conexão ou saiu da sala. O texto continua na caixa.", room);
+      return; // mantém o texto e o anexo
+    }
+
+    if (text.trim()) {
+      enviarDados({ type: "msg", text: text, dm: destino });
+      exibirMensagem(room, targetName, meuUid, text, true, !!destino);
+    }
+
+    if (arquivo) {
+      const avisarFalha = () => mensagemSistema("Arquivo não enviado: " + (arquivo.name || "imagem") + ".", room);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (!enviarDados({ type: "file", buffer: e.target.result, mime: arquivo.type, dm: destino })) {
+          return avisarFalha();
+        }
+        exibirArquivo(room, targetName, meuUid, URL.createObjectURL(arquivo), arquivo.type, !!destino);
+      };
+      reader.onerror = avisarFalha;
+      reader.readAsArrayBuffer(arquivo);
+      removerAnexo();
+    }
+
+    document.getElementById("msgInput").value = "";
+    autoResizeTextarea();
+  }
+
+  function iniciarDM(uid) {
+    const sala = salas[salaAtual];
+    if (!sala || !sala.pessoas[uid]) return;
+    dmTarget = uid;
+    const nick = sala.pessoas[uid].nick;
+    document.getElementById("dmTarget").textContent = "@" + nick;
+    document.getElementById("dm-indicator").style.display = "flex";
+    document.getElementById("msgInput").placeholder = "Mensagem privada para @" + nick + "...";
+    document.getElementById("msgInput").focus();
+  }
+
+  function cancelarDM() {
+    dmTarget = null;
+    document.getElementById("dm-indicator").style.display = "none";
+    document.getElementById("msgInput").placeholder = "Digite sua mensagem... (Shift+Enter = nova linha, Ctrl+V = imagem)";
+  }
+
+  function appendMsgDiv(room, element) {
+    const container = document.getElementById("msgs_" + room);
+    if (container) {
+      container.appendChild(element);
+      const msgsWrapper = document.getElementById("messages");
+      if (salaAtual === room) msgsWrapper.scrollTop = msgsWrapper.scrollHeight;
+    }
+  }
+
+  function exibirMensagem(room, author, peerId, text, isMe, isDM) {
+    const div = document.createElement("div");
+    div.className = "msg" + (isDM ? " dm" : "");
+    
+    const authorEl = document.createElement("span");
+    authorEl.className = "author" + (isMe ? " me" : "");
+    const avatar = peerId ? getAvatar(peerId) + " " : "";
+    authorEl.textContent = avatar + author + ":";
+    
+    const textEl = document.createElement("span");
+    textEl.className = "text";
+    textEl.innerHTML = " " + escapeHtml(text).replace(/@([\p{L}\p{N}_]+)/gu, '<span class="mention">@$1</span>');
+    
+    div.appendChild(authorEl);
+    div.appendChild(textEl);
+    appendMsgDiv(room, div);
+  }
+
+  function exibirArquivo(room, author, peerId, url, mime, isDM) {
+    const div = document.createElement("div");
+    div.className = "msg" + (isDM ? " dm" : "");
+    
+    const authorEl = document.createElement("span");
+    authorEl.className = "author";
+    const avatar = peerId ? getAvatar(peerId) + " " : "";
+    authorEl.textContent = avatar + author + ":";
+    div.appendChild(authorEl);
+    
+    const el = document.createElement(mime.startsWith("image") ? "img" : "video");
+    el.src = url;
+    el.style.cssText = "max-width: 250px; display: block; margin-top: 5px; border-radius: 4px;";
+    if (el.tagName === "VIDEO") el.controls = true;
+    div.appendChild(el);
+    appendMsgDiv(room, div);
+  }
+
+  function mensagemSistema(text, room) {
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.innerHTML = `<span class="author sys">⚙️ Sistema:</span><span class="text"> ${escapeHtml(text)}</span>`;
+    appendMsgDiv(room, div);
+  }
+  
+  function mensagemGeral(text) {
+    Object.keys(salas).forEach(room => mensagemSistema(text, room));
+  }
+
+  function atualizarLista() {
+    const sala = salas[salaAtual];
+    if (!sala) return;
+
+    const list = document.getElementById("usersList");
+    list.innerHTML = "";
+
+    const pessoas = Object.entries(sala.pessoas).sort(([, a], [, b]) => a.offline - b.offline);
+    document.getElementById("userCount").textContent = 1 + pessoas.filter(([, x]) => !x.offline).length;
+
+    const adicionar = (uid, nick, isMe, offline) => {
+      const el = document.createElement("div");
+      el.className = "user-item" + (isMe ? " me" : "") + (offline ? " offline" : "");
+      el.textContent = (isMe ? "★ " : "") + getAvatar(uid) + " " + nick + (offline ? " (offline)" : "");
+      el.title = isMe ? "Você" : (offline ? nick + " está offline" : "Clique para DM");
+      if (!isMe) el.onclick = () => iniciarDM(uid);
+      list.appendChild(el);
+    };
+
+    adicionar(meuUid, myNick, true, false);
+    pessoas.forEach(([uid, x]) => adicionar(uid, x.nick, false, x.offline));
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  const textarea = document.getElementById("msgInput");
+  function autoResizeTextarea() {
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + "px";
+  }
+
+  textarea.addEventListener("input", autoResizeTextarea);
+  textarea.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      enviarMensagem();
+    }
+  });
+
+  textarea.addEventListener("paste", (e) => {
+    const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+    for (let item of items) {
+      if (item.type.startsWith("image") || item.type.startsWith("video")) {
+        anexarArquivo(item.getAsFile());
+      }
+    }
+  });
+
+  textarea.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    textarea.style.border = "2px dashed #ff1493";
+  });
+
+  textarea.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    textarea.style.border = "";
+  });
+
+  textarea.addEventListener("drop", (e) => {
+    e.preventDefault();
+    textarea.style.border = "";
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      anexarArquivo(e.dataTransfer.files[0]);
+    }
+  });
+
+  document.getElementById("nickInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") salvarNick();
+  });
+
+</script>
+</body>
+</html>

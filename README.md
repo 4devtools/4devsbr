@@ -5,7 +5,7 @@ Código do site [4devsbr.com.br](https://4devsbr.com.br/) (GitHub Pages).
 ## Estrutura
 
 ```
-aplicativos/
+aplicativos/        index.html redireciona para a página inicial (não lista os aplicativos)
   capturarruido/   Redireciona para /musica/monitor-ruido/ (endereço antigo)
   cursoespanhol/   Curso de espanhol: cadastro e administração
   inventario/      Inventário de ativo fixo (PWA)
@@ -15,11 +15,15 @@ ferramentas/       Página da categoria (index.html) e as ferramentas:
   sqlformatter/    Formatador de SQL
   jolt/            Transformador JOLT (spec + entrada → saída)
   4mat/            Visualizador de JSON em árvore
+  diff/            Comparador de textos (Meld / Beyond Compare / git diff)
+  base64/          Base64 de texto e de imagem (codificar e decodificar)
 musica/            Categoria Música e Áudio (musica.css comum)
   afinador/        Afinador pelo microfone (cromático e por instrumento)
   metronomo/       Metrônomo (compassos, subdivisões, acentos, treino)
   monitor-ruido/   Monitor de ruído e alarme de silêncio (microfone)
 jogos/             Jogos multijogador (kit comum em jogos/comum)
+mini-chat/         Chat P2P (PeerJS). Fora do portal e do sitemap (noindex):
+                   acesso só por quem tem o link
 css/, js/          Estilos e scripts compartilhados do site
 ```
 

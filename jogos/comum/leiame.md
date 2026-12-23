@@ -28,7 +28,8 @@ Kit.start({
                            para o relógio de quem tem a vez e, online, avisa o adversário (S.lendo; convidado envia {t:'rules', on}).
   mask(S, i)            -> opcional: estado que o convidado i recebe (esconde informação secreta; recebe também a sala)
   endNote(S)            -> opcional: texto depois do resultado (vitória ou empate)
-  playerStats(S, i, F)  -> opcional: campos extras somados no perfil do jogador no fim (ex.: { territorio: F.increment(n) })
+  playerStats(S, i, F, c) -> opcional: campos extras somados no perfil do jogador no fim (ex.: { territorio: F.increment(n) });
+                          pode ser async; c = { f (fbOpen), key (id da partida), mode }
   statsNote(d)          -> opcional: texto extra do perfil d no ranking e em "Seu perfil"
   relogio               -> opcional: true (ou lista [['5+3', '5 min + 3 s'], …]) troca o “Tempo por jogada” por um relógio de
                            partida com acréscimo (opção `relogio`, ex.: '10+0'; '0' = sem relógio); relogioDef = valor padrão
@@ -55,7 +56,7 @@ Firestore (mesmas regras de `../firestore.rules`):
 jogos/{id}/jogadores/{uid}   apelido, avatar, pontos, vitorias, empates, derrotas, partidas, cpuVitorias, cpuDerrotas, cpu.{nivel}
 jogos/{id}/partidas/{id}     modo, nivel, sala, jogadores, uids, vencedores, lances, regras, inicio, fim, duracaoSeg + record(S)
 jogos/{id}/salas/{CODIGO}    jogadores, uids, regras, vitorias, partidas, expiraEm
-jogos/{id}/resumo/ranking    j.{uid}: { a apelido, v avatar, s protegido, p pontos, vi, e, d, cv, cd }   (só jogos em RESUMO)
+jogos/{id}/resumo/ranking    j.{uid}: { a apelido, v avatar, s protegido, p pontos, vi, e, d, cv, cd, r elo (opcional) }   (só jogos em RESUMO)
 jogos/{id}/resumo/partidas   l: [{ j: [{a, v, u}], u uids, w vencedores, m modo, n lances, f fim (ms) }]  (até 15, a mais nova primeiro)
 ```
 
@@ -86,7 +87,7 @@ Tangram e Resta Um usam `Corrida.start(J)` em vez de `Kit.start`. O módulo mont
 Corrida.start({
   id, itens: [{ id, nome, nivel }], perfeito: 0, levels: { facil: { nome, icone, pts }, … },
   txt: { item, itens, Item, Itens, proxima, aProxima, desta, aparecer, ninguem, niveis, nivel1,
-         terminou(n, tempo), jogar(item), soloTexto, soloInicio },
+         terminou(n, tempo), jogar(item), contagem(n, total), soloTexto, soloInicio },
   fmtNota(n)            -> opcional: texto da nota (ex.: '3 pinos')
   criaTab(box, cb)      -> { monta(item, opt), travar(v), solucao(), dados(), travado }; chama cb.terminou(nota)
                            (cb.solo = true no tabuleiro do modo sozinho)

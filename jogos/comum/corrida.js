@@ -179,12 +179,14 @@ function start(J) {
   }
   function soloTela() {
     const s = document.createElement('div'); s.id = 'solo'; s.className = 'screen hidden';
-    s.innerHTML = `<div class="crBar"><div class="info"><span id="soNome"></span><span class="tm" id="soTempo"></span></div></div>
+    s.innerHTML = `<div class="players"><div class="pl" style="border-color:var(--accent)"><div class="name"><span class="av" id="soAv"></span><span class="nm" id="soNick"></span></div>
+        <div class="info" id="soInfo"></div></div></div>
+      <div class="crBar"><div class="info"><span id="soNome"></span><span class="tm" id="soTempo"></span></div></div>
       <div class="msg go" id="soMsg"></div>
       <div id="soloWrap"></div>
       <div class="row">${botoes('so')}<button class="sec small" id="soDica">💡 Dica</button></div>
-      <div class="row"><button class="sec small" style="flex:1" id="soRe">↺ Recomeçar</button><button class="ok small hidden" style="flex:1" id="soProx">Próxima ›</button>
-        <button class="sec small" style="flex:1" id="soVolta">‹ ${T.Itens}</button></div>
+      <div class="row"><button class="sec small" style="flex:1" id="soRe">↺ Recomeçar</button><button class="ok small hidden" style="flex:1" id="soProx">${T.proxima} ›</button></div>
+      <div class="row"><button class="sec small" style="flex:1" id="soVolta">Sair</button><button class="sec small" style="flex:1" id="soJogos">🎲 Jogos</button></div>
       <button class="sec small" id="soRegras">📖 Como jogar</button>`;
     $('app').appendChild(s);
     soloTab = J.criaTab($('soloWrap'), { terminou: soloTerminou, solo: true });
@@ -201,6 +203,7 @@ function start(J) {
     };
     $('soRe').onclick = () => soloAbre(soloF);
     $('soVolta').onclick = soloSai;
+    $('soJogos').onclick = () => { const b = $('btnJogos'); if (b) b.click(); };
     $('soProx').onclick = () => { const i = ITENS.indexOf(soloF); soloAbre(ITENS[(i + 1) % ITENS.length]); };
     $('soRegras').onclick = () => { const b = $('btnRules'); if (b) b.click(); };
     setInterval(() => { if (soloF && !$('solo').classList.contains('hidden'))
@@ -211,12 +214,22 @@ function start(J) {
     $('menu').classList.add('hidden');
     $('solo').classList.remove('hidden');
     $('soNome').textContent = `${F.nome} · ${T.nivel1[F.nivel - 1]}`;
+    soloPainel();
     $('soMsg').className = 'msg go';
     $('soMsg').textContent = T.soloInicio;
     $('soProx').classList.add('hidden');
     $('soDica').disabled = false;
     soloTab.monta(F, {}); soloT0 = Date.now();
     scrollTo(0, 0);
+  }
+  // painel do jogador (apelido e figurinha do perfil do kit) com quantas fases já terminou com a nota perfeita
+  function soloPainel() {
+    const pf = JSON.parse(localStorage.getItem('jogos-perfil') || '{}'), d = soloDados();
+    const n = Object.keys(d).filter(id => ITEM[id] && recDe(d[id]).n === PERF).length;
+    const nick = $('inNick'), av = document.querySelector('#avPick .on');
+    $('soAv').textContent = (av && av.textContent) || pf.avatar || '🙂';
+    $('soNick').textContent = ((nick && nick.value.trim()) || pf.name || 'Jogador').slice(0, 14);
+    $('soInfo').textContent = T.contagem(n, ITENS.length);
   }
   function soloTerminou(n) {
     soloFim = Date.now();
@@ -229,7 +242,7 @@ function start(J) {
     const m = $('soMsg'); m.className = 'msg ' + (n === PERF ? 'win' : 'go'); m.textContent = txt;
     $('soProx').classList.remove('hidden');
     $('soDica').disabled = true;
-    soloLista();
+    soloLista(); soloPainel();
   }
   function soloSai() {
     soloF = null;

@@ -176,6 +176,7 @@ Corrida.start({
     niveis: ['Fáceis', 'Médios', 'Difíceis'], nivel1: ['fácil', 'médio', 'difícil'],
     terminou: (n, t) => n === 1 ? `Resta um! Em ${t}.` : `Sobraram ${pinos(n)} em ${t}.`,
     jogar: F => `${F.nome}: pule os pinos até sobrar um só. Toque no pino e depois na casa vazia.`,
+    contagem: (n, t) => `🎯 ${n} de ${t} desafios com 1 pino`,
     soloTexto: 'Escolha um desafio. O seu melhor resultado fica guardado neste aparelho.',
     soloInicio: 'Toque num pino e depois na casa vazia para onde ele vai pular. O pino pulado sai do tabuleiro.' },
   fmtNota: pinos,

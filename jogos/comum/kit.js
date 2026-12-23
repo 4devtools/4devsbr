@@ -27,9 +27,9 @@ const FB_CONFIG = {
 const FB_DATABASE = '(default)';
 const FB_URL = 'https://www.gstatic.com/firebasejs/13.4.0/';
 // jogos com perfil no Firestore (para apagar os dados e atualizar o apelido protegido em todos)
-const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez', 'bloqueio', 'tangram'];
+const GAMES = ['trilha', 'wallgo', 'damas', 'ludo', 'velha', 'totens', 'quatro', 'reversi', 'batalha', 'pontinhos', 'mancala', 'gamao', 'hex', 'xadrez', 'bloqueio', 'tangram', 'restaum'];
 // lista do seletor "🎲 Jogos" (mesma ordem da página /jogos/)
-const LISTA = [['xadrez', 'Xadrez'], ['bloqueio', 'Bloqueio'], ['tangram', 'Tangram'], ['hex', 'Hex'], ['gamao', 'Gamão'], ['mancala', 'Mancala'], ['pontinhos', 'Pontinhos'],
+const LISTA = [['xadrez', 'Xadrez'], ['bloqueio', 'Bloqueio'], ['tangram', 'Tangram'], ['restaum', 'Resta Um'], ['hex', 'Hex'], ['gamao', 'Gamão'], ['mancala', 'Mancala'], ['pontinhos', 'Pontinhos'],
   ['batalha', 'Batalha Naval'], ['reversi', 'Reversi'], ['quatro', 'Quatro em Linha'], ['wallgo', 'Wall Go'], ['velha', 'Jogo da Velha'],
   ['totens', 'Velha de Totens'], ['ludo', 'Ludo'], ['damas', 'Damas'], ['trilha', 'Trilha']];
 // chave do apelido: minúsculas, sem acento, espaços simples (a mesma conta é feita nas regras do Firestore)

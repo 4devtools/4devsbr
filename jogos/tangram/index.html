@@ -10,36 +10,18 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../comum/kit.css">
+<link rel="stylesheet" href="../comum/corrida.css">
 <style>
 :root{ --bg:#e9f1f0; --pri:#0f6b6b; --line:#cfe0de; --soft:#dbe9e7; }
-#boardWrap{position:relative}
 .tgBox{position:relative;width:100%;height:100%}
 #boardWrap .tgBox svg,.tgBox svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 .tgBox .pc{cursor:grab}
 .tgBox .pc .hit{fill:none;stroke:transparent;stroke-width:.32;stroke-linejoin:round;pointer-events:stroke}
 .tgBox .pc.sel polygon{stroke:#111;stroke-width:.07}
-.tgCapa{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
-  background:var(--bg);border-radius:14px;text-align:center;padding:16px}
-.tgCapa .num{font-size:4rem;font-weight:800;color:var(--pri)}
-.tgCapa p{margin:0;font-size:1.05rem}
-.tgBar{display:flex;flex-direction:column;gap:6px}
-.tgBar .info{display:flex;justify-content:space-between;gap:8px;font-weight:600;align-items:center}
-.tgBar .info .tm{font-variant-numeric:tabular-nums}
-.tgBar .row button{flex:1;padding:9px 6px;font-size:.9rem}
-.tgFig{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:6px}
-.tgFig button{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;
-  align-items:center;gap:2px;font-size:.78rem;font-weight:600;color:var(--text)}
-.tgFig button.ok{border-color:#2e9d4f}
-.tgFig button svg{width:60px;height:60px}
-.tgFig .t{color:var(--muted);font-weight:400}
-.tgNivel{margin:10px 0 0;font-weight:700;font-size:.9rem}
-#solo{display:flex}
-#solo.hidden{display:none}
-#soloWrap{width:100%;align-self:center}
-#solo .players{grid-template-columns:1fr}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="../comum/kit.js"></script>
+<script src="../comum/corrida.js"></script>
 <script src="geo.js"></script>
 <script src="figuras.js"></script>
 </head>
@@ -53,8 +35,6 @@ const GEO = window.TangramGeo, TIPOS = GEO.TIPOS, ORI = GEO.ORI;
 const CORES = ['#e5533d', '#2f80d1', '#8e5bc4', '#f2b51d', '#2ea65a', '#ee7d22', '#17a6a0'];
 const FIGS = window.TANGRAM_FIGS.map(GEO.figura);
 const FIG = Object.fromEntries(FIGS.map(F => [F.id, F]));
-const NIVEIS = { 1: 'Fáceis', 2: 'Médias', 3: 'Difíceis' }, NIVEL1 = { 1: 'fácil', 2: 'média', 3: 'difícil' };
-const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, at, pai) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; }
 const pts = (P, x = 0, y = 0) => P.map(([a, b]) => +(a + x).toFixed(4) + ',' + +(b + y).toFixed(4)).join(' ');
@@ -201,7 +181,7 @@ function criaTab(box, cb) {
     // as peças que estão quase no lugar da solução guardada vão para o lugar exato
     vg.forEach((j, i) => { if (j >= 0) { const s = F.sol[j]; pc[i] = { x: s.x + tx, y: s.y + ty, o: s.o }; } });
     travado = true; sel = -1; redesenha();
-    cb.resolveu && cb.resolveu();
+    cb.terminou && cb.terminou(0);
   }
   // coloca na vaga j da solução a peça i
   function poeSolucao(i, j = i) {
@@ -224,6 +204,7 @@ function criaTab(box, cb) {
       return true;
     },
     pecas: relativas,
+    dados: () => ({ pc: relativas() }),
     // para os testes: solta a peça i na orientação o, na posição (x, y) relativa à figura
     _solta(i, o, x, y) { if (travado) return; pc[i].o = o; pc[i].fx = x + tx; pc[i].fy = y + ty; prende(i); desenhaPeca(i); confere(); },
     get travado() { return travado; }
@@ -232,319 +213,51 @@ function criaTab(box, cb) {
 // confere (no anfitrião) a montagem enviada: [[o, x, y] × 7] relativa à figura
 const montagemOk = GEO.montagemOk;
 
-/* ================= PARTIDA (kit) =================
-   Três jeitos, decididos pelos jogadores da partida:
-   - 'on' (online): corrida, todos montam a mesma figura ao mesmo tempo; quem terminar primeiro ganha a rodada.
-     Todos podem agir fora da vez (offTurn); a vez fica parada no lugar 0.
-   - 'cpu': corrida contra o computador; a vez fica com o computador, que "termina" depois de um tempo simulado.
-   - 'rev' (mesmo celular): revezamento; cada um monta a figura na sua vez e o menor tempo ganha a rodada.
-   Ações: { feito: rodada, pc: [[o,x,y]×7], ms } montou; { desisto: rodada }; { prox: rodada } próxima figura. */
+/* ================= PARTIDA (comum/corrida.js) =================
+   Corrida online, contra o computador e revezamento no mesmo celular; a nota é sempre 0 (montou a figura).
+   Ação { feito: rodada, pc: [[o,x,y]×7], ms }: o anfitrião confere a montagem. */
 const LEVELS = {
   facil:   { nome: 'Fácil',   icone: '🙂', pts: 1, seg: 150 },
   medio:   { nome: 'Médio',   icone: '🤔', pts: 2, seg: 90 },
   dificil: { nome: 'Difícil', icone: '😈', pts: 3, seg: 50 } };
-const POOL = { facil: [1], medio: [2], dificil: [3], todas: [1, 2, 3] };
-function sorteiaFiguras(nivel, n) {
-  const emb = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const lv = POOL[nivel] || [1];
-  let l = emb(FIGS.filter(F => lv.includes(F.nivel))).concat(emb(FIGS.filter(F => !lv.includes(F.nivel))));
-  if (nivel === 'todas') l = l.slice(0, n).sort((a, b) => a.nivel - b.nivel);
-  return l.slice(0, n).map(F => F.id);
-}
-const modoDe = S => S.players.some(p => p.cpu) ? 'cpu' : S.players[0].cid === 'L0' ? 'rev' : 'on';
-const humanos = S => S.players.map((p, i) => i).filter(i => !S.players[i].cpu && (!S.on || S.on[i] || S.modo === 'rev'));
-const figAtual = S => FIG[S.figs[S.rodada]];
-function primeiroRev(S) { return (S.starter + S.rodada) % S.np; }
-function proximoRev(S) {
-  for (let k = 1; k <= S.np; k++) { const i = (S.turn + k) % S.np; if (S.tempos[i] === null) return i; }
-  return -1;
-}
-function novaRodada(S) {
-  S.fase = 'jogo'; S.ini = Date.now(); S.desist = []; S.tempos = S.players.map(() => null);
-  if (S.modo === 'rev') S.turn = primeiroRev(S);
-}
-function fechaRodada(S, w, ms) {
-  S.res.push({ fig: S.figs[S.rodada], w, ms, tempos: S.modo === 'rev' ? S.tempos.slice() : null });
-  if (w >= 0) S.pts[w]++;
-  const resta = S.figs.length - S.rodada - 1, ord = S.pts.slice().sort((a, b) => b - a);
-  if (!resta || ord[0] > (ord[1] ?? 0) + resta) {
-    const max = ord[0], ws = S.pts.map((p, i) => i).filter(i => S.pts[i] === max);
-    S.winner = ws.length === S.np ? [] : ws;
-    return;
+Corrida.start({
+  id: 'tangram', itens: FIGS, perfeito: 0, levels: LEVELS,
+  txt: { item: 'figura', itens: 'figuras', Item: 'Figura', Itens: 'Figuras', proxima: 'Próxima figura', aProxima: 'a próxima figura',
+    desta: 'desta figura', aparecer: 'a figura aparecer', ninguem: 'Ninguém montou a figura.',
+    niveis: ['Fáceis', 'Médias', 'Difíceis'], nivel1: ['fácil', 'média', 'difícil'],
+    terminou: (n, t) => `Figura montada em ${t}!`,
+    jogar: F => `Monte: ${F.nome}. Arraste as peças até a silhueta; um toque gira a peça.`,
+    contagem: (n, t) => `🧩 ${n} de ${t} figuras montadas`,
+    soloTexto: 'Escolha uma figura. O seu melhor tempo fica guardado neste aparelho.',
+    soloInicio: 'Arraste as peças até a silhueta. Um toque gira a peça.' },
+  criaTab, mini: F => mini(F),
+  botoes: [['Girar', '⟲ Girar', t => t.girar()], ['Esp', '⇋ Espelhar', t => t.espelhar()]],
+  avalia: (F, a) => montagemOk(F, a.pc) ? 0 : null,
+  cpuSeg: (F, lv) => LEVELS[lv].seg * [0, .7, 1, 1.35][F.nivel],
+  dica: t => t.dica() ? 'Uma peça foi para o lugar.' : '',
+  kit: {
+    id: 'tangram', nome: 'Tangram', sub: 'Monte as figuras com as 7 peças · sozinho ou apostando corrida',
+    players: { min: 2, max: 4 },
+    howto: `<ul>
+      <li>Use as <b>7 peças</b> (2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e 1 paralelogramo) para cobrir a silhueta escura. Todas as peças entram, sem sobrar e sem sobrepor.</li>
+      <li><b>Arraste</b> uma peça para movê-la; ao soltar perto do lugar, ela é puxada como um ímã e encaixa canto com canto. <b>Um toque</b> na peça gira 45°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
+      <li>A figura está pronta quando todas as peças cobrem a silhueta exatamente. O jogo percebe sozinho.</li>
+      <li><b>Sozinho:</b> escolha qualquer figura; o seu melhor tempo fica guardado. 💡 Dica coloca uma peça no lugar (aí o tempo não vale recorde).</li>
+      <li><b>Online e contra o computador:</b> é uma corrida. Todos montam a mesma figura ao mesmo tempo, e quem terminar primeiro ganha a rodada.</li>
+      <li><b>No mesmo celular:</b> revezamento. Cada um monta a figura na sua vez, contando o tempo, e o menor tempo ganha a rodada.</li>
+      <li>Ganha a partida quem vencer mais rodadas (3 ou 5 figuras). Quem 🏳 desistir fica sem a rodada.</li></ul>`,
+    options: [
+      { id: 'nivel', label: 'Figuras', type: 'select', def: 'facil',
+        values: [['facil', 'Fáceis'], ['medio', 'Médias'], ['dificil', 'Difíceis'], ['todas', 'Misturadas']] },
+      { id: 'rodadas', label: 'Rodadas', type: 'select', def: 3, values: [[3, '3 figuras (melhor de 3)'], [5, '5 figuras (melhor de 5)']] },
+      { id: 'contorno', label: 'Mostrar as divisões das peças na silhueta (mais fácil)', type: 'check', def: false }
+    ],
+    color: (S, i) => CORES[[1, 0, 4, 5][i]],
+    colorName: (S, i) => ['azul', 'vermelho', 'verde', 'laranja'][i],
+    lobbyColor: i => CORES[[1, 0, 4, 5][i]],
+    record: S => ({ figuras: S.res.map(r => r.it), rodadas: S.res.map(r => ({ w: r.w, ms: r.ms })) })
   }
-  S.fase = 'entre';
-  if (S.modo === 'rev') S.turn = (S.starter + S.rodada + 1) % S.np;   // no mesmo celular, quem começa a próxima toca em ▶
-}
-function cpuMs(S, lv) {          // tempo simulado do computador nesta figura (sempre o mesmo para a mesma partida)
-  let h = 2166136261; for (const c of S.gid + ':' + S.rodada) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const r = ((h >>> 0) % 1000) / 1000, F = figAtual(S);
-  return LEVELS[lv].seg * 1000 * [0, .7, 1, 1.35][F.nivel] * (.75 + r * .5);
-}
-let chaveViva = '';
-function cpuChoose(S, lv) {
-  if (S.fase !== 'jogo') return null;
-  const chave = S.gid + ':' + S.seq, r = S.rodada;
-  // se todos desistiram, o computador "termina" logo, mas o tempo anotado é o dele
-  const sozinho = humanos(S).every(i => S.desist.includes(i)), alvo = sozinho ? Date.now() + 1500 : S.ini + 3000 + cpuMs(S, lv);
-  return new Promise(res => {
-    const t = () => chaveViva !== chave ? res(null) : Date.now() >= alvo
-      ? res({ feito: r, ms: sozinho ? Math.round(cpuMs(S, lv)) : Date.now() - S.ini - 3000 }) : setTimeout(t, 250);
-    t();
-  });
-}
-
-/* ================= DESENHO DA PARTIDA ================= */
-let tab = null, api = null, lastS = null, lastCtx = null, chaveTab = '', t0 = 0, capa = null, pronto = '';
-function quemSou() { return lastCtx.mode === 'local' ? lastS.turn : lastCtx.me; }
-function jaFez(S, i) { return S.modo === 'rev' ? S.tempos[i] !== null : S.desist.includes(i); }
-function enviar(a) { if (lastCtx) lastCtx.act(a); }
-const view = {
-  mount(box, a) {
-    api = a;
-    tab = criaTab(box, { resolveu() {
-      const S = lastS; if (!S || S.fase !== 'jogo') return;
-      const ms = Date.now() - t0;
-      api.toast('✔ Montou em ' + fmt(ms) + '!');
-      enviar({ feito: S.rodada, pc: tab.pecas(), ms });
-    } });
-    capa = document.createElement('div'); capa.className = 'tgCapa hidden'; box.appendChild(capa);
-    document.getElementById('gameTop').innerHTML = `<div class="tgBar">
-      <div class="info"><span id="tgNome"></span><span class="tm" id="tgTempo"></span></div>
-      <div class="row" id="tgBtns"><button class="sec small" id="tgGirar">⟲ Girar</button><button class="sec small" id="tgEsp">⇋ Espelhar</button>
-        <button class="sec small" id="tgDes">🏳 Desistir</button></div>
-      <button class="ok small hidden" id="tgProx">▶ Próxima figura</button></div>`;
-    document.getElementById('tgGirar').onclick = () => tab.girar();
-    document.getElementById('tgEsp').onclick = () => tab.espelhar();
-    document.getElementById('tgDes').onclick = () => {
-      if (!lastS || lastS.fase !== 'jogo' || tab.travado) return;
-      if (confirm(lastS.modo === 'rev' ? 'Desistir desta figura? Você fica sem tempo nesta rodada.' : 'Desistir desta figura?')) enviar({ desisto: lastS.rodada });
-    };
-    document.getElementById('tgProx').onclick = () => { if (lastS && lastS.fase === 'entre') enviar({ prox: lastS.rodada }); };
-    setInterval(relogio, 250);
-  },
-  reset() {},
-  render(S, ctx) {
-    lastS = S; lastCtx = ctx; chaveViva = S.gid + ':' + S.seq;
-    const F = figAtual(S), fimRodada = S.fase !== 'jogo' || S.phase === 'end';
-    const chave = S.gid + ':' + S.rodada + (S.modo === 'rev' ? ':' + S.turn : '');
-    if (chave !== chaveTab) {
-      chaveTab = chave; tab.monta(F, { contorno: S.opt.contorno }); t0 = 0;
-      if (S.modo !== 'rev') { t0 = Date.now() + 3000; pronto = ''; }
-    }
-    const eu = quemSou(), fezEu = jaFez(S, eu) || (S.modo !== 'rev' && tab.travado);
-    if (fimRodada) tab.solucao();
-    else if (S.modo !== 'rev' && S.desist.includes(eu)) tab.travar(true);
-    document.getElementById('tgNome').textContent = `Figura ${S.rodada + 1} de ${S.figs.length}: ${F.nome}`;
-    document.getElementById('tgBtns').classList.toggle('hidden', fimRodada || fezEu);
-    document.getElementById('tgProx').classList.toggle('hidden', !(S.fase === 'entre' && S.phase !== 'end' && ctx.canAct));
-    capaRender();
-    relogio();
-  }
-};
-function capaRender() {
-  const S = lastS; if (!S) return;
-  let html = '';
-  if (S.fase === 'jogo' && S.phase !== 'end') {
-    if (S.modo === 'rev' && pronto !== chaveTab) {
-      const p = S.players[S.turn];
-      html = `<p>Vez de <b>${Kit.esc(p.avatar + ' ' + p.name)}</b></p><p class="field">Os outros não podem ajudar! O tempo começa quando a figura aparecer.</p>
-        <button class="ok" id="tgComeca" style="width:auto">Começar</button>`;
-    } else if (t0 > Date.now()) html = `<p>Prepare-se…</p><div class="num">${Math.ceil((t0 - Date.now()) / 1000)}</div><p><b>${figAtual(S).nome}</b></p>`;
-  }
-  capa.classList.toggle('hidden', !html);
-  if (capa.dataset.h !== html) { capa.dataset.h = html; capa.innerHTML = html; }
-  const b = document.getElementById('tgComeca');
-  if (b) b.onclick = () => { pronto = chaveTab; t0 = Date.now() + 3000; capaRender(); };
-}
-function relogio() {
-  const S = lastS, e = document.getElementById('tgTempo'); if (!S || !e) return;
-  if (!capa.classList.contains('hidden')) capaRender();
-  if (S.fase !== 'jogo' || S.phase === 'end') { const r = S.res[S.res.length - 1]; e.textContent = r && r.w >= 0 ? '⏱ ' + fmt(r.ms) : ''; return; }
-  e.textContent = !t0 || t0 > Date.now() || tab.travado ? '' : '⏱ ' + fmt(Date.now() - t0);
-}
-
-/* ================= MODO SOZINHO =================
-   Fora do kit: lista de figuras por nível, com ✓ e o melhor tempo (localStorage 'tangram-solo': { id: ms }; 0 = montou
-   com dica). Tela própria (#solo) com o mesmo tabuleiro, dica e recomeçar. */
-const SOLO_KEY = 'tangram-solo';
-const soloDados = () => JSON.parse(localStorage.getItem(SOLO_KEY) || '{}');
-let soloTab = null, soloF = null, soloT0 = 0, soloDica = false, soloFim = 0;
-function soloMenu() {
-  const card = document.createElement('div'); card.className = 'card'; card.id = 'soloCard';
-  card.innerHTML = `<h2>Jogar sozinho</h2><p class="field" style="margin:-4px 0 0">Escolha uma figura. O seu melhor tempo fica guardado neste aparelho.</p><div id="soloLista"></div>`;
-  const menu = document.getElementById('menu'), cards = menu.querySelectorAll('.card');
-  menu.insertBefore(card, cards[1]);
-  soloLista();
-}
-function soloLista() {
-  const box = document.getElementById('soloLista'), d = soloDados(); box.innerHTML = '';
-  [1, 2, 3].forEach(n => {
-    const h = document.createElement('p'); h.className = 'tgNivel'; h.textContent = NIVEIS[n]; box.appendChild(h);
-    const g = document.createElement('div'); g.className = 'tgFig'; box.appendChild(g);
-    FIGS.filter(F => F.nivel === n).forEach(F => {
-      const b = document.createElement('button'); b.type = 'button';
-      const v = d[F.id], ok = v !== undefined;
-      if (ok) b.classList.add('ok');
-      b.appendChild(mini(F));
-      b.insertAdjacentHTML('beforeend', `<span>${F.nome}</span><span class="t">${ok ? '✓ ' + (v ? fmt(v) : 'com dica') : '&nbsp;'}</span>`);
-      b.onclick = () => soloAbre(F);
-      g.appendChild(b);
-    });
-  });
-}
-function soloTela() {
-  const s = document.createElement('div'); s.id = 'solo'; s.className = 'screen hidden';
-  s.innerHTML = `<div class="players"><div class="pl" style="border-color:var(--accent)"><div class="name"><span class="av" id="soAv"></span><span class="nm" id="soNick"></span></div>
-      <div class="info" id="soInfo"></div></div></div>
-    <div class="tgBar"><div class="info"><span id="soNome"></span><span class="tm" id="soTempo"></span></div></div>
-    <div class="msg go" id="soMsg">Arraste as peças até a silhueta. Um toque gira a peça.</div>
-    <div id="soloWrap"></div>
-    <div class="row"><button class="sec small" style="flex:1" id="soGirar">⟲ Girar</button><button class="sec small" style="flex:1" id="soEsp">⇋ Espelhar</button>
-      <button class="sec small" style="flex:1" id="soDica">💡 Dica</button></div>
-    <div class="row"><button class="sec small" style="flex:1" id="soRe">↺ Recomeçar</button><button class="ok small hidden" style="flex:1" id="soProx">Próxima figura ›</button></div>
-    <div class="row"><button class="sec small" style="flex:1" id="soVolta">Sair</button><button class="sec small" style="flex:1" id="soJogos">🎲 Jogos</button></div>
-    <button class="sec small" id="soRegras">📖 Como jogar</button>`;
-  document.getElementById('app').appendChild(s);
-  soloTab = criaTab(document.getElementById('soloWrap'), { resolveu: soloResolveu });
-  document.getElementById('soGirar').onclick = () => soloTab.girar();
-  document.getElementById('soEsp').onclick = () => soloTab.espelhar();
-  document.getElementById('soDica').onclick = () => { soloDica = true; if (soloTab.dica() && !soloFim) { document.getElementById('soMsg').textContent = '💡 Uma peça foi para o lugar. Com dica, o tempo não vale recorde.'; } };
-  document.getElementById('soRe').onclick = () => soloAbre(soloF);
-  document.getElementById('soVolta').onclick = soloSai;
-  document.getElementById('soJogos').onclick = () => { const b = document.getElementById('btnJogos'); if (b) b.click(); };
-  document.getElementById('soProx').onclick = () => { const i = FIGS.indexOf(soloF); soloAbre(FIGS[(i + 1) % FIGS.length]); };
-  document.getElementById('soRegras').onclick = () => { const b = document.getElementById('btnRules'); if (b) b.click(); };
-  setInterval(() => { if (soloF && !document.getElementById('solo').classList.contains('hidden'))
-    document.getElementById('soTempo').textContent = '⏱ ' + fmt((soloFim || Date.now()) - soloT0); }, 250);
-}
-function soloAbre(F) {
-  soloF = F; soloDica = false; soloFim = 0;
-  document.getElementById('menu').classList.add('hidden');
-  document.getElementById('solo').classList.remove('hidden');
-  document.getElementById('soNome').textContent = `${F.nome} · ${NIVEL1[F.nivel]}`;
-  soloPainel();
-  document.getElementById('soMsg').className = 'msg go';
-  document.getElementById('soMsg').textContent = 'Arraste as peças até a silhueta. Um toque gira a peça.';
-  document.getElementById('soProx').classList.add('hidden');
-  document.getElementById('soDica').disabled = false;
-  soloTab.monta(F, {}); soloT0 = Date.now();
-  scrollTo(0, 0);
-}
-// painel do jogador (apelido e figurinha do perfil do kit) com quantas figuras já montou
-function soloPainel() {
-  const pf = JSON.parse(localStorage.getItem('jogos-perfil') || '{}'), n = Object.keys(soloDados()).filter(id => FIG[id]).length;
-  const nick = document.getElementById('inNick'), av = document.querySelector('#avPick .on');
-  document.getElementById('soAv').textContent = (av && av.textContent) || pf.avatar || '🙂';
-  document.getElementById('soNick').textContent = ((nick && nick.value.trim()) || pf.name || 'Jogador').slice(0, 14);
-  document.getElementById('soInfo').textContent = `🧩 ${n} de ${FIGS.length} figuras montadas`;
-}
-function soloResolveu() {
-  soloFim = Date.now();
-  const ms = soloFim - soloT0, d = soloDados(), antes = d[soloF.id];
-  let txt = `✔ Figura montada em ${fmt(ms)}!`;
-  if (soloDica) { if (antes === undefined) d[soloF.id] = 0; txt += ' (com dica)'; }
-  else if (!antes || ms < antes) { if (antes) txt += ' Novo recorde!'; d[soloF.id] = ms; }
-  else txt += ` Recorde: ${fmt(antes)}.`;
-  localStorage.setItem(SOLO_KEY, JSON.stringify(d));
-  const m = document.getElementById('soMsg'); m.className = 'msg win'; m.textContent = txt;
-  document.getElementById('soProx').classList.remove('hidden');
-  document.getElementById('soDica').disabled = true;
-  soloLista(); soloPainel();
-}
-function soloSai() {
-  soloF = null;
-  document.getElementById('solo').classList.add('hidden');
-  document.getElementById('menu').classList.remove('hidden');
-  soloLista();
-}
-
-Kit.start({
-  regrasNoJogo: true, semTempo: true,
-  id: 'tangram', nome: 'Tangram', sub: 'Monte as figuras com as 7 peças · sozinho ou apostando corrida',
-  players: { min: 2, max: 4 },
-  howto: `<ul>
-    <li>Use as <b>7 peças</b> (2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e 1 paralelogramo) para cobrir a silhueta escura. Todas as peças entram, sem sobrar e sem sobrepor.</li>
-    <li><b>Arraste</b> uma peça para movê-la; ao soltar perto do lugar, ela é puxada como um ímã e encaixa canto com canto. <b>Um toque</b> na peça gira 45°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
-    <li>A figura está pronta quando todas as peças cobrem a silhueta exatamente. O jogo percebe sozinho.</li>
-    <li><b>Sozinho:</b> escolha qualquer figura; o seu melhor tempo fica guardado. 💡 Dica coloca uma peça no lugar (aí o tempo não vale recorde).</li>
-    <li><b>Online e contra o computador:</b> é uma corrida. Todos montam a mesma figura ao mesmo tempo, e quem terminar primeiro ganha a rodada.</li>
-    <li><b>No mesmo celular:</b> revezamento. Cada um monta a figura na sua vez, contando o tempo, e o menor tempo ganha a rodada.</li>
-    <li>Ganha a partida quem vencer mais rodadas (3 ou 5 figuras). Quem 🏳 desistir fica sem a rodada.</li></ul>`,
-  options: [
-    { id: 'nivel', label: 'Figuras', type: 'select', def: 'facil',
-      values: [['facil', 'Fáceis'], ['medio', 'Médias'], ['dificil', 'Difíceis'], ['todas', 'Misturadas']] },
-    { id: 'rodadas', label: 'Rodadas', type: 'select', def: 3, values: [[3, '3 figuras (melhor de 3)'], [5, '5 figuras (melhor de 5)']] },
-    { id: 'contorno', label: 'Mostrar as divisões das peças na silhueta (mais fácil)', type: 'check', def: false }
-  ],
-  color: (S, i) => CORES[[1, 0, 4, 5][i]],
-  colorName: (S, i) => ['azul', 'vermelho', 'verde', 'laranja'][i],
-  lobbyColor: i => CORES[[1, 0, 4, 5][i]],
-  turnColor: (S, i) => S.modo === 'rev' && S.fase === 'jogo' ? 'var(--accent)' : 'transparent',
-  offTurn: S => S.modo !== 'rev',
-  newGame(S) {
-    const modo = modoDe(S);
-    Object.assign(S, { modo, figs: sorteiaFiguras(S.opt.nivel, S.opt.rodadas), rodada: 0, pts: S.players.map(() => 0), res: [],
-      turn: modo === 'cpu' ? S.players.findIndex(p => p.cpu) : 0 });
-    novaRodada(S);
-    return { turn: S.turn };
-  },
-  apply(S, a, actor) {
-    if (!a) return false;
-    if (a.prox !== undefined) {
-      if (S.fase !== 'entre' || a.prox !== S.rodada) return false;
-      S.rodada++; novaRodada(S); return true;
-    }
-    if (S.fase !== 'jogo') return false;
-    if (a.feito !== undefined) {
-      if (a.feito !== S.rodada || jaFez(S, actor)) return false;
-      const ms = Math.max(0, Math.min(3600000, Math.round(+a.ms || 0)));
-      if (!S.players[actor].cpu && !montagemOk(figAtual(S), a.pc)) return false;
-      if (S.modo !== 'rev') { fechaRodada(S, actor, ms); return true; }
-      if (actor !== S.turn) return false;
-      S.tempos[actor] = ms;
-    } else if (a.desisto !== undefined) {
-      if (a.desisto !== S.rodada || jaFez(S, actor) || S.players[actor].cpu) return false;
-      if (S.modo !== 'rev') {
-        S.desist.push(actor);
-        if (S.modo === 'on' && humanos(S).every(i => S.desist.includes(i))) fechaRodada(S, -1, 0);
-        return true;
-      }
-      if (actor !== S.turn) return false;
-      S.tempos[actor] = -1;
-    } else return false;
-    // revezamento: passa para o próximo; quando todos jogaram, o menor tempo ganha
-    const nx = proximoRev(S);
-    if (nx >= 0) { S.turn = nx; return true; }
-    let w = -1; S.tempos.forEach((t, i) => { if (t >= 0 && (w < 0 || t < S.tempos[w])) w = i; });
-    fechaRodada(S, w, w >= 0 ? S.tempos[w] : 0);
-    return true;
-  },
-  randomAction: () => null,
-  prompt(S, ctx) {
-    const F = figAtual(S);
-    if (S.fase === 'entre') {
-      const r = S.res[S.res.length - 1];
-      const q = r.w < 0 ? 'Ninguém montou a figura.' : `${S.players[r.w].avatar} ${S.players[r.w].name} ganhou a rodada (${fmt(r.ms)}).`;
-      return S.modo === 'rev' ? `você começa a próxima figura. ${q}` : q + ' Toque em ▶ Próxima figura.';
-    }
-    const eu = ctx.me;
-    if (S.modo !== 'rev' && S.desist.includes(eu)) return 'Você desistiu desta figura. Aguarde os outros…';
-    return `Monte: ${F.nome}. Arraste as peças até a silhueta; um toque gira a peça.`;
-  },
-  playerInfo: (S, i) => `<span>⭐ ${S.pts[i]}</span>` + (S.fase === 'jogo' && S.phase === 'play'
-    ? (S.modo === 'rev' ? (S.tempos[i] === null ? '' : S.tempos[i] < 0 ? '<span>🏳</span>' : `<span>✔ ${fmt(S.tempos[i])}</span>`)
-      : S.desist.includes(i) ? '<span>🏳</span>' : '') : ''),
-  result: S => S.players.map((p, i) => {
-    const ms = S.res.filter(r => r.w === i).map(r => r.ms);
-    return [i, `${S.pts[i]} ${S.pts[i] === 1 ? 'figura' : 'figuras'}${ms.length ? ' · melhor ' + fmt(Math.min(...ms)) : ''}`];
-  }).sort((a, b) => S.pts[b[0]] - S.pts[a[0]]),
-  endNote: S => { const r = S.res[S.res.length - 1]; return r ? `Placar: ${S.pts.join(' × ')}.` : ''; },
-  cpu: { levels: LEVELS, choose: cpuChoose, delay: 300, opponents: 1 },
-  view,
-  record(S) { return { figuras: S.res.map(r => r.fig), rodadas: S.res.map(r => ({ w: r.w, ms: r.ms })) }; }
 });
-soloMenu();
-soloTela();
 </script>
 <!-- guia:inicio (texto da página para leitores e buscadores; some durante a partida) -->
 <article class="guia" id="guia">

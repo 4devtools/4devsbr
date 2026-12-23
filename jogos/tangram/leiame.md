@@ -1,6 +1,6 @@
 # Tangram
 
-Usa o kit comum (`../comum`), com `semTempo` (sem tempo por jogada) e um modo sozinho próprio, fora do kit.
+Usa o kit comum (`../comum`) com o módulo de corrida (`../comum/corrida.js`): partida, rodadas e modo sozinho ficam lá.
 
 - Geometria em `geo.js` (`window.TangramGeo` na página, `require` em Node): unidade = cateto do triângulo pequeno.
   As peças giram de 45° em 45° (orientação 0..15: `o >> 3` espelha, `o & 7` giros horários) e o paralelogramo também
@@ -16,13 +16,9 @@ Usa o kit comum (`../comum`), com `semTempo` (sem tempo por jogada) e um modo so
   a borda da silhueta (`bordaV`, `bordaE`) e as outras peças; as junções de dentro da silhueta não. Montagem quase
   certa (cada peça a menos de 0,3 de uma vaga da solução) é ajustada para o lugar exato. Arrastar move (solta na grade),
   um toque gira 45°; ⟲ e ⇋ agem na última peça tocada. Dica coloca na solução guardada uma peça que falta.
-- Modos do kit, decididos pelos jogadores (`modoDe`): online = corrida (todos agem fora da vez com `offTurn`, quem
-  montar primeiro ganha a rodada); contra o computador = corrida em que a vez fica com o computador, que "termina"
-  depois de um tempo simulado (`cpuMs`, fixo para a mesma partida e rodada); mesmo celular = revezamento, cada um
-  monta na sua vez e o menor tempo ganha a rodada.
-- Ações: `{ feito: rodada, pc: [[o,x,y]×7], ms }` (o anfitrião confere a montagem), `{ desisto: rodada }`,
-  `{ prox: rodada }`. A partida acaba depois de 3 ou 5 figuras, ou antes, se ninguém mais alcança o líder.
-- Modo sozinho: lista por nível com ✓ e o melhor tempo em `localStorage['tangram-solo']` (0 = montou com dica).
-  A tela tem o painel do jogador (apelido e figurinha do menu, figuras montadas) e os botões Sair e 🎲 Jogos, como as
-  partidas do kit.
+- A nota é sempre 0 (montou): online e contra o computador, quem montar primeiro ganha a rodada; no mesmo celular
+  (revezamento), o menor tempo. Ação `{ feito: rodada, pc: [[o,x,y]×7], ms }`: o anfitrião confere a montagem.
+  Cooperativo e por equipe ficaram de fora.
+- Modo sozinho (do módulo): lista por nível com ✓ e o melhor tempo em `localStorage['tangram-solo']` (0 = montou com
+  dica), painel do jogador (apelido, figurinha, figuras montadas) e os botões Sair e 🎲 Jogos.
 - Firestore em `jogos/tangram/`; a partida guarda as figuras e, de cada rodada, o vencedor e o tempo.

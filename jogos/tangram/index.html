@@ -61,7 +61,8 @@ const NIVEIS = { 1: 'Fáceis', 2: 'Médias', 3: 'Difíceis' }, NIVEL1 = { 1: 'f�
 // dificuldade com carinha (as mesmas dos níveis do computador) e temas da lista do modo sozinho
 const FACE = { 1: '🙂', 2: '🤔', 3: '😈' }, nivelTxt = F => FACE[F.nivel] + ' ' + NIVEL1[F.nivel];
 const GRUPOS = [['formas', 'Formas'], ['numeros', 'Números'], ['letras', 'Letras'], ['animais', 'Animais'], ['pessoas', 'Pessoas'], ['coisas', 'Coisas e lugares']];
-const ORDEM = GRUPOS.flatMap(([g]) => FIGS.filter(F => F.grupo === g).sort((a, b) => a.nivel - b.nivel));   // ordem da lista (e de "Próxima figura")
+// ordem da lista (e de "Próxima figura"): por dificuldade dentro do tema; números e letras na ordem do arquivo
+const ORDEM = GRUPOS.flatMap(([g]) => FIGS.filter(F => F.grupo === g).sort((a, b) => g === 'numeros' || g === 'letras' ? 0 : a.nivel - b.nivel));
 const movTxt = n => n + (n === 1 ? ' movimento' : ' movimentos');
 const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const NS = 'http://www.w3.org/2000/svg';
@@ -492,6 +493,8 @@ Kit.start({
   howto: `<ul>
     <li>Use as <b>7 peças</b> (2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e 1 paralelogramo) para cobrir a silhueta escura. Todas as peças entram, sem sobrar e sem sobrepor.</li>
     <li><b>Arraste</b> uma peça para movê-la; ao soltar perto do lugar, ela é puxada como um ímã e encaixa canto com canto. <b>Um toque</b> na peça gira 45°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
+    <li><b>Movimentos:</b> ao lado do tempo, o jogo conta cada vez que você solta, gira ou espelha uma peça. No modo sozinho ficam guardados o melhor tempo e o menor número de movimentos de cada figura.</li>
+    <li><b>Dificuldade:</b> cada figura tem uma carinha: 🙂 fácil, 🤔 média, 😈 difícil. As figuras ficam separadas por tema: formas, números, letras, animais, pessoas e coisas.</li>
     <li>A figura está pronta quando todas as peças cobrem a silhueta exatamente. O jogo percebe sozinho.</li>
     <li><b>Sozinho:</b> escolha qualquer figura; o seu melhor tempo fica guardado. 💡 Dica coloca uma peça no lugar (aí o tempo não vale recorde).</li>
     <li><b>Online e contra o computador:</b> é uma corrida. Todos montam a mesma figura ao mesmo tempo, e quem terminar primeiro ganha a rodada.</li>

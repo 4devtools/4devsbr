@@ -86,7 +86,7 @@
           bordaE.push([[a[0] + dx * ts[k], a[1] + dy * ts[k]], [a[0] + dx * ts[k + 1], a[1] + dy * ts[k + 1]]]);
       }
     }));
-    return { id: F.id, nome: F.nome, nivel: F.nivel, sol, SP, w, h, bordaV, bordaE, giro45: sol.some(p => p.o & 1) };
+    return { id: F.id, nome: F.nome, nivel: F.nivel, grupo: F.grupo || 'coisas', sol, SP, w, h, bordaV, bordaE, giro45: sol.some(p => p.o & 1) };
   }
 
   // quanto a montagem erra: área fora da silhueta + área sobreposta (0 = perfeita). pcs = [[o, x, y] × 7] relativos à figura

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-adsense-account" content="ca-pub-5035319374320902">
     <title>Jogos online para jogar com os amigos – 4DevsBR</title>
-    <meta name="description" content="Jogos de tabuleiro online e gratuitos para jogar com amigos, cada um no seu celular: Xadrez, Bloqueio, Tangram, Hex, Gamão, Mancala, Pontinhos, Batalha Naval, Reversi, Quatro em Linha, Jogo da Velha, Velha de Totens, Ludo, Damas, Trilha e Wall Go.">
+    <meta name="description" content="Jogos de tabuleiro online e gratuitos para jogar com amigos, cada um no seu celular: Xadrez, Bloqueio, Tangram, Resta Um, Hex, Gamão, Mancala, Pontinhos, Batalha Naval, Reversi, Quatro em Linha, Jogo da Velha, Velha de Totens, Ludo, Damas, Trilha e Wall Go.">
     <link rel="canonical" href="https://4devsbr.com.br/jogos/">
     <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
     <link rel="manifest" href="/jogos/manifest.json">
@@ -19,8 +19,10 @@
         .ghead{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;margin-bottom:6px}
         .ghead img{width:56px;height:56px;flex:none;border-radius:12px;box-shadow:0 2px 6px rgba(20,40,60,.18)}
         .ghead h3{margin:0}
-        .instalar{margin-top:22px}
-        .instalar button.btn{border:0;font:inherit;font-weight:600;cursor:pointer;margin-top:0}
+        .instalar{margin:-6px 0 10px}
+        .instalar .link{border:0;background:none;padding:4px;font:inherit;font-weight:600;color:#7be0c6;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+        .instalar .link:hover{color:#fff}
+        .instalar .link[hidden]{display:none}
         .instalar .ajuda{max-width:560px;margin:14px auto 0;background:rgba(255,255,255,.08);border-radius:8px;padding:12px 16px;color:#dfe6ee;font-size:.95rem;text-align:left}
         .instalar .ajuda p{margin:0 0 6px;color:inherit;font-size:inherit;max-width:none}
         .instalar .ajuda p:last-child{margin:0}
@@ -44,11 +46,11 @@
     <section class="hero">
         <div class="wrap">
             <h1>Jogos</h1>
-            <p>Jogos de tabuleiro para jogar com os amigos, cada um no seu celular. Sem cadastro: jogue direto no navegador ou instale o aplicativo.</p>
             <div class="instalar" id="instalar">
-                <button type="button" class="btn" id="btnInstalar">📲 Instalar o aplicativo Jogos de Tabuleiro</button>
+                <button type="button" class="link" id="btnInstalar">📲 Instalar o aplicativo Jogos de Tabuleiro</button>
                 <div class="ajuda" id="instAjuda" hidden></div>
             </div>
+            <p>Jogos de tabuleiro para jogar com os amigos, cada um no seu celular, direto no navegador e sem cadastro.</p>
         </div>
     </section>
 
@@ -68,6 +70,11 @@
                 <a class="ghead" href="/jogos/tangram/"><img src="/jogos/tangram/icon.svg" alt="" width="56" height="56"><h3>Tangram</h3></a>
                 <p>Monte as figuras com as 7 peças do quebra-cabeça chinês. Sozinho, batendo o seu recorde, ou numa corrida com os amigos, online, no mesmo celular ou contra o computador.</p>
                 <a class="go" href="/jogos/tangram/">Jogar &rarr;</a>
+            </div>
+            <div class="card">
+                <a class="ghead" href="/jogos/restaum/"><img src="/jogos/restaum/icon.svg" alt="" width="56" height="56"><h3>Resta Um</h3></a>
+                <p>Pule os pinos até sobrar um só. Tabuleiro clássico de 33 casas, triângulos e desafios mais curtos. Sozinho, batendo o seu recorde, ou numa corrida com os amigos, online, no mesmo celular ou contra o computador.</p>
+                <a class="go" href="/jogos/restaum/">Jogar &rarr;</a>
             </div>
             <div class="card">
                 <a class="ghead" href="/jogos/hex/"><img src="/jogos/hex/icon.svg" alt="" width="56" height="56"><h3>Hex</h3></a>
@@ -146,7 +153,7 @@
             </ul>
             <p>Vitórias online e contra o computador somam pontos no ranking de cada jogo. Se a página recarregar no meio da partida, ela continua de onde parou, e cada jogo pode ser instalado na tela inicial do celular como um aplicativo.</p>
             <h3>Aplicativo Jogos de Tabuleiro</h3>
-            <p>Com o botão <b>“Instalar o aplicativo”</b>, no alto desta página, todos os jogos ficam reunidos em um só aplicativo, com ícone na tela inicial do celular ou no menu Iniciar do computador. Ele abre em tela cheia, sem a barra do navegador, ocupa pouquíssimo espaço e está sempre atualizado. Dentro de qualquer jogo, o botão <b>🎲 Jogos</b> volta para esta lista ou troca de jogo na hora. Para remover, basta desinstalar como qualquer aplicativo.</p>
+            <p>Com o link <b>“Instalar o aplicativo”</b>, no alto desta página, todos os jogos ficam reunidos em um só aplicativo, com ícone na tela inicial do celular ou no menu Iniciar do computador. Ele abre em tela cheia, sem a barra do navegador, ocupa pouquíssimo espaço e está sempre atualizado. Dentro de qualquer jogo, o botão <b>🎲 Jogos</b> volta para esta lista ou troca de jogo na hora. Para remover, basta desinstalar como qualquer aplicativo.</p>
         </article>
 
         <article class="article">
@@ -155,10 +162,10 @@
                 <li><b>Para aprender e ensinar crianças:</b> Jogo da Velha, Quatro em Linha, Pontinhos e Ludo têm regras que se explicam em um minuto.</li>
                 <li><b>Clássicos de estratégia:</b> Xadrez, Damas (com as regras brasileiras), Trilha e Reversi, sem nenhuma sorte envolvida.</li>
                 <li><b>Corrida com barreiras:</b> no Bloqueio, cada barreira muda o caminho de todos; ganha quem souber a hora de andar e a hora de barrar.</li>
-                <li><b>Quebra-cabeça:</b> no Tangram, você monta figuras com 7 peças, sozinho ou numa corrida para ver quem termina primeiro.</li>
+                <li><b>Quebra-cabeça:</b> no Tangram, você monta figuras com 7 peças; no Resta Um, pula os pinos até sobrar um só. Os dois podem ser jogados sozinho ou numa corrida para ver quem termina primeiro.</li>
                 <li><b>Com dados e um pouco de sorte:</b> Gamão e Ludo misturam sorte e decisões, e qualquer um pode ganhar.</li>
                 <li><b>Para quem gosta de matemática:</b> Hex nunca empata e foi inventado por matemáticos; Mancala (Oware) é puro cálculo de sementes.</li>
-                <li><b>Para 3 ou 4 pessoas:</b> Ludo, Pontinhos, Wall Go, Bloqueio e Tangram.</li>
+                <li><b>Para 3 ou 4 pessoas:</b> Ludo, Pontinhos, Wall Go, Bloqueio, Tangram e Resta Um.</li>
                 <li><b>Algo diferente:</b> a Velha de Totens, em que as peças se empilham, o Jogo da Velha Ultimate, com 9 tabuleiros em 1, e a Batalha Naval, em que ninguém consegue espiar o mar do outro.</li>
             </ul>
             <p>Na página de cada jogo, abaixo do menu, há a história do jogo, as regras completas, dicas de estratégia e respostas para as dúvidas mais comuns.</p>

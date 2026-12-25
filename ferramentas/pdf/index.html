@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR</title>
+    <meta name="description" content="Edite PDF online: altere textos, insira imagens, assinatura, destaques e desenhos, junte, gire e reordene páginas. Anonimize dados com tarja preta: informe a lista de valores e o texto é apagado do arquivo e trocado por blocos pretos (█). O arquivo não sai do navegador.">
+    <meta name="keywords" content="editor de pdf, editar pdf online, anonimizar pdf, tarja preta pdf, ocultar dados pdf, censurar pdf, lgpd pdf, juntar pdf, assinar pdf, girar pdf, remover página pdf, redação de pdf">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/pdf/">
+    <meta property="og:title" content="Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR">
+    <meta property="og:description" content="Edite páginas e textos do PDF e cubra dados com tarja preta, sem enviar o arquivo para servidores.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/pdf/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="pdf.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Editor de PDF e anonimizador</h1>
+        <p class="sub">Altere textos, assine, junte e organize páginas, ou cubra dados com tarja preta. O arquivo não sai do seu aparelho.</p>
+        <input type="file" id="arquivo" accept=".pdf,application/pdf,image/*" multiple hidden><input type="file" id="arqImg" accept="image/*" hidden><input type="file" id="arqLista" accept=".txt,.csv,text/*" hidden>
+
+        <div id="inicio">
+            <div class="zona" data-abrir role="button" tabindex="0"><b>Clique para escolher um PDF</b>ou arraste para cá. Dá para abrir vários PDFs e imagens de uma vez, e eles são juntados.
+                <ul><li>✏️ Editar textos</li><li>⬛ Tarja preta em dados</li><li>🖊️ Assinar</li><li>🖼️ Inserir imagens</li><li>📑 Juntar, girar e reordenar</li></ul></div>
+        </div>
+
+        <div id="editor" hidden>
+            <div class="pd-barra" role="toolbar" aria-label="Ferramentas">
+                <button type="button" class="tb" data-fer="sel">Selecionar</button>
+                <button type="button" class="tb" data-fer="editar">Editar texto</button>
+                <button type="button" class="tb" data-fer="texto">+ Texto</button>
+                <button type="button" class="tb" id="btnImagem">Imagem</button>
+                <button type="button" class="tb" id="btnAssinar">Assinar</button>
+                <button type="button" class="tb" data-fer="caneta">Caneta</button>
+                <button type="button" class="tb" data-fer="marca">Marca-texto</button>
+                <button type="button" class="tb" data-fer="ret">Retângulo</button>
+                <button type="button" class="tb" data-fer="cobre">Apagar</button>
+                <button type="button" class="tb tarja" data-fer="tarja">Tarja preta</button>
+                <span class="sep"></span>
+                <button type="button" class="tb" id="btnDesfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button type="button" class="tb" id="btnRefazer" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
+                <button type="button" class="tb" id="zMenos" aria-label="Diminuir o zoom">−</button><button type="button" class="tb" id="zoomTxt" title="Ajustar à largura">100%</button><button type="button" class="tb" id="zMais" aria-label="Aumentar o zoom">+</button>
+                <span class="fim">
+                    <select id="qualidade" aria-label="Qualidade das páginas que viram imagem" title="Vale para as páginas que viram imagem" hidden><option value="150">Imagem: menor</option><option value="200" selected>Imagem: boa</option><option value="300">Imagem: alta</option></select>
+                    <button type="button" class="tb pri" id="btnBaixar">Baixar PDF</button><button type="button" class="tb" id="btnFecharPdf">Fechar</button>
+                </span>
+            </div>
+            <div class="pd-prop">
+                <span id="dica"></span>
+                <label data-para="texto tinta ret marca">Cor <input type="color" id="pCor"></label>
+                <label data-para="texto">Fonte <select id="pFonte"><option value="sans">Arial</option><option value="serif">Times</option><option value="mono">Courier</option></select></label>
+                <label data-para="texto">Tamanho <input type="number" id="pTam" min="4" max="300" step="0.5"></label>
+                <span data-para="texto"><button type="button" class="tb" id="pNeg" title="Negrito" aria-label="Negrito"><b>N</b></button> <button type="button" class="tb" id="pIta" title="Itálico" aria-label="Itálico"><i>I</i></button></span>
+                <label data-para="tinta ret">Espessura <input type="number" id="pEsp" min="0.5" max="30" step="0.5"></label>
+                <span id="propSel"><button type="button" class="tb" id="btnEditarTxt">Mudar o texto</button> <button type="button" class="tb" id="btnDuplicar">Duplicar</button> <button type="button" class="tb" id="btnApagar">Excluir</button></span>
+            </div>
+            <div class="aviso alerta" id="avisoImg" role="status" hidden></div>
+            <div class="pd-corpo">
+                <div class="pd-minis" id="minis" aria-label="Páginas"></div>
+                <div class="pd-mesa" id="mesa" tabindex="0"><div id="folhas"></div></div>
+                <aside class="pd-lado">
+                    <h2>Anonimizar dados</h2>
+                    <p>Informe os valores que existem no PDF. Em todas as páginas, o texto é apagado e trocado por blocos pretos (█).</p>
+                    <label class="t" for="valores">Valores, um por linha</label>
+                    <textarea id="valores" rows="7" spellcheck="false" placeholder="Maria da Silva&#10;123.456.789-00&#10;Rua das Flores, 120"></textarea>
+                    <button type="button" class="tb" id="btnLista">Carregar lista de um arquivo</button>
+                    <p></p>
+                    <span class="t">Cobrir também todos os dados destes tipos</span>
+                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label></div>
+                    <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
+                    <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
+                    <div id="resBusca" role="status"></div>
+                    <label class="chk" title="O documento fica uniforme, mas sem nenhum texto para pesquisar ou copiar"><input type="checkbox" id="tudoImg"> Baixar todas as páginas como imagem</label>
+                    <p class="pd-nota">O texto coberto é removido do arquivo, não fica embaixo da tarja. O resto da página continua como no original. Sempre confira o resultado.</p>
+                    <h2>Páginas</h2>
+                    <p class="pd-nota" id="pagTxt"></p>
+                    <div class="barra"><button type="button" class="tb" data-abrir>+ PDF ou imagem</button><button type="button" class="tb" id="btnBranca">+ Página em branco</button></div>
+                </aside>
+            </div>
+        </div>
+        <div class="pd-espera" id="espera" hidden><div><span id="esperaTxt" role="status"></span><button type="button" class="tb" id="btnParar" hidden>Parar</button></div></div>
+        <dialog id="dlgAss" aria-label="Assinatura"><h2>Desenhe a sua assinatura</h2><canvas id="quadroAss" width="1000" height="400"></canvas>
+            <div class="barra"><label class="chk">Cor <select id="corAss"><option value="#12239e">Azul</option><option value="#000000">Preta</option></select></label><button type="button" class="tb" id="limparAss">Limpar</button><span class="fim"><button type="button" class="tb" id="cancelarAss">Cancelar</button> <button type="button" class="tb pri" id="usarAss">Colocar na página</button></span></div></dialog>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>Como editar um PDF</h2>
+                <ul>
+                    <li><strong>Editar texto:</strong> clique numa linha do documento e escreva por cima. O tamanho, a cor e o estilo são copiados do original; a fonte é a mais parecida entre Arial, Times e Courier.</li>
+                    <li><strong>+ Texto, Imagem, Caneta, Marca-texto e Retângulo:</strong> para preencher formulários, anotar e destacar. Clique em <strong>Selecionar</strong> para mover, mudar o tamanho ou excluir.</li>
+                    <li><strong>Assinar:</strong> desenhe com o mouse ou com o dedo e posicione na página.</li>
+                    <li><strong>Páginas:</strong> nas miniaturas, mude a ordem, gire, duplique ou exclua. O botão <strong>+ PDF ou imagem</strong> junta outros arquivos.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Como anonimizar com tarja preta</h2>
+                <ol>
+                    <li>Escreva ou carregue a lista de valores: nomes, CPF, endereços, números de processo ou de conta.</li>
+                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, e-mail, telefone, cartão) para cobrir todos, mesmo os que não estão na lista.</li>
+                    <li>Clique em <strong>Aplicar tarjas</strong> e veja quantas vezes cada valor foi encontrado. Os que aparecem como “não encontrado” precisam de atenção: podem estar escritos de outro jeito.</li>
+                    <li>Veja se há o aviso amarelo de <strong>imagens</strong>. O que está escrito dentro delas não entra na busca.</li>
+                    <li>Percorra as páginas. Para cobrir uma foto, uma assinatura ou um documento digitalizado, use a ferramenta <strong>Tarja preta</strong> e arraste.</li>
+                    <li>Baixe o arquivo anonimizado.</li>
+                </ol>
+                <p>A busca não diferencia maiúsculas, acentos e espaços, e acha números com ou sem pontuação: <code>12345678900</code> também cobre <code>123.456.789-00</code>.</p>
+            </article>
+            <article class="article">
+                <h2>A tarja remove o dado de verdade?</h2>
+                <p>Sim. Desenhar um retângulo preto sobre o texto, como fazem muitos programas, não basta: o texto continua no arquivo e aparece ao copiar e colar. Aqui, cada letra coberta é <strong>apagada do conteúdo do PDF</strong> e trocada pelo caractere <code>█</code>. Se alguém copiar a linha, cola <code>Contratante: ██████████, CPF ██████████████</code>.</p>
+                <p>O arquivo baixado é novo e não leva propriedades, comentários, anexos, favoritos, links nem campos de formulário do original. O restante do texto continua pesquisável. Antes de baixar, a ferramenta reabre o resultado e confere que não sobrou letra debaixo das tarjas.</p>
+                <p><strong>E as imagens?</strong> Quando a tarja cobre uma foto ou digitalização, os pontos daquela parte são pintados de preto <strong>dentro da própria imagem</strong>. Quando as letras são desenhos, os desenhos cobertos são retirados. O resto da página fica como no original. A ferramenta avisa quando o PDF tem imagens, marca onde elas estão e oferece a leitura por OCR, que acha os valores e coloca as tarjas. O que ela não ler, você cobre à mão.</p>
+                <p>O tamanho da tarja acompanha o do texto apagado, um bloco por letra. Se até isso for sensível, desenhe uma tarja maior à mão.</p>
+                <p><strong>A conferência final é sua.</strong> O OCR pode errar ou pular palavras, e a busca não sabe se outro trecho do documento permite identificar a pessoa.</p>
+            </article>
+            <article class="article" id="ocr">
+                <h2>O que é OCR?</h2>
+                <p>OCR é a sigla em inglês para <strong>reconhecimento óptico de caracteres</strong>. Em palavras simples: é o programa que <strong>olha para uma imagem e descobre quais letras estão escritas nela</strong>.</p>
+                <p>Pense na foto de uma placa de rua. Você lê o nome na hora, mas para o computador aquilo é só um monte de pontinhos coloridos. O OCR faz a leitura e transforma os pontinhos em texto de verdade, que pode ser pesquisado.</p>
+                <h3>Como ele funciona, passo a passo</h3>
+                <ol>
+                    <li><strong>Tira uma “foto” da página</strong>, do jeito que ela aparece na tela.</li>
+                    <li><strong>Separa o que é escrita do que é fundo</strong> e encontra as linhas e as palavras.</li>
+                    <li><strong>Reconhece as letras.</strong> O programa foi treinado com muitos exemplos de texto e aprendeu o formato de cada uma, como uma criança que aprende o alfabeto vendo as letras muitas vezes.</li>
+                    <li><strong>Usa o idioma para tirar dúvidas.</strong> Se uma letra ficou borrada, as vizinhas ajudam: em “contr?to”, o mais provável é um “a”.</li>
+                    <li><strong>Anota onde cada palavra está.</strong> É assim que a ferramenta sabe em que lugar colocar a tarja preta.</li>
+                </ol>
+                <h3>Por que ele erra às vezes?</h3>
+                <p>Porque ele dá o melhor palpite, e algumas letras são muito parecidas: <code>0</code> e <code>O</code>, <code>1</code> e <code>l</code>, <code>5</code> e <code>S</code>. Folha torta, borrada, com pouca luz ou letra muito pequena atrapalham, e letra de mão ele quase nunca lê bem. Quanto mais nítida a imagem, melhor o resultado.</p>
+                <h3>Quando preciso usar?</h3>
+                <p>Só quando a página é uma foto, uma digitalização ou tem as letras em forma de desenho. Nesses casos o botão <strong>Ler com OCR</strong> aparece no alto do editor. A leitura é feita no seu aparelho, sem enviar o documento. Se o PDF já tem texto comum, a busca funciona sem OCR.</p>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>O PDF é enviado para algum servidor?</strong><br>Não. O arquivo é aberto e gravado no seu navegador, e some da memória quando você fecha a página.</p>
+                <p><strong>Se eu trocar um texto ou usar “Apagar”, o original some?</strong><br>Só visualmente. Na edição comum o texto antigo continua embaixo, dentro do arquivo. Para esconder uma informação, use a tarja preta.</p>
+                <p><strong>Por que a busca não acha um nome que estou vendo na página?</strong><br>Porque nem todo PDF guarda o texto como texto. Há três casos: a página é uma <strong>imagem</strong> (digitalizada); as letras viraram <strong>desenhos</strong>, comum em arquivos de impressão e de programas gráficos; ou a fonte veio <strong>sem a tabela</strong> que diz qual letra é cada código. A ferramenta identifica o caso ao abrir o arquivo, avisa em quais páginas e oferece a leitura por <strong>OCR</strong>, que lê a página como ela aparece na tela. Um teste rápido: se você não consegue copiar a palavra no leitor de PDF, a busca também não a encontra.</p>
+                <p><strong>O que é OCR?</strong><br>É o reconhecimento das letras que estão numa imagem: o programa “lê” a foto da página e devolve texto. <a href="#ocr">Veja a explicação simples, passo a passo</a>.</p>
+                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. Para a busca achar os valores, clique em <strong>Ler com OCR</strong>: o reconhecimento de letras roda no seu aparelho, e o documento não é enviado. Na primeira vez são baixados cerca de 3 MB. A leitura leva alguns segundos por página e pode errar, principalmente em digitalização ruim ou letra de mão, então confira página por página. O arquivo baixado leva uma camada de texto invisível com o que foi lido, sem as palavras cobertas: dá para pesquisar e copiar, mas o texto copiado pode ter erros de leitura. A edição do texto original continua exigindo um PDF com texto.</p>
+                <p><strong>Alguma página vira imagem no arquivo baixado?</strong><br>Só quando não dá para separar com segurança o que está coberto, como num desenho grande com só um pedaço debaixo da tarja, ou quando o PDF tem camadas ocultas. A ferramenta diz quais páginas e por quê. Se preferir tudo igual e sem texto nenhum, marque <strong>Baixar todas as páginas como imagem</strong>.</p>
+                <p><strong>A assinatura tem validade de assinatura digital?</strong><br>Não é uma assinatura com certificado digital: é um desenho da sua assinatura. E se o PDF original já tinha uma assinatura digital, qualquer alteração a invalida.</p>
+                <p><strong>Abre PDF com senha?</strong><br>Sim, desde que você saiba a senha. O arquivo baixado fica sem ela.</p>
+                <p>Precisa do PDF em texto para uma API? Use o <a href="/ferramentas/base64/">Base64</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="busca.js"></script>
+    <script src="ocr.js"></script>
+    <script src="desenho.js"></script>
+    <script src="remover.js"></script>
+    <script src="imagens.js"></script>
+    <script src="exportar.js"></script>
+    <script src="editor.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

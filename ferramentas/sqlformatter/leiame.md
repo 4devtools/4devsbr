@@ -23,6 +23,7 @@ Para criar um estilo novo, basta acrescentar um item na lista com essas três pr
 - A indentação é sempre feita com espaços.
 - Strings, identificadores entre aspas, blocos `$$` e comentários são mantidos como estão (comentários de bloco com várias linhas são deslocados junto com a primeira linha).
 - Um comentário de linha (`--`) nunca fica com código depois dele.
+- `\n`, `\r` e `\t` escritos como texto (SQL copiado de log, JSON ou string de código) contam como quebra de linha e espaço quando estão fora de strings e comentários. Dentro de strings ficam como estão. Se o SQL não tem nenhuma quebra de linha real, um comentário `--` termina no `\n` escrito como texto. Só as minúsculas: no MySQL `\N` é NULL.
 - Com `fixGlued` (ligado por padrão), palavras-chave grudadas no nome por SQL copiado de log são separadas quando o contexto não deixa dúvida: `...FROM` dentro de um SELECT sem outro FROM depois, `...WHERE` depois de FROM/JOIN/UPDATE/SET sem outro WHERE depois, `...ORDER`/`...GROUP` seguidos de BY, e números colados numa palavra-chave (`7500ROWS`). O que foi separado volta em `formatFull(...).repairs`.
 - Depois de formatar, a página confere com `SqlFormat.verify` se a saída tem os mesmos tokens da entrada e avisa se não tiver.
 

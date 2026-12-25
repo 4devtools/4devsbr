@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Comparar Textos Online (Diff) – 4DevsBR</title>
+    <meta name="description" content="Compare dois textos, códigos ou arquivos online e veja as diferenças lado a lado, no estilo Meld e Beyond Compare: destaque dentro da linha, copiar trechos de um lado para o outro e exportar .diff. Tudo no navegador.">
+    <meta name="keywords" content="comparar textos, comparar arquivos, diff online, diferença entre textos, text compare, comparar código, meld online, beyond compare online, diff checker, git diff, patch">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/diff/">
+    <meta property="og:title" content="Comparar Textos Online (Diff) – 4DevsBR">
+    <meta property="og:description" content="Veja as diferenças entre dois textos ou arquivos lado a lado, edite, copie trechos e exporte .diff. Grátis e no navegador.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/diff/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="diff.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body class="tema-diff">
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
+                <a href="/ferramentas/xmlformatter/">Formatador XML</a>
+                <a href="/ferramentas/sqlformatter/">Formatador SQL</a>
+                <a href="/ferramentas/4mat/">Visualizador JSON</a>
+                <a href="/ferramentas/jolt/">JOLT</a>
+                <a href="/ferramentas/diff/">Diff</a>
+                <a href="/ferramentas/base64/">Base64</a>
+                <a href="/ferramentas/">Todas</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="df-wrap">
+        <h1 class="df-title">Comparar textos (Diff)</h1>
+        <p class="df-sub">Cole um texto em cada lado, ou arraste dois arquivos para cá. As diferenças aparecem na hora, e você pode editar os dois lados e copiar trechos de um para o outro pelas setas do meio.</p>
+
+        <div class="df-bar" role="toolbar" aria-label="Opções da comparação">
+            <div class="df-seg" id="vistas" role="group" aria-label="Visualização">
+                <button type="button" data-v="editor" title="Dois quadros editáveis, no estilo do Meld">Editor</button>
+                <button type="button" data-v="lado" title="Linhas alinhadas lado a lado, no estilo do Beyond Compare">Alinhado</button>
+                <button type="button" data-v="unificado" title="Uma coluna com - e +, no estilo do git diff">Unificado</button>
+            </div>
+            <div class="df-grp">
+                <button type="button" class="tb" id="btnAnt" title="Diferença anterior (Alt+&uarr;)">&uarr; Anterior</button>
+                <button type="button" class="tb" id="btnProx" title="Próxima diferença (Alt+&darr;)">&darr; Próxima</button>
+            </div>
+            <div class="df-grp">
+                <label for="optEspacos">Espaços</label>
+                <select id="optEspacos">
+                    <option value="todos">Considerar todos</option>
+                    <option value="fim">Ignorar no fim da linha</option>
+                    <option value="quantidade">Ignorar quantidade</option>
+                    <option value="ignorar">Ignorar todos</option>
+                </select>
+                <label class="chk"><input type="checkbox" id="optMaiusculas"> Ignorar maiúsculas</label>
+                <label class="chk"><input type="checkbox" id="optSoAlt"> Só as diferenças</label>
+            </div>
+            <div class="df-grp">
+                <button type="button" class="tb" id="btnTrocar" title="Troca os textos de lado">&#8646; Trocar</button>
+                <button type="button" class="tb" id="btnCopiarDiff" title="Copia as diferenças no formato diff unificado (patch)">Copiar .diff</button>
+                <button type="button" class="tb" id="btnBaixarDiff">Baixar .diff</button>
+                <button type="button" class="tb" id="btnExemplo">Exemplo</button>
+                <button type="button" class="tb" id="btnLimpar">Limpar</button>
+            </div>
+        </div>
+
+        <div class="df-abas">
+            <ul class="df-abas-lista" id="listaAbas" role="tablist" aria-label="Comparações abertas"></ul>
+            <button type="button" class="df-aba-nova" id="btnNovaAba" title="Nova comparação" aria-label="Nova comparação">+</button>
+        </div>
+
+        <div id="areaDiff" class="df-area">
+            <div class="df-heads">
+                <div class="df-head">
+                    <input type="text" id="nomeA" class="df-nome" placeholder="Original" aria-label="Nome do texto da esquerda" spellcheck="false">
+                    <span class="df-info" id="infoA"></span>
+                    <button type="button" class="tb" id="btnAbrirA">Abrir arquivo</button>
+                    <input type="file" id="fileA" hidden multiple>
+                </div>
+                <div></div>
+                <div class="df-head">
+                    <input type="text" id="nomeB" class="df-nome" placeholder="Modificado" aria-label="Nome do texto da direita" spellcheck="false">
+                    <span class="df-info" id="infoB"></span>
+                    <button type="button" class="tb" id="btnAbrirB">Abrir arquivo</button>
+                    <input type="file" id="fileB" hidden multiple>
+                </div>
+                <div></div>
+            </div>
+
+            <div id="vEditor" class="df-editor">
+                <div class="df-pane" id="paneA">
+                    <div class="df-ln" id="lnA" aria-hidden="true"></div>
+                    <div class="df-ed">
+                        <div class="df-hl" id="hlA" aria-hidden="true"></div>
+                        <textarea id="txtA" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto original (esquerda)" placeholder="Cole aqui o texto original"></textarea>
+                    </div>
+                </div>
+                <div class="df-mid" id="meio">
+                    <canvas id="faixa" aria-hidden="true"></canvas>
+                    <div class="df-acts" id="acoes"></div>
+                </div>
+                <div class="df-pane" id="paneB">
+                    <div class="df-ln" id="lnB" aria-hidden="true"></div>
+                    <div class="df-ed">
+                        <div class="df-hl" id="hlB" aria-hidden="true"></div>
+                        <textarea id="txtB" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto modificado (direita)" placeholder="Cole aqui o texto modificado"></textarea>
+                    </div>
+                </div>
+                <canvas class="df-map" id="mapa" title="Mapa das diferenças: clique para ir até o ponto"></canvas>
+            </div>
+            <div id="vLado" class="df-view" hidden></div>
+            <div id="vUni" class="df-view" hidden></div>
+        </div>
+        <div class="df-status" id="status" role="status"></div>
+
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="df-text">
+            <article class="article">
+                <h2>Comparador de textos e arquivos online</h2>
+                <p>Quer saber o que mudou entre duas versões de um código, de um arquivo de configuração, de um JSON ou de um contrato? Cole uma versão em cada lado e o comparador mostra as linhas removidas, adicionadas e alteradas. Dentro das linhas alteradas, as palavras e os caracteres diferentes ficam destacados com uma cor mais forte, para você não precisar procurar a vírgula que mudou.</p>
+                <h3>Como usar</h3>
+                <ol>
+                    <li>Cole o texto original à esquerda e o modificado à direita. Também dá para usar <strong>Abrir arquivo</strong> em cada lado ou arrastar os arquivos para a área de comparação (dois arquivos de uma vez vão um para cada lado).</li>
+                    <li>As diferenças aparecem enquanto você digita. Use <strong>Próxima</strong> e <strong>Anterior</strong> (ou <kbd>Alt</kbd>+<kbd>&darr;</kbd> e <kbd>Alt</kbd>+<kbd>&uarr;</kbd>) para ir de uma diferença para outra, ou clique no mapa à direita.</li>
+                    <li>Na faixa do meio, a seta <strong>&rsaquo;</strong> copia o trecho da esquerda para a direita e a <strong>&lsaquo;</strong> faz o contrário. Dá para desfazer com <kbd>Ctrl</kbd>+<kbd>Z</kbd> no quadro que mudou.</li>
+                    <li>Precisa comparar outro par de textos? Clique no <strong>+</strong> acima dos quadros para abrir uma nova comparação em outra aba, sem perder a atual. As abas ficam guardadas no navegador; dê um duplo clique no nome de uma aba para renomeá-la.</li>
+                    <li>Para guardar ou enviar as diferenças, use <strong>Copiar .diff</strong> ou <strong>Baixar .diff</strong>: o resultado sai no formato diff unificado, o mesmo do <code>git diff</code> e do <code>diff -u</code>, e pode ser aplicado com <code>patch</code> ou <code>git apply</code>.</li>
+                </ol>
+            </article>
+
+            <article class="article">
+                <h2>Três formas de ver as diferenças</h2>
+                <ul>
+                    <li><strong>Editor</strong>, no estilo do Meld: os dois textos continuam editáveis, cada um com a sua rolagem, e faixas coloridas no meio ligam cada trecho da esquerda ao trecho correspondente da direita. A rolagem dos dois lados anda junta, mantendo os trechos iguais na mesma altura.</li>
+                    <li><strong>Alinhado</strong>, no estilo do Beyond Compare: as linhas ficam lado a lado e, quando um dos lados não tem a linha, aparece um espaço vazio no lugar. Bom para ler e para imprimir.</li>
+                    <li><strong>Unificado</strong>, no estilo do <code>git diff</code>: uma coluna só, com <code>&minus;</code> nas linhas que saíram e <code>+</code> nas que entraram. É a melhor opção no celular.</li>
+                </ul>
+                <p>Nas vistas Alinhado e Unificado, a opção <strong>Só as diferenças</strong> esconde as partes iguais e deixa 3 linhas em volta de cada diferença; clique na faixa "linhas iguais" para mostrar o trecho escondido. Um duplo clique numa linha leva até ela no Editor.</p>
+                <p>As cores seguem o padrão das ferramentas de comparação: <span class="df-leg del">vermelho</span> para o que só existe à esquerda, <span class="df-leg ins">verde</span> para o que só existe à direita e <span class="df-leg chg">azul</span> para linhas alteradas.</p>
+            </article>
+
+            <article class="article">
+                <h2>Espaços, maiúsculas e fins de linha</h2>
+                <ul>
+                    <li><strong>Ignorar no fim da linha</strong>: espaços e tabulações sobrando no final da linha não contam como diferença.</li>
+                    <li><strong>Ignorar quantidade</strong>: um espaço e vários espaços (ou uma tabulação) valem o mesmo, como no <code>diff -b</code>. Útil quando só a indentação mudou de largura.</li>
+                    <li><strong>Ignorar todos</strong>: os espaços são desconsiderados por completo, como no <code>diff -w</code>.</li>
+                    <li><strong>Ignorar maiúsculas</strong>: <code>SELECT</code> e <code>select</code> passam a ser iguais.</li>
+                    <li><strong>Fins de linha</strong>: arquivos do Windows (CRLF) e do Linux/macOS (LF) são comparados como iguais. Quando um arquivo aberto usa CRLF, isso aparece no cabeçalho do lado dele.</li>
+                </ul>
+            </article>
+
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Os meus textos são enviados para algum servidor?</strong><br>
+                Não. A comparação roda inteira no seu navegador, com JavaScript. Os textos de cada aba ficam guardados só no armazenamento local do navegador, para não se perderem se você recarregar a página; use <strong>Limpar</strong> para apagar os textos da aba atual, ou feche a aba no <strong>&times;</strong>.</p>
+                <p><strong>Como a comparação é feita?</strong><br>
+                Pelo algoritmo de Myers, o mesmo usado por padrão no Git, que encontra o menor conjunto de linhas removidas e adicionadas. Em arquivos muito diferentes, as linhas que aparecem uma única vez em cada lado servem de âncora (o chamado <em>patience diff</em>). Quando a posição de um bloco inserido é ambígua, ele é ajustado para terminar numa linha em branco, o que deixa funções e parágrafos inteiros juntos.</p>
+                <p><strong>Dá para comparar arquivos grandes?</strong><br>
+                Sim. A ferramenta desenha só as linhas que estão na tela, então arquivos com dezenas de milhares de linhas continuam leves. Arquivos binários (imagens, PDFs, executáveis) não são comparados.</p>
+                <p><strong>E se o arquivo não estiver em UTF-8?</strong><br>
+                Arquivos que não são UTF-8 válido são lidos como Windows-1252 (o Latin-1 usado por sistemas antigos no Brasil), e isso aparece no cabeçalho do lado.</p>
+                <p>Para comparar JSON ou SQL, formate os dois lados antes com o <a href="/ferramentas/jsonformatter/">Formatador de JSON</a> ou o <a href="/ferramentas/sqlformatter/">Formatador de SQL</a>: com a mesma indentação, só as diferenças de verdade aparecem. Veja também o <a href="/ferramentas/base64/">codificador Base64</a> e as outras <a href="/ferramentas/">ferramentas</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas gratuitas para desenvolvedores.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="diff-engine.js"></script>
+    <script src="diff.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

@@ -196,6 +196,7 @@
         var mysql = opt.dialect === "mysql";
         var toks = [], warnings = [], repairs = [];
         var i = 0, n = src.length, nl = 0, sp = false, lineStart = 0;
+        var escapedLines = src.indexOf("\n") < 0 && /\\n/.test(src);
 
         function push(type, end) {
             toks.push({ type: type, text: src.slice(i, end), nl: nl, sp: sp, col: i - lineStart, start: i, end: end });
@@ -230,10 +231,24 @@
                 i++;
                 continue;
             }
+            // \n, \r e \t escritos como texto (SQL copiado de log, JSON ou string de código):
+            // fora de strings e comentários contam como quebra de linha e espaço.
+            // Só minúsculas: no MySQL \N é NULL.
+            if (c === "\\" && (d === "n" || d === "r" || d === "t")) {
+                if (d === "n") { nl++; lineStart = i + 2; }
+                sp = true;
+                i += 2;
+                continue;
+            }
             // comentários
             if ((c === "-" && d === "-") || (c === "#" && mysql) || (c === "/" && d === "/" && false)) {
                 j = src.indexOf("\n", i);
                 if (j < 0) j = n;
+                // SQL numa linha só com \n escrito como texto: o comentário acaba no \n
+                if (escapedLines) {
+                    m = /\\[rn]/.exec(src.slice(i, j));
+                    if (m) j = i + m.index;
+                }
                 while (j > i && isSpace(src.charAt(j - 1))) j--;
                 push("lc", j);
                 continue;

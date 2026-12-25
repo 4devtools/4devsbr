@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://4devsbr.com.br/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://4devsbr.com.br/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://4devsbr.com.br/contact.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://4devsbr.com.br/cookies.html</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/4mat/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/jolt/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/jsonformatter/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/sqlformatter/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://4devsbr.com.br/ferramentas/xmlformatter/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://4devsbr.com.br/jogos/</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/4mat/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/base64/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/csv/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/diff/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/jolt/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/jsonformatter/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/listas/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/nuvem/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/pdf/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/sorteador/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/sqlformatter/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/ferramentas/xmlformatter/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://4devsbr.com.br/jogos/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/batalha/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/bloqueio/</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/damas/</loc><lastmod>2026-12-18</lastmod></url>
@@ -19,8 +26,9 @@
   <url><loc>https://4devsbr.com.br/jogos/mancala/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/pontinhos/</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/quatro/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://4devsbr.com.br/jogos/restaum/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/reversi/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://4devsbr.com.br/jogos/tangram/</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://4devsbr.com.br/jogos/tangram/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/totens/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/trilha/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://4devsbr.com.br/jogos/velha/</loc><lastmod>2026-12-18</lastmod></url>
@@ -30,6 +38,6 @@
   <url><loc>https://4devsbr.com.br/musica/afinador/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://4devsbr.com.br/musica/metronomo/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://4devsbr.com.br/musica/monitor-ruido/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://4devsbr.com.br/policy.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://4devsbr.com.br/policy.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://4devsbr.com.br/termos.html</loc><lastmod>2026-12-15</lastmod></url>
 </urlset>

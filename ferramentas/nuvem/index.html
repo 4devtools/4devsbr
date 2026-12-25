@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Nuvem de Palavras ao Vivo, com Sala, Código e QR Code – 4DevsBR</title>
+    <meta name="description" content="Crie uma nuvem de palavras ao vivo: abra uma sala, divulgue o código ou o QR Code, defina o tempo e veja as palavras do grupo formarem a nuvem. Grátis, sem cadastro, em português.">
+    <meta name="keywords" content="nuvem de palavras, nuvem de palavras online, nuvem de palavras ao vivo, word cloud, nuvem de palavras interativa, nuvem de palavras com qr code, dinâmica de grupo, quebra gelo, aula interativa">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/nuvem/">
+    <meta property="og:title" content="Nuvem de Palavras ao Vivo, com Sala, Código e QR Code – 4DevsBR">
+    <meta property="og:description" content="Abra uma sala, mostre o QR Code e veja as palavras do grupo formarem a nuvem na hora.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/nuvem/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="nuvem.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Nuvem de palavras ao vivo</h1>
+        <p class="sub">Abra uma sala, mostre o QR Code e veja as respostas do grupo formarem a nuvem na hora.</p>
+
+        <div id="telaInicio">
+            <div class="nv-ini">
+                <form class="caixa" id="formEntrar">
+                    <h2>Entrar numa sala</h2>
+                    <label class="campo" for="codigo">Código da sala</label>
+                    <input type="text" id="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC23">
+                    <button class="tb pri grande">Entrar</button>
+                </form>
+                <form class="caixa" id="formCriar">
+                    <h2>Criar uma sala</h2>
+                    <label class="campo">Pergunta ou tema<input type="text" id="pergunta" maxlength="140" placeholder="Qual palavra resume o seu dia?"></label>
+                    <div class="barra">
+                        <label class="campo">Tempo da sala<select id="dur"><option value="1">1 minuto</option><option value="2">2 minutos</option><option value="3">3 minutos</option><option value="5" selected>5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="outro">Outro…</option><option value="0">Sem limite</option></select></label>
+                        <input type="number" id="durOutro" min="1" max="1440" placeholder="minutos" aria-label="Tempo em minutos" hidden>
+                        <label class="campo">Palavras por pessoa<select id="maxPal"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option><option value="10">10</option><option value="0">Sem limite</option></select></label>
+                    </div>
+                    <p class="nv-dica">Quem participa vê a nuvem no próprio aparelho quando o tempo acabar.</p>
+                    <p><button class="tb pri grande">Criar sala</button></p>
+                </form>
+            </div>
+            <section class="caixa nv-salas" id="minhasSalas" hidden>
+                <h2>Minhas salas</h2>
+                <ul id="listaSalas"></ul>
+                <p class="nv-dica">Guardadas só neste navegador. Baixe a imagem do que for importante.</p>
+            </section>
+        </div>
+
+        <div id="telaSala" hidden>
+            <div class="nv-topo"><h2 id="salaPergunta"></h2><div class="nv-tempo" id="tempo" role="timer"></div></div>
+            <div class="nv-barra" id="barraS" role="progressbar" aria-label="Tempo restante" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+            <div class="nv-sala">
+                <div class="nv-principal">
+                    <div class="nv-nuvem" id="nuvem"></div>
+                    <div class="barra nv-ctl">
+                        <button type="button" class="tb pri" id="btnAbrirSala">▶ Começar</button><button type="button" class="tb" id="btnMais">+1 minuto</button><button type="button" class="tb" id="btnEncerrar">■ Encerrar</button>
+                        <button type="button" class="tb" id="btnTela">Tela cheia</button><button type="button" class="tb" id="btnSvg" title="Imagem vetorial: amplia sem perder qualidade">Baixar SVG</button><button type="button" class="tb" id="btnPng">Baixar PNG</button><button type="button" class="tb" id="btnCsv">Baixar lista</button>
+                        <span class="fim" id="nums" role="status"></span>
+                    </div>
+                </div>
+                <aside class="nv-lado">
+                    <div class="caixa nv-convite"><div id="qr" aria-label="QR Code da sala"></div><div>Entre com o código</div><strong id="codSala"></strong><a id="linkSala" target="_blank" rel="noopener"></a><button type="button" class="tb" id="btnLink">Copiar link</button><div class="aviso alerta" id="salaStatus" role="status"></div></div>
+                    <div class="caixa nv-org">
+                        <form class="barra" id="formOrg"><input type="text" id="palOrg" maxlength="300" placeholder="Incluir palavras" aria-label="Incluir palavras"><button class="tb">Incluir</button></form>
+                        <ul id="ranking" class="nv-rank" aria-label="Palavras e quantidades"></ul>
+                        <div class="barra"><button type="button" class="tb" id="btnZerar">Apagar palavras</button><button type="button" class="tb" id="btnFechar">Fechar sala</button></div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+
+        <div id="telaEntrar" class="nv-part" hidden>
+            <div class="caixa">
+                <div class="nv-pt"><span>Sala <b id="codEntrou"></b></span><b id="tempoG" role="timer"></b></div>
+                <div class="nv-barra" id="barraG" role="progressbar" aria-label="Tempo restante" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+                <h2 id="pergG"></h2>
+                <form id="formPal" hidden><input type="text" id="palavra" maxlength="300" autocomplete="off" placeholder="Suas palavras" aria-label="Suas palavras" aria-describedby="dicaPal"><button class="tb pri grande">Enviar</button><p class="nv-dica" id="dicaPal">Separe com espaço ou vírgula. Até três juntas, use aspas: <b>"trabalho em equipe"</b></p></form>
+                <div class="aviso" id="msgG" role="status"></div>
+                <ul id="minhas" class="nv-minhas" aria-label="Palavras que você mandou"></ul>
+                <details class="nv-ajuda" id="ajudaG" open>
+                    <summary>Como digitar</summary>
+                    <p id="regraMax"></p>
+                    <dl>
+                        <dt>Uma palavra</dt><dd><kbd>coragem</kbd><i>vira</i><span>coragem</span></dd>
+                        <dt>Várias: separe com espaço ou vírgula</dt><dd><kbd>foco, união paz</kbd><i>vira</i><span>foco</span><span>união</span><span>paz</span></dd>
+                        <dt>Duas ou três que formam uma só: use aspas</dt><dd><kbd>"trabalho em equipe"</kbd><i>vira</i><span>trabalho em equipe</span></dd>
+                        <dt>Errou? Toque no × da palavra e mande de novo</dt><dd><span>corajem <b>×</b></span></dd>
+                    </dl>
+                    <p>Maiúsculas e acentos não fazem diferença.</p>
+                </details>
+            </div>
+            <div class="nv-nuvem" id="nuvemG" hidden></div>
+            <p><button type="button" class="tb" id="btnSair">Sair da sala</button></p>
+        </div>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>Como funciona</h2>
+                <ol>
+                    <li><strong>Crie a sala</strong> com a pergunta, o tempo e quantas palavras cada pessoa pode mandar.</li>
+                    <li><strong>Divulgue</strong> o QR Code, o código de 5 caracteres ou o link. Projete a tela ou compartilhe na videochamada.</li>
+                    <li>Quando o grupo entrar, clique em <strong>Começar</strong>. A barra mostra o tempo que falta, e a nuvem cresce na sua tela a cada palavra; quanto mais citada, maior ela fica.</li>
+                    <li>No fim do tempo ninguém mais envia, e a nuvem aparece para todos os participantes. <strong>Baixe a nuvem</strong> em SVG (vetorial, amplia sem perder qualidade) ou PNG, ou a lista com as quantidades.</li>
+                </ol>
+                <p>Você pode aumentar o tempo, encerrar antes, reabrir a sala e retirar uma palavra imprópria com um clique. A palavra retirada não volta.</p>
+                <p>Quem participa vê na tela um guia curto de como digitar e pode <strong>excluir uma palavra sua</strong> no ×, enquanto a sala estiver aberta. A vaga volta, e a pessoa pode mandar outra no lugar.</p>
+            </article>
+            <article class="article">
+                <h2>Ideias de uso</h2>
+                <ul>
+                    <li><strong>Aulas:</strong> o que a turma já sabe sobre um tema, ou o que ficou da aula.</li>
+                    <li><strong>Reuniões e retrospectivas:</strong> uma palavra para a semana, o projeto ou o próximo passo.</li>
+                    <li><strong>Eventos e palestras:</strong> quebra-gelo no começo e avaliação no fim.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Precisa de cadastro ou aplicativo?</strong><br>Não. Quem participa só abre o link ou aponta a câmera para o QR Code.</p>
+                <p><strong>Dá para mandar mais de uma palavra de uma vez?</strong><br>Sim. Separe com espaço ou vírgula: <code>foco, união coragem</code> são três palavras. Para uma expressão de duas ou três palavras contar como uma só, escreva entre aspas: <code>"trabalho em equipe"</code>.</p>
+                <p><strong>Os participantes veem a nuvem durante a atividade?</strong><br>Não. Ela só aparece no aparelho deles quando o tempo acaba, para ninguém ser influenciado. Na tela do organizador ela cresce ao vivo; se você a estiver projetando, o grupo vai ver.</p>
+                <p><strong>As respostas são anônimas?</strong><br>Sim. A sala não pede nome, e o organizador vê as palavras, mas não quem mandou cada uma.</p>
+                <p><strong>Palavras iguais com escrita diferente contam juntas?</strong><br>Sim, quando mudam só as maiúsculas ou os acentos: “União”, “união” e “uniao” somam. Singular e plural contam separados.</p>
+                <p><strong>Onde ficam os dados?</strong><br>No navegador do organizador. As palavras vão direto de um aparelho para o outro; um serviço externo (PeerJS) só ajuda os aparelhos a se encontrarem. Por isso <strong>o organizador precisa deixar a página aberta</strong> durante a atividade. Se ela for recarregada, a sala volta com as palavras. As salas ficam em <strong>Minhas salas</strong>, na tela inicial, até você excluir ou limpar os dados do navegador; são guardadas as 50 mais recentes.</p>
+                <p><strong>Alguém não consegue entrar. O que fazer?</strong><br>Algumas redes de empresas e escolas bloqueiam conexões diretas. Tente pela rede do celular. O organizador também pode incluir palavras pela própria tela.</p>
+                <p><strong>Quantas pessoas cabem?</strong><br>A sala aceita até 200 aparelhos. Acima de umas 50 pessoas, use um computador como organizador.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="/js/lib/qrcode.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="nuvem-layout.js"></script>
+    <script src="nuvem.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

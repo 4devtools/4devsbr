@@ -67,7 +67,43 @@ grava a partida acrescenta uma linha em `resumo/partidas`. Para ligar em outro j
 
 Pontos: online vitória 3, empate 1; contra o computador, os pontos do nível. Mesmo celular não conta.
 
-Todos os jogos usam o kit (Trilha e Wall Go foram migrados depois; as partidas antigas da Trilha gravavam `vencedor` em vez de `vencedores`).
+Todos os jogos usam o kit (Tangram e Resta Um pelo módulo de corrida, abaixo; Trilha e Wall Go foram migrados depois; as partidas antigas da Trilha gravavam `vencedor` em vez de `vencedores`).
+
+## Corrida (`corrida.js` + `corrida.css`): jogos de resolver contra o relógio
+
+Tangram e Resta Um usam `Corrida.start(J)` em vez de `Kit.start`. O módulo monta o objeto do kit (`semTempo`,
+`offTurn`, `regrasNoJogo`) e cuida de tudo que se repete nesses jogos:
+
+- Partida de 3 ou 5 fases (opções `nivel` = facil|medio|dificil|todas e `rodadas`, definidas pelo jogo); acaba antes se
+  ninguém mais alcança o líder.
+- Três jeitos, decididos pelos jogadores: online = corrida (todos agem ao mesmo tempo); contra o computador = corrida
+  contra um tempo e uma nota simulados (sempre os mesmos para a mesma partida e fase); mesmo celular = revezamento.
+- Cada jogador termina a fase com uma nota (menor é melhor; `J.perfeito` é a melhor) e um tempo. Na corrida, a primeira
+  nota perfeita ganha a rodada na hora; se não, quando todos terminam ganha a menor nota e, empatando, o menor tempo.
+- Ações `{ feito: rodada, ms, ...J.tab.dados() }`, `{ desisto }`, `{ prox }`. O anfitrião confere com `J.avalia`.
+- Modo sozinho (fora do kit): lista por nível (ou por tema, com `J.grupos`) com o melhor resultado em
+  `localStorage[J.id + '-solo']`, dica e recomeçar. Cada fase mostra a carinha da dificuldade (ícones de `levels`, ou `J.faces`).
+- Movimentos: se o tabuleiro tem `movimentos` (número) e chama `cb.mexeu()`, o módulo mostra a contagem ao lado do
+  tempo, manda `mv` na ação feito e guarda o menor número no modo sozinho (`localStorage[J.id + '-solo-mov']`).
+
+```js
+Corrida.start({
+  id, itens: [{ id, nome, nivel, grupo? }], perfeito: 0, levels: { facil: { nome, icone, pts }, … },
+  grupos: [[id, nome, 'arquivo'?]]  -> opcional: temas da lista do modo sozinho (por nível dentro do tema, ou na ordem do
+                           arquivo com 'arquivo'); item sem grupo vai para o último tema
+  txt: { item, itens, Item, Itens, proxima, aProxima, desta, aparecer, ninguem, niveis, nivel1,
+         terminou(n, tempo), jogar(item), contagem(n, total), soloTexto, soloInicio },
+  fmtNota(n)            -> opcional: texto da nota (ex.: '3 pinos')
+  criaTab(box, cb)      -> { monta(item, opt), travar(v), solucao(), dados(), travado }; chama cb.terminou(nota)
+                           (cb.solo = true no tabuleiro do modo sozinho)
+  mini(item)            -> SVG da miniatura na lista do modo sozinho
+  botoes: [[id, texto, tab => …]]   botões do jogo (ids 'cr' + id na partida e 'so' + id no modo sozinho)
+  avalia(item, acao)    -> nota da ação feito, ou null se não confere
+  cpuSeg(item, nivel)   -> segundos que o computador leva (±25%); cpuNota(item, nivel, r) opcional (r em 0..1)
+  dica(tab)             -> texto (a dica tira o recorde), { txt } (só avisa) ou '' (pode ser Promise)
+  kit: { id, nome, sub, howto, players, options, color, … }   // o resto vai direto para Kit.start
+});
+```
 
 ## Apelido protegido (conta)
 

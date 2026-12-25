@@ -7,7 +7,9 @@
 #codigo::placeholder{color:#cfd6dd}
 #formEntrar .grande{width:100%}#pergunta{font-size:1.05rem;padding:9px}
 #durOutro{width:110px;align-self:flex-end;margin-bottom:10px}
-.nv-cont{margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.nv-salas{margin-top:14px}.nv-salas ul{list-style:none;margin:0 0 8px;padding:0;max-height:340px;overflow:auto}
+.nv-salas li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--soft)}
+.nv-salas li div{flex:1;min-width:0;overflow-wrap:anywhere}.nv-salas small{display:block;color:var(--muted)}.nv-salas .nv-dica{margin:0}
 .nv-topo{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:10px}
 .nv-topo h2{margin:0;font-size:clamp(1.2rem,2.6vw,2rem);color:var(--dark);overflow-wrap:anywhere}
 .nv-tempo{font-size:clamp(1.3rem,3vw,2.2rem);font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -20,12 +22,18 @@
 .nv-principal{min-width:0;display:flex;flex-direction:column}
 .nv-nuvem{background:#fff;border:1px solid var(--border);border-radius:12px;height:58vh;min-height:300px;display:grid;place-items:center;overflow:hidden;padding:10px}
 .nv-principal .nv-nuvem{flex:1}
+@media (min-width:861px){
+#telaSala{display:flex;flex-direction:column;height:var(--alt,80vh)}
+#telaSala .nv-sala{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+#telaSala .nv-principal{min-height:0}#telaSala .nv-nuvem{height:auto;min-height:0}
+#telaSala .nv-lado{min-height:0;overflow:auto}
+}
 .nv-nuvem svg{width:100%;height:100%;min-height:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:700}
 .nv-nuvem .cl{cursor:pointer}.nv-nuvem .cl:hover{opacity:.6}
 .nv-nada{color:var(--muted)}
 .nv-ctl{margin:10px 0 0}#nums{font-size:.88rem;color:var(--muted)}
 .nv-convite{text-align:center;font-size:.86rem;color:var(--muted);margin-bottom:12px}
-#qr svg{width:100%;max-width:210px;height:auto;display:block;margin:0 auto 6px}
+#qr svg{width:100%;max-width:min(210px,27vh);height:auto;display:block;margin:0 auto 6px}
 #codSala{display:block;font-size:2.2rem;letter-spacing:.14em;color:var(--dark);line-height:1.2;margin-right:-.14em}
 #linkSala{display:block;overflow-wrap:anywhere;margin:4px 0 8px}
 #salaStatus{margin-top:8px}
@@ -34,7 +42,7 @@
 .nv-rank li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--soft)}
 .nv-rank span{flex:1;overflow-wrap:anywhere}
 .nv-rank button{border:0;background:none;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:3px 8px}.nv-rank button:hover{color:#b3261e}
-#telaSala:fullscreen{background:var(--bg,#f7f9fb);padding:20px;overflow:auto;display:flex;flex-direction:column}
+#telaSala:fullscreen{height:100%;background:var(--bg,#f7f9fb);padding:20px;overflow:auto;display:flex;flex-direction:column}
 #telaSala:fullscreen .nv-sala{flex:1}#telaSala:fullscreen .nv-org{display:none}
 .nv-part{max-width:640px;margin:0 auto}
 .nv-part .nv-barra{margin:8px 0 12px}

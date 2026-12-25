@@ -37,7 +37,6 @@
         <p class="sub">Abra uma sala, mostre o QR Code e veja as respostas do grupo formarem a nuvem na hora.</p>
 
         <div id="telaInicio">
-            <div class="aviso nv-cont" id="continuar" hidden><span id="contTxt"></span> <button type="button" class="tb pri" id="btnContinuar">Continuar</button></div>
             <div class="nv-ini">
                 <form class="caixa" id="formEntrar">
                     <h2>Entrar numa sala</h2>
@@ -57,6 +56,11 @@
                     <p><button class="tb pri grande">Criar sala</button></p>
                 </form>
             </div>
+            <section class="caixa nv-salas" id="minhasSalas" hidden>
+                <h2>Minhas salas</h2>
+                <ul id="listaSalas"></ul>
+                <p class="nv-dica">Guardadas só neste navegador. Baixe a imagem do que for importante.</p>
+            </section>
         </div>
 
         <div id="telaSala" hidden>
@@ -67,7 +71,7 @@
                     <div class="nv-nuvem" id="nuvem"></div>
                     <div class="barra nv-ctl">
                         <button type="button" class="tb pri" id="btnAbrirSala">▶ Começar</button><button type="button" class="tb" id="btnMais">+1 minuto</button><button type="button" class="tb" id="btnEncerrar">■ Encerrar</button>
-                        <button type="button" class="tb" id="btnTela">Tela cheia</button><button type="button" class="tb" id="btnPng">Baixar imagem</button><button type="button" class="tb" id="btnCsv">Baixar lista</button>
+                        <button type="button" class="tb" id="btnTela">Tela cheia</button><button type="button" class="tb" id="btnSvg" title="Imagem vetorial: amplia sem perder qualidade">Baixar SVG</button><button type="button" class="tb" id="btnPng">Baixar PNG</button><button type="button" class="tb" id="btnCsv">Baixar lista</button>
                         <span class="fim" id="nums" role="status"></span>
                     </div>
                 </div>
@@ -117,7 +121,7 @@
                     <li><strong>Crie a sala</strong> com a pergunta, o tempo e quantas palavras cada pessoa pode mandar.</li>
                     <li><strong>Divulgue</strong> o QR Code, o código de 5 caracteres ou o link. Projete a tela ou compartilhe na videochamada.</li>
                     <li>Quando o grupo entrar, clique em <strong>Começar</strong>. A barra mostra o tempo que falta, e a nuvem cresce na sua tela a cada palavra; quanto mais citada, maior ela fica.</li>
-                    <li>No fim do tempo ninguém mais envia, e a nuvem aparece para todos os participantes. <strong>Baixe a imagem</strong> da nuvem ou a lista com as quantidades.</li>
+                    <li>No fim do tempo ninguém mais envia, e a nuvem aparece para todos os participantes. <strong>Baixe a nuvem</strong> em SVG (vetorial, amplia sem perder qualidade) ou PNG, ou a lista com as quantidades.</li>
                 </ol>
                 <p>Você pode aumentar o tempo, encerrar antes, reabrir a sala e retirar uma palavra imprópria com um clique. A palavra retirada não volta.</p>
                 <p>Quem participa vê na tela um guia curto de como digitar e pode <strong>excluir uma palavra sua</strong> no ×, enquanto a sala estiver aberta. A vaga volta, e a pessoa pode mandar outra no lugar.</p>
@@ -137,7 +141,7 @@
                 <p><strong>Os participantes veem a nuvem durante a atividade?</strong><br>Não. Ela só aparece no aparelho deles quando o tempo acaba, para ninguém ser influenciado. Na tela do organizador ela cresce ao vivo; se você a estiver projetando, o grupo vai ver.</p>
                 <p><strong>As respostas são anônimas?</strong><br>Sim. A sala não pede nome, e o organizador vê as palavras, mas não quem mandou cada uma.</p>
                 <p><strong>Palavras iguais com escrita diferente contam juntas?</strong><br>Sim, quando mudam só as maiúsculas ou os acentos: “União”, “união” e “uniao” somam. Singular e plural contam separados.</p>
-                <p><strong>Onde ficam os dados?</strong><br>No navegador do organizador. As palavras vão direto de um aparelho para o outro; um serviço externo (PeerJS) só ajuda os aparelhos a se encontrarem. Por isso <strong>o organizador precisa deixar a página aberta</strong> durante a atividade. Se ela for recarregada, a sala volta com as palavras.</p>
+                <p><strong>Onde ficam os dados?</strong><br>No navegador do organizador. As palavras vão direto de um aparelho para o outro; um serviço externo (PeerJS) só ajuda os aparelhos a se encontrarem. Por isso <strong>o organizador precisa deixar a página aberta</strong> durante a atividade. Se ela for recarregada, a sala volta com as palavras. As salas ficam em <strong>Minhas salas</strong>, na tela inicial, até você excluir ou limpar os dados do navegador; são guardadas as 50 mais recentes.</p>
                 <p><strong>Alguém não consegue entrar. O que fazer?</strong><br>Algumas redes de empresas e escolas bloqueiam conexões diretas. Tente pela rede do celular. O organizador também pode incluir palavras pela própria tela.</p>
                 <p><strong>Quantas pessoas cabem?</strong><br>A sala aceita até 200 aparelhos. Acima de umas 50 pessoas, use um computador como organizador.</p>
             </article>

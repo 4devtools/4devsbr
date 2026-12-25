@@ -3,6 +3,7 @@
  *
  * letras(page): percorre as operações de desenho do pdf.js e devolve cada letra com a sua caixa, em
  *   coordenadas da tela (escala 1, origem no alto à esquerda, com a rotação original da página).
+ *   Devolve { letras (com texto), todas, ops (letras de cada operação de texto), imgs e curvas (caixas) }.
  * A busca corre o texto em duas ordens: a do arquivo e a das linhas na tela (alguns programas gravam as
  * letras fora de ordem). Ignora espaços, maiúsculas, acentos e, em valores com 5 ou mais letras/números,
  * a pontuação: "12345678900" acha "123.456.789-00".
@@ -22,9 +23,9 @@
 
     async function letras(page, OPS) {
         var vt = page.getViewport({ scale: 1 }).transform, lista = await page.getOperatorList();
-        var fn = lista.fnArray, ar = lista.argsArray, fontes = {}, i, imagens = 0;
+        var fn = lista.fnArray, ar = lista.argsArray, fontes = {}, i, todas = [], porOp = [], imgs = [], curvas = [], W = page.getViewport({ scale: 1 }).width, H = page.getViewport({ scale: 1 }).height;
         for (i = 0; i < fn.length; i++) if (fn[i] === OPS.setFont && !(ar[i][0] in fontes)) fontes[ar[i][0]] = await pegaFonte(page, ar[i][0]);
-        var s = { ctm: vt.slice(), f: null, tam: 0, tc: 0, tw: 0, th: 1, ts: 0, tl: 0 }, pilha = [], tm = ID, tlm = ID, out = [];
+        var s = { ctm: vt.slice(), f: null, tam: 0, tc: 0, tw: 0, th: 1, ts: 0, tl: 0, tr: 0 }, pilha = [], tm = ID, tlm = ID, out = [];
         function salva() { pilha.push(Object.assign({}, s)); }
         function volta() { if (pilha.length) s = pilha.pop(); }
         function novaLinha(x, y) { tlm = mul(tlm, [1, 0, 0, 1, x, y]); tm = tlm; }
@@ -50,12 +51,36 @@
                 case OPS.setTextMatrix: tlm = tm = (a.length === 6 ? a : a[0]).slice(); break;
                 case OPS.setFont: s.f = a[0]; s.tam = a[1]; break;
                 case OPS.setGState: (a[0] || []).forEach(function (g) { if (g[0] === "Font" && g[1]) { s.f = g[1][0]; s.tam = g[1][1]; } }); break;
-                case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: case OPS.paintImageXObjectRepeat: case OPS.paintImageMaskXObjectRepeat: case OPS.paintImageMaskXObjectGroup: case OPS.paintInlineImageXObjectGroup:
-                    var area = Math.abs(s.ctm[0] * s.ctm[3] - s.ctm[1] * s.ctm[2]); imagens += area; break;
+                case OPS.setTextRenderingMode: s.tr = a[0]; break;
+                case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: imagem(ID); break;
+                case OPS.paintImageXObjectRepeat: for (var q = 0; q < a[3].length; q += 2) imagem([a[1], 0, 0, a[2], a[3][q], a[3][q + 1]]); break;
+                case OPS.paintImageMaskXObjectRepeat: for (q = 0; q < a[5].length; q += 2) imagem([a[1], a[2], a[3], a[4], a[5][q], a[5][q + 1]]); break;
+                case OPS.paintImageMaskXObjectGroup: a[0].forEach(function (x) { imagem(x.transform); }); break;
+                case OPS.paintInlineImageXObjectGroup: a[1].forEach(function (x) { imagem(x.transform); }); break;
+                case OPS.constructPath: caminho(a[0], a[1]); break;
                 case OPS.showText: mostra(a[0]); break;
             }
         }
+        function caixa(ps, lista) {
+            var xs = ps.map(function (p) { return p[0]; }), ys = ps.map(function (p) { return p[1]; });
+            var x0 = Math.max(0, Math.min.apply(null, xs)), y0 = Math.max(0, Math.min.apply(null, ys)), x1 = Math.min(W, Math.max.apply(null, xs)), y1 = Math.min(H, Math.max.apply(null, ys));
+            if (x1 > x0 && y1 > y0) lista.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+        }
+        function imagem(m) { var M = mul(s.ctm, m); caixa([pt(M, 0, 0), pt(M, 1, 0), pt(M, 0, 1), pt(M, 1, 1)], imgs); }
+        // desenhos com curvas ou muitos traços podem ser texto em contorno ou assinatura
+        function caminho(ops, c) {
+            var k = 0, ps = [], seg = 0, curva = false;
+            ops.forEach(function (o) {
+                var n = o === OPS.curveTo ? 6 : o === OPS.curveTo2 || o === OPS.curveTo3 || o === OPS.rectangle ? 4 : o === OPS.moveTo || o === OPS.lineTo ? 2 : 0;
+                if (o === OPS.rectangle) { k += 4; return; }
+                if (n > 2) curva = true; else if (o === OPS.lineTo) seg++;
+                for (var j = 0; j < n; j += 2) if (ps.length < 5000) ps.push(pt(s.ctm, c[k + j], c[k + j + 1]));
+                k += n;
+            });
+            if (ps.length && (curva || seg > 8)) caixa(ps, curvas);
+        }
         function mostra(gs) {
+            var desta = []; porOp.push(desta);
             var f = fontes[s.f], fm = f && f.fontMatrix ? f.fontMatrix[0] : 0.001, vert = !!(f && f.vertical);
             // a altura mínima cobre acento em maiúscula, mesmo quando a fonte declara menos
             var sobe = f && f.ascent > 0 ? Math.min(1.15, Math.max(0.95, f.ascent)) : 0.95, desce = f && f.descent < 0 ? Math.max(-0.4, Math.min(-0.27, f.descent)) : -0.27;
@@ -73,14 +98,13 @@
                 var p = q.map(function (c) { return pt(M, c[0], c[1]); }), xs = p.map(function (c) { return c[0]; }), ys = p.map(function (c) { return c[1]; });
                 var o = pt(M, 0, s.ts), sx = Math.sign(s.tam * s.th) || 1, dx = M[0] * sx, dy = M[1] * sx, tam = Math.abs(s.tam) * Math.hypot(M[2], M[3]);
                 var u = g.unicode || "";
-                if (u && u !== "\u0000") {
-                    var grau = Math.atan2(dy, dx) * 180 / Math.PI, r = Math.round(grau / 90) * 90;
-                    out.push({ u: u, x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys), ox: o[0], oy: o[1], ang: Math.abs(grau - r) < 2 ? (r + 360) % 360 : 1000 + (Math.round(grau) + 360) % 360, tam: tam, f: f });
-                }
+                var grau = Math.atan2(dy, dx) * 180 / Math.PI, r = Math.round(grau / 90) * 90;
+                var L = { u: u === "\u0000" ? "" : u, cod: g.originalCharCode, adv: (w * s.tam + esp) * s.th, inv: s.tr === 3 || s.tr === 7, vert: vert, x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys), ox: o[0], oy: o[1], ang: Math.abs(grau - r) < 2 ? (r + 360) % 360 : 1000 + (Math.round(grau) + 360) % 360, tam: tam, f: f };
+                todas.push(L); desta.push(L); if (L.u) out.push(L);
                 if (vert) tm = mul(tm, [1, 0, 0, 1, 0, av - esp]); else tm = mul(tm, [1, 0, 0, 1, (w * s.tam + esp) * s.th, 0]);
             }
         }
-        return { letras: out, imagens: imagens };
+        return { letras: out, todas: todas, ops: porOp, imgs: imgs, curvas: curvas };
     }
 
     // posição ao longo da linha (a), fim (b) e linha de base (l), conforme a direção do texto
@@ -224,11 +248,29 @@
         var out = [], ant = null;
         l.forEach(function (i) {
             var g = ix.gs[i], v = ant ? vao(ant, g) : Infinity;
-            if (g.ang < 1000 && ant && v !== Infinity && v < 3 && v > -30) { var r = out[out.length - 1]; r[0] = Math.min(r[0], g.x0); r[1] = Math.min(r[1], g.y0); r[2] = Math.max(r[2], g.x1); r[3] = Math.max(r[3], g.y1); }
-            else out.push([g.x0, g.y0, g.x1, g.y1]);
+            if (g.ang < 1000 && ant && v !== Infinity && v < 3 && v > -30) { var r = out[out.length - 1]; r[4]++; r[0] = Math.min(r[0], g.x0); r[1] = Math.min(r[1], g.y0); r[2] = Math.max(r[2], g.x1); r[3] = Math.max(r[3], g.y1); }
+            else out.push([g.x0, g.y0, g.x1, g.y1, 1, g.ang === 90 || g.ang === 270]);
             ant = g;
         });
-        return out.map(function (r) { return { x: r[0] - 1, y: r[1] - 0.5, w: r[2] - r[0] + 2, h: r[3] - r[1] + 1 }; });
+        return out.map(function (r) { return { x: r[0] - 1, y: r[1] - 0.5, w: r[2] - r[0] + 2, h: r[3] - r[1] + 1, n: r[4], v: r[5] ? 1 : 0 }; });
+    }
+
+    function sobra(a0, a1, b0, b1) { return Math.min(a1, b1) - Math.max(a0, b0); }
+    // Marca (g.rem) as letras cobertas por cada zona { x, y, w, h, rem, justa (feita pela busca: não leva a vizinha) }. 1 vence 2. Devolve as zonas que acharam texto.
+    function marcarZonas(todas, zonas) {
+        todas.forEach(function (g) { g.rem = 0; });
+        return zonas.filter(function (z) {
+            var achou = false;
+            todas.forEach(function (g) {
+                if (g.x1 < z.x || g.x0 > z.x + z.w || g.y1 < z.y || g.y0 > z.y + z.h) return;
+                var w = g.x1 - g.x0, h = g.y1 - g.y0, fx = w > 0.01 ? sobra(g.x0, g.x1, z.x, z.x + z.w) / w : 1, fy = h > 0.01 ? sobra(g.y0, g.y1, z.y, z.y + z.h) / h : 1;
+                var deitado = g.ang === 90 || g.ang === 270;
+                if ((deitado ? fy : fx) < (z.justa ? 0.5 : 0.2) || (deitado ? fx : fy) < 0.35) return;
+                achou = true; if (g.inv) z.oculto = true;
+                if (g.rem !== 1) g.rem = z.rem;
+            });
+            return achou;
+        });
     }
 
     // Trecho de linha (sem vãos largos) debaixo do ponto, para editar o texto
@@ -250,6 +292,6 @@
         return null;
     }
 
-    var api = { letras: letras, indice: indice, achar: achar, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, cpf: cpf, cnpj: cnpj };
+    var api = { letras: letras, marcarZonas: marcarZonas, indice: indice, achar: achar, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, cpf: cpf, cnpj: cnpj };
     if (typeof module === "object" && module.exports) module.exports = api; else root.PdfBusca = api;
 })(typeof window === "undefined" ? globalThis : window);

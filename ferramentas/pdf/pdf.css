@@ -30,6 +30,8 @@
 #folhas:not([data-f=sel]) svg{cursor:crosshair;touch-action:none}
 #folhas[data-f=editar] svg,#folhas[data-f=texto] svg{cursor:text;touch-action:auto}
 #folhas[data-f=sel] g{cursor:move;touch-action:none}
+.aviso-img{pointer-events:none}.aviso-img rect{fill:rgba(255,152,0,.07);stroke:#e07b00}.aviso-img path{fill:#b85c00}.aviso-img text{fill:#fff;font-family:Arial,sans-serif;font-weight:700}
+#avisoImg{border-radius:0;border:1px solid #ecd9a0;border-top:0;font-size:.88rem}#avisoImg button{border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 2px}
 .sel{fill:none;stroke:#1a73e8;pointer-events:none}.alca{fill:#1a73e8;stroke:#fff;cursor:nwse-resize;touch-action:none}
 .pf-txt{position:absolute!important;padding:0!important;border:0!important;border-radius:0!important;margin:0;background:transparent!important;outline:1.5px solid #1a73e8!important;outline-offset:2px;resize:none!important;overflow:hidden;white-space:pre;max-width:none!important}
 .pd-lado{overflow-y:auto;border-left:1px solid var(--border);padding:14px;font-size:.92rem}

@@ -4,9 +4,10 @@
  *
  * Os participantes só recebem a nuvem quando a sala encerra; antes disso, só o organizador a tem.
  *
- * Mensagens: participante -> { t:"oi", pid } e { t:"pal", w } (w é o texto digitado; quem separa é o organizador)
+ * Mensagens: participante -> { t:"oi", pid }, { t:"pal", w } (w é o texto digitado; quem separa é o organizador)
+ *                             e { t:"tira", w } (exclui uma palavra que a própria pessoa mandou)
  *            organizador  -> { t:"estado", … } e { t:"nao", m } (palavra recusada)
- * localStorage: "nuvem-sala" (sala do organizador, para continuar depois de recarregar) e
+ * localStorage: "nuvem-sala-CODIGO" (cada sala do organizador, para rever e continuar) e
  *               "nuvem-pid" (identifica o aparelho do participante).
  */
 (function () {
@@ -44,26 +45,64 @@
 
     // ------------------------------------------------------------ desenho da nuvem
     function desenharNuvem(el, pal, clicavel) {
-        var L = window.nuvemLayout(pal, medir, el.clientWidth > el.clientHeight * 1.2 ? 1.8 : 1);
+        var L = window.nuvemLayout(pal, medir, Math.max(0.8, Math.min(2.6, el.clientWidth / (el.clientHeight || 1))));
+        // área mínima: com poucas palavras elas não ficam gigantes
+        var mw = Math.max(L.w, 460), mh = Math.max(L.h, 260); L.x -= (mw - L.w) / 2; L.y -= (mh - L.h) / 2; L.w = mw; L.h = mh;
         el.innerHTML = pal.length ? '<svg viewBox="' + [L.x, L.y, L.w, L.h].map(function (v) { return v.toFixed(1); }).join(" ") + '" role="img" aria-label="Nuvem com ' + pal.length + ' palavras">' + L.itens.map(function (i) {
             return '<text x="0" y="0" transform="translate(' + i.x.toFixed(1) + " " + i.y.toFixed(1) + ")" + (i.vert ? " rotate(-90)" : "") + '" text-anchor="middle" dominant-baseline="central" font-size="' + i.tam + '" fill="' + CORES[i.cor] + '"' + (clicavel ? ' class="cl" data-w="' + F.esc(i.t) + '"' : "") + ">" + F.esc(i.t) + "<title>" + F.esc(i.t) + ": " + i.n + "</title></text>";
         }).join("") + "</svg>" : '<p class="nv-nada">As palavras aparecem aqui.</p>';
     }
-    function png(pal, titulo) {
-        var L = window.nuvemLayout(pal, medir, 1.8), W = 1600, H = 900, topo = titulo ? 90 : 30, c = document.createElement("canvas");
-        c.width = W; c.height = H;
-        var g = c.getContext("2d"), e = Math.min((W - 60) / L.w, (H - topo - 30) / L.h);
-        g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.textAlign = "center"; g.textBaseline = "middle";
-        if (titulo) { g.fillStyle = "#3b1650"; g.font = "700 38px " + FONTE; g.fillText(titulo, W / 2, 50, W - 80); }
-        g.translate(W / 2, topo + (H - topo - 30) / 2); g.scale(e, e); g.translate(-(L.x + L.w / 2), -(L.y + L.h / 2));
-        L.itens.forEach(function (i) { g.save(); g.translate(i.x, i.y); if (i.vert) g.rotate(-Math.PI / 2); g.fillStyle = CORES[i.cor]; g.font = "700 " + i.tam + "px " + FONTE; g.fillText(i.t, 0, 0); g.restore(); });
-        c.toBlob(function (b) { F.baixar(b, "nuvem-de-palavras.png"); });
+    // imagem de 1600 x 900: título e palavras encaixadas; serve para o PNG e o SVG
+    function arte(pal, titulo) {
+        var L = window.nuvemLayout(pal, medir, 1.8), W = 1600, H = 900, topo = titulo ? 90 : 30, e = Math.min((W - 60) / L.w, (H - topo - 30) / L.h, 4);
+        return { L: L, W: W, H: H, e: e, x: W / 2 - (L.x + L.w / 2) * e, y: topo + (H - topo - 30) / 2 - (L.y + L.h / 2) * e };
+    }
+    function png(pal, titulo, nome) {
+        var a = arte(pal, titulo), c = document.createElement("canvas"), g = c.getContext("2d");
+        c.width = a.W * 2; c.height = a.H * 2; g.scale(2, 2);
+        g.fillStyle = "#fff"; g.fillRect(0, 0, a.W, a.H); g.textAlign = "center"; g.textBaseline = "middle";
+        if (titulo) { g.fillStyle = "#3b1650"; g.font = "700 38px " + FONTE; g.fillText(titulo, a.W / 2, 50, a.W - 80); }
+        g.translate(a.x, a.y); g.scale(a.e, a.e);
+        a.L.itens.forEach(function (i) { g.save(); g.translate(i.x, i.y); if (i.vert) g.rotate(-Math.PI / 2); g.fillStyle = CORES[i.cor]; g.font = "700 " + i.tam + "px " + FONTE; g.fillText(i.t, 0, 0); g.restore(); });
+        c.toBlob(function (b) { F.baixar(b, nome + ".png"); });
+    }
+    // SVG com fundo transparente. A largura de cada palavra vai gravada (textLength): noutro aparelho a fonte pode mudar, sem sobrepor.
+    // Sem dominant-baseline, que Inkscape, Word e PowerPoint ignoram: a altura é acertada no y.
+    function svg(pal, titulo, nome) {
+        var a = arte(pal, titulo), v = function (x) { return String(+x.toFixed(2)); };
+        function txt(t, tam, larg, extra) { return "<text " + extra + ' y="' + v(tam * 0.35) + '" font-size="' + v(tam) + '" textLength="' + v(larg) + '" lengthAdjust="spacingAndGlyphs">' + F.esc(t) + "</text>\n"; }
+        var s = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + a.W + '" height="' + a.H + '" viewBox="0 0 ' + a.W + " " + a.H + '" font-family="' + F.esc(FONTE.replace(/"/g, "'")) + '" font-weight="700" text-anchor="middle">\n';
+        if (titulo) { var tt = Math.min(38, 38 * (a.W - 80) / medir(titulo, 38)); s += txt(titulo, tt, medir(titulo, tt), 'transform="translate(' + a.W / 2 + ' 50)" fill="#3b1650"'); }
+        a.L.itens.forEach(function (i) { s += txt(i.t, i.tam * a.e, medir(i.t, i.tam) * a.e, 'transform="translate(' + v(a.x + i.x * a.e) + " " + v(a.y + i.y * a.e) + ")" + (i.vert ? " rotate(-90)" : "") + '" fill="' + CORES[i.cor] + '"'); });
+        F.baixar(s + "</svg>\n", nome + ".svg", "image/svg+xml;charset=utf-8");
     }
 
     // ------------------------------------------------------------ organizador
     // S = { cod, pergunta, max, dur (min, 0 = sem limite), fase: espera|aberta|fim, fimEm, total (ms, para a barra), pal: { chave: { t, n } }, dono: { pid: [chaves] }, bloq: [chaves] }
-    function lista() { return Object.keys(S.pal).map(function (k) { return [S.pal[k].t, S.pal[k].n]; }); }
-    function gravar() { F.gravar("nuvem-sala", Object.assign({ em: Date.now() }, S)); }
+    var GUARDA = "nuvem-sala-", MAX_SALAS = 50, avisouCheio = false;
+    function lista(s) { var p = (s || S).pal; return Object.keys(p).map(function (k) { return [p[k].t, p[k].n]; }); }
+    function gravar() { if (!F.gravar(GUARDA + S.cod, Object.assign({}, S, { em: Date.now() })) && !avisouCheio) { avisouCheio = true; F.toast("Este navegador não deixou guardar a sala. Baixe a imagem antes de sair."); } }
+    function salas() { // da mais recente para a mais antiga
+        var r = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), s = k.indexOf(GUARDA) === 0 && F.ler(k, null); if (s && s.cod && s.pal) r.push(s); }
+        return r.sort(function (a, b) { return b.em - a.em; });
+    }
+    function esquecer(cod) { try { localStorage.removeItem(GUARDA + cod); } catch (e) { /* sem acesso */ } }
+    function desenharSalas() {
+        var l = salas();
+        l.splice(MAX_SALAS).forEach(function (s) { esquecer(s.cod); });
+        $("minhasSalas").hidden = !l.length;
+        $("listaSalas").innerHTML = l.map(function (s) {
+            var n = Object.keys(s.pal).length, vale = s.fase === "aberta" && !(s.fimEm && Date.now() >= s.fimEm);
+            return '<li><div><b>' + F.esc(s.pergunta) + "</b><small>" + s.cod + " · " + new Date(s.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " · " + (vale ? "aberta" : s.fase === "espera" ? "não começou" : "encerrada") + " · " + n + (n === 1 ? " palavra" : " palavras") + '</small></div><button type="button" class="tb pri" data-abre="' + s.cod + '">Abrir</button><button type="button" class="tb" data-exclui="' + s.cod + '" aria-label="Excluir a sala ' + s.cod + '" title="Excluir">&times;</button></li>';
+        }).join("");
+    }
+    function reabrir(cod) {
+        var s = F.ler(GUARDA + cod, null); if (!s || !s.pal) return false;
+        s.pal = Object.assign(Object.create(null), s.pal); s.dono = Object.assign(Object.create(null), s.dono); s.bloq = s.bloq || []; delete s.em;
+        criar(s); return true;
+    }
+    function nomeArq() { return "nuvem-" + (F.semAcento(S.pergunta).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || S.cod); }
     function gente() { var n = 0; conns.forEach(function (c) { if (c.pid && c.open) n++; }); return n; }
 
     function estadoPara(pid) {
@@ -106,7 +145,18 @@
         if (fora.length) erros.push("Não entrou, passou do limite de " + S.max + ": " + fora.slice(0, 8).join(", ") + (fora.length > 8 ? "…" : "") + ".");
         return erros.join(" ");
     }
-    function retirar(k) { if (!S.pal[k]) return; delete S.pal[k]; if (S.bloq.indexOf(k) < 0) S.bloq.push(k); mudou(); }
+    // a pessoa exclui uma palavra dela: some só a resposta dela, e a vaga volta
+    function excluir(pid, w) {
+        if (S.fase !== "aberta" || (S.fimEm && Date.now() >= S.fimEm)) return "O tempo acabou.";
+        var k = chave(limpar(w)), d = Object.prototype.hasOwnProperty.call(S.dono, pid) ? S.dono[pid] : [], i = d.indexOf(k);
+        if (i < 0) return "";
+        d.splice(i, 1);
+        if (S.pal[k] && --S.pal[k].n < 1) delete S.pal[k];
+        mudou();
+        return "";
+    }
+    // o organizador retira para todos; a vaga também volta para quem mandou
+    function retirar(k) { if (!S.pal[k]) return; delete S.pal[k]; Object.keys(S.dono).forEach(function (p) { S.dono[p] = S.dono[p].filter(function (x) { return x !== k; }); }); if (S.bloq.indexOf(k) < 0) S.bloq.push(k); mudou(); }
     function encerrar() { if (S.fase !== "aberta") return; S.fase = "fim"; S.fimEm = 0; mudou(); }
 
     function ligar(nova, tent) {
@@ -123,8 +173,8 @@
                     var velha = conns.get(pid); c.pid = pid; conns.set(pid, c);
                     if (velha && velha !== c) velha.close();
                     mandar(c, estadoPara(pid)); desenharSala();
-                } else if (d.t === "pal" && c.pid && typeof d.w === "string") {
-                    var erro = receberTexto(c.pid, d.w.slice(0, 400));
+                } else if ((d.t === "pal" || d.t === "tira") && c.pid && typeof d.w === "string") {
+                    var erro = d.t === "tira" ? excluir(c.pid, d.w.slice(0, 100)) : receberTexto(c.pid, d.w.slice(0, 400));
                     mandar(c, estadoPara(c.pid));
                     if (erro) mandar(c, { t: "nao", m: erro });
                 }
@@ -137,7 +187,7 @@
             if (peer !== p) return;
             if (e.type === "unavailable-id") {
                 p.destroy();
-                if (nova) { S.cod = codigo(); gravar(); desenharFixo(); ligar(true, 0); }
+                if (nova) { esquecer(S.cod); S.cod = codigo(); gravar(); desenharFixo(); ligar(true, 0); }
                 else if (tent < 20) { status("Reabrindo a sala…"); setTimeout(function () { if (S && peer === p) ligar(false, tent + 1); }, 3000); }
                 else status("Esta sala já está aberta em outra janela.");
             } else if (e.type === "browser-incompatible") status("Este navegador não permite criar salas. Use o Chrome, o Edge, o Firefox ou o Safari atualizado.");
@@ -147,7 +197,10 @@
     function codigo() { var a = new Uint8Array(5); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ALF[x % 32]; }).join(""); }
     function link() { return location.origin + location.pathname + "?sala=" + S.cod; }
 
+    // a tela da sala ocupa só o que sobra da janela
+    function caber() { $("telaSala").style.setProperty("--alt", Math.max(430, window.innerHeight - $("telaSala").getBoundingClientRect().top - window.scrollY - 12) + "px"); }
     function desenharFixo() {
+        history.replaceState(null, "", "?dono=" + S.cod); // recarregar volta para esta sala
         $("codSala").textContent = S.cod; $("linkSala").textContent = link().replace(/^https?:\/\//, ""); $("linkSala").href = link();
         var q = window.qrcode(0, "M"); q.addData(link()); q.make();
         $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
@@ -158,7 +211,7 @@
         $("nums").textContent = g + (g === 1 ? " pessoa" : " pessoas") + " na sala · " + tot + (tot === 1 ? " resposta" : " respostas") + " · " + n.length + (n.length === 1 ? " palavra" : " palavras");
         $("btnAbrirSala").hidden = S.fase === "aberta"; $("btnAbrirSala").textContent = S.fase === "fim" ? "Reabrir a sala" : "▶ Começar";
         $("btnEncerrar").hidden = S.fase !== "aberta"; $("btnMais").hidden = S.fase !== "aberta" || !S.fimEm;
-        ["btnPng", "btnCsv", "btnZerar"].forEach(function (b) { $(b).disabled = !n.length; });
+        ["btnSvg", "btnPng", "btnCsv", "btnZerar"].forEach(function (b) { $(b).disabled = !n.length; });
         desenharNuvem($("nuvem"), n, true);
         $("ranking").innerHTML = n.sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"); }).slice(0, 200).map(function (x) { return "<li><span>" + F.esc(x[0]) + "</span><b>" + x[1] + '</b><button type="button" data-w="' + F.esc(x[0]) + '" aria-label="Retirar ' + F.esc(x[0]) + '" title="Retirar da nuvem">&times;</button></li>'; }).join("");
         tempo();
@@ -174,7 +227,7 @@
 
     function criar(estado) {
         S = estado; conns.clear();
-        mostrar("telaSala"); desenharFixo(); desenharSala(); gravar();
+        mostrar("telaSala"); window.scrollTo(0, 0); caber(); desenharFixo(); desenharSala(); gravar();
         if (!window.Peer) { status("Não foi possível carregar a conexão. Verifique a internet e recarregue a página."); return; }
         ligar(estado.nova, 0); delete S.nova;
         try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) { /* sem suporte */ }
@@ -192,14 +245,22 @@
     $("btnEncerrar").addEventListener("click", encerrar);
     $("btnZerar").addEventListener("click", function () { if (confirm("Apagar todas as palavras e recomeçar com a mesma sala?")) { S.pal = Object.create(null); S.dono = Object.create(null); S.bloq = []; S.fase = "espera"; S.fimEm = 0; mudou(); } });
     $("btnFechar").addEventListener("click", function () {
-        if (!confirm("Fechar a sala? As palavras serão apagadas; baixe a imagem antes, se precisar.")) return;
-        conns.forEach(function (c) { mandar(c, { t: "tchau" }); });
-        var p = peer; peer = null; S = null; localStorage.removeItem("nuvem-sala");
+        if (!confirm("Fechar a sala para os participantes? Ela continua guardada em “Minhas salas”.")) return;
+        if (S.fase === "aberta") { S.fase = "fim"; S.fimEm = 0; }
+        gravar();
+        conns.forEach(function (c) { if (c.pid) mandar(c, estadoPara(c.pid)); mandar(c, { t: "tchau" }); });
+        var p = peer; peer = null; S = null; history.replaceState(null, "", location.pathname);
         setTimeout(function () { if (p) p.destroy(); }, 500);
-        mostrar("telaInicio"); $("continuar").hidden = true;
+        mostrar("telaInicio"); desenharSalas();
     });
-    $("btnPng").addEventListener("click", function () { png(lista(), S.pergunta); });
-    $("btnCsv").addEventListener("click", function () { F.baixar("\ufeffPalavra;Quantidade\r\n" + lista().sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return '"' + x[0].replace(/"/g, '""') + '";' + x[1]; }).join("\r\n") + "\r\n", "nuvem-de-palavras.csv", "text/csv;charset=utf-8"); });
+    $("btnPng").addEventListener("click", function () { png(lista(), S.pergunta, nomeArq()); });
+    $("btnSvg").addEventListener("click", function () { svg(lista(), S.pergunta, nomeArq()); });
+    $("listaSalas").addEventListener("click", function (e) {
+        var a = e.target.closest("[data-abre]"), x = e.target.closest("[data-exclui]");
+        if (a) reabrir(a.dataset.abre);
+        else if (x && confirm("Excluir a sala " + x.dataset.exclui + " e as palavras dela? Não dá para desfazer.")) { esquecer(x.dataset.exclui); desenharSalas(); }
+    });
+    $("btnCsv").addEventListener("click", function () { F.baixar("\ufeffPalavra;Quantidade\r\n" + lista().sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return '"' + x[0].replace(/"/g, '""') + '";' + x[1]; }).join("\r\n") + "\r\n", nomeArq() + ".csv", "text/csv;charset=utf-8"); });
     $("btnLink").addEventListener("click", function () { F.copiar(link(), "Link copiado"); });
     $("btnTela").addEventListener("click", function () { var p = $("telaSala"); if (document.fullscreenElement) document.exitFullscreen(); else if (p.requestFullscreen) p.requestFullscreen(); });
     $("ranking").addEventListener("click", function (e) { var b = e.target.closest("[data-w]"); if (b) retirar(chave(b.dataset.w)); });
@@ -213,7 +274,7 @@
     });
 
     // ------------------------------------------------------------ participante
-    var host = null, G = null, codG = "", limite = 0, tVolta = 0, pid = "", avisoAte = 0;
+    var host = null, G = null, codG = "", limite = 0, tVolta = 0, pid = "", avisoAte = 0, minhasH = "", fechouAjuda = false;
     function entrar(c) {
         codG = c; mostrar("telaEntrar"); $("codEntrou").textContent = c; $("formPal").hidden = true; msg("Entrando na sala…");
         if (!window.Peer) { msg("Não foi possível carregar a conexão. Verifique a internet e recarregue a página.", true); return; }
@@ -251,7 +312,11 @@
         $("pergG").textContent = String(G.pergunta || "");
         $("formPal").hidden = !pode;
         if (Date.now() >= avisoAte || G.fase !== "aberta") msg(G.fase === "espera" ? "Você entrou! Espere o organizador começar." : G.fase === "fim" ? "Tempo encerrado. Veja como ficou a nuvem!" : falta <= 0 ? "Pronto, você já mandou todas as suas palavras. ✔ A nuvem aparece aqui quando o tempo acabar." : falta === Infinity ? "A nuvem aparece aqui quando o tempo acabar." : falta === 1 ? "Você pode mandar mais 1 palavra. A nuvem aparece quando o tempo acabar." : "Você pode mandar " + (m.length ? "mais " : "") + falta + " palavras. A nuvem aparece quando o tempo acabar.");
-        $("minhas").innerHTML = m.map(function (w) { return "<li>" + F.esc(w) + "</li>"; }).join("");
+        var h = m.map(function (w) { return "<li><span>" + F.esc(w) + "</span>" + (G.fase === "aberta" ? '<button type="button" data-w="' + F.esc(w) + '" aria-label="Excluir ' + F.esc(w) + '" title="Excluir">&times;</button>' : "") + "</li>"; }).join("");
+        if (h !== minhasH) $("minhas").innerHTML = minhasH = h; // só quando muda: redesenhar no meio do toque perderia o clique
+        $("regraMax").textContent = G.max ? (G.max === 1 ? "Você pode mandar 1 palavra." : "Você pode mandar até " + G.max + " palavras.") : "Mande quantas palavras quiser.";
+        $("ajudaG").hidden = G.fase === "fim";
+        if (m.length && !fechouAjuda) { fechouAjuda = true; $("ajudaG").open = false; } // já aprendeu; reabre com um toque
         $("nuvemG").hidden = !Array.isArray(G.nuvem);
         if (Array.isArray(G.nuvem)) desenharNuvem($("nuvemG"), G.nuvem.filter(function (x) { return Array.isArray(x) && typeof x[0] === "string" && x[1] > 0; }).map(function (x) { return [x[0].slice(0, MAXC), +x[1]]; }), false);
         tempoG();
@@ -265,29 +330,30 @@
         if (!host || !host.open) { msg("Sem conexão com a sala. Tentando de novo…", true); voltar(); return; }
         host.send({ t: "pal", w: w }); $("palavra").value = ""; $("palavra").focus();
     });
+    $("minhas").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-w]"); if (!b) return;
+        avisoAte = 0;
+        if (!host || !host.open) { msg("Sem conexão com a sala. Tentando de novo…", true); voltar(); return; }
+        host.send({ t: "tira", w: b.dataset.w });
+    });
     $("formEntrar").addEventListener("submit", function (e) {
         e.preventDefault();
         var c = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (c.length !== 5) { F.toast("O código tem 5 letras ou números."); return; }
         history.replaceState(null, "", "?sala=" + c); entrar(c);
     });
-    $("btnSair").addEventListener("click", function () { codG = ""; if (peer) peer.destroy(); peer = host = G = null; history.replaceState(null, "", location.pathname); mostrar("telaInicio"); });
+    $("btnSair").addEventListener("click", function () { codG = ""; if (peer) peer.destroy(); peer = host = G = null; history.replaceState(null, "", location.pathname); mostrar("telaInicio"); desenharSalas(); });
 
     // ------------------------------------------------------------ início
     setInterval(function () { if (S) tempo(); else tempoG(); }, 250);
     var tr = 0;
-    window.addEventListener("resize", function () { clearTimeout(tr); tr = setTimeout(function () { if (S) desenharSala(); else if (G) desenharG(); }, 200); });
-    var param = new URLSearchParams(location.search).get("sala"), ant = F.ler("nuvem-sala", null);
-    if (param && /^[A-Z0-9]{5}$/i.test(param)) { $("codigo").value = param.toUpperCase(); entrar(param.toUpperCase()); }
-    else {
-        mostrar("telaInicio");
-        // sala de até 24 h atrás: recarregar a página volta direto se ela estava em uso
-        if (ant && ant.cod && Date.now() - ant.em < 86400000) {
-            ant.pal = Object.assign(Object.create(null), ant.pal); ant.dono = Object.assign(Object.create(null), ant.dono); delete ant.em;
-            $("continuar").hidden = false; $("contTxt").textContent = "Você tem uma sala aberta: " + ant.cod + " — “" + ant.pergunta + "”.";
-            $("btnContinuar").addEventListener("click", function () { $("continuar").hidden = true; criar(ant); });
-            var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
-            if (nav && nav.type === "reload") { $("continuar").hidden = true; criar(ant); }
-        }
-    }
+    window.addEventListener("resize", function () { clearTimeout(tr); tr = setTimeout(function () { if (S) { caber(); desenharSala(); } else if (G) desenharG(); }, 200); });
+    var antiga = F.ler("nuvem-sala", null); // versão anterior guardava uma sala só
+    if (antiga && antiga.cod && antiga.pal) { F.gravar(GUARDA + antiga.cod, antiga); localStorage.removeItem("nuvem-sala"); }
+    var url = new URLSearchParams(location.search), dono = url.get("dono"), param = url.get("sala") || dono;
+    if (dono && reabrir(dono)) { /* sala deste navegador */ }
+    else if (param && /^[A-Z0-9]{5}$/i.test(param)) { // inclui quem recebeu o endereço do organizador
+        param = param.toUpperCase(); $("codigo").value = param; if (dono) history.replaceState(null, "", "?sala=" + param);
+        entrar(param);
+    } else { mostrar("telaInicio"); desenharSalas(); }
 })();

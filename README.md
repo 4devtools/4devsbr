@@ -17,6 +17,11 @@ ferramentas/       Página da categoria (index.html) e as ferramentas:
   4mat/            Visualizador de JSON em árvore
   diff/            Comparador de textos (Meld / Beyond Compare / git diff)
   base64/          Base64 de texto e de imagem (codificar e decodificar)
+  listas/          Comparador de listas
+  pdf/             Editor de PDF e anonimizador com tarja preta (pdf.js e pdf-lib em pdf/lib)
+  csv/             Leitor de CSV (filtrar, ordenar, extrair, juntar)
+  sorteador/       Sorteador de nomes, números, pares, duplas e equipes
+  nuvem/           Nuvem de palavras ao vivo, em sala (PeerJS + QR Code)
 musica/            Categoria Música e Áudio (musica.css comum)
   afinador/        Afinador pelo microfone (cromático e por instrumento)
   metronomo/       Metrônomo (compassos, subdivisões, acentos, treino)
@@ -24,7 +29,8 @@ musica/            Categoria Música e Áudio (musica.css comum)
 jogos/             Jogos multijogador (kit comum em jogos/comum)
 mini-chat/         Chat P2P (PeerJS). Fora do portal e do sitemap (noindex):
                    acesso só por quem tem o link
-css/, js/          Estilos e scripts compartilhados do site
+css/, js/          Estilos e scripts compartilhados do site (ferramenta.css e
+                   ferramenta.js: base das ferramentas mais novas)
 ```
 
 Na raiz ficam a página inicial (`index.html`), as páginas institucionais

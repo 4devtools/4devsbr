@@ -10,7 +10,8 @@ a{color:var(--pri-d)}
 .brand span{color:var(--pri)}
 .topbar nav a{color:#dfe6ee;text-decoration:none;margin-left:18px;font-size:.95rem}
 .topbar nav a:hover{color:#fff}
-.hero{background:linear-gradient(135deg,var(--dark),#1a2a3a);color:#fff;padding:56px 0 48px;text-align:center}
+.hero{background:linear-gradient(135deg,var(--dark),#1a2a3a);color:#fff;padding:32px 0;min-height:226px;display:flex;align-items:center;text-align:center}
+.hero .wrap{width:100%}
 .hero h1{margin:0 0 12px;font-size:2.1rem}
 .hero p{margin:0 auto;max-width:680px;color:#cfd8e3;font-size:1.1rem}
 .btn{display:inline-block;background:var(--pri);color:#fff;text-decoration:none;padding:10px 22px;border-radius:6px;font-weight:600;margin-top:22px}
@@ -35,4 +36,4 @@ p code,li code{background:#eef2f7;padding:1px 5px;border-radius:4px}
 .site-footer a{color:#fff;margin-right:14px}
 .page{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:28px 32px;margin-top:10px}
 .page h1{color:var(--dark);margin-top:0}
-@media (max-width:600px){.hero h1{font-size:1.6rem}.topbar nav a{margin-left:0;margin-right:14px}.article,.page{padding:18px}}
+@media (max-width:600px){.hero{padding:24px 0;min-height:250px}.hero h1{font-size:1.6rem}.hero p{font-size:1rem}.topbar nav a{margin-left:0;margin-right:14px}.article,.page{padding:18px}}

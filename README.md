@@ -22,6 +22,7 @@ ferramentas/       Página da categoria (index.html) e as ferramentas:
   csv/             Leitor de CSV (filtrar, ordenar, extrair, juntar)
   sorteador/       Sorteador de nomes, números, pares, duplas e equipes
   nuvem/           Nuvem de palavras ao vivo, em sala (PeerJS + QR Code)
+  quiz/            Quiz ao vivo, em sala (PeerJS + QR Code)
 musica/            Categoria Música e Áudio (musica.css comum)
   afinador/        Afinador pelo microfone (cromático e por instrumento)
   metronomo/       Metrônomo (compassos, subdivisões, acentos, treino)

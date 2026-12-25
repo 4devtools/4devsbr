@@ -82,7 +82,7 @@
     function botoes() { $("btnDesfazer").disabled = !desfaz.length; $("btnRefazer").disabled = !refaz.length; var t = temTarja(); $("qualidade").hidden = !(t && algumaImagem()); $("btnBaixar").textContent = t ? "Baixar anonimizado" : "Baixar PDF"; }
     function ixDe(p) { return p.src ? prontos.get(p.src + ":" + p.idx) : null; }
     // páginas com tarja que vão virar imagem (para mostrar a escolha de qualidade)
-    function algumaImagem() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }) && (!p.src || (ixDe(p) && X.motivoImagem(p, ixDe(p)))); }); }
+    function algumaImagem() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }) && ($("tudoImg").checked || !p.src || (ixDe(p) && X.motivoImagem(p, ixDe(p)))); }); }
     function temTarja() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }); }); }
 
     // ------------------------------------------------------------ montagem das páginas
@@ -472,6 +472,14 @@
         var pg = { rot: r.giro, w: r.area.w, h: r.area.h }, a = desvirar(pg, q.x - 1, q.y - 1), b = desvirar(pg, q.x + q.w + 1, q.y + q.h + 1);
         return { x: Math.min(a[0], b[0]) + r.area.x, y: Math.min(a[1], b[1]) + r.area.y, w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
     }
+    // o que foi lido, palavra por palavra, em coordenadas da página (para a camada pesquisável)
+    function palavrasDe(p) {
+        var r = lidaDe(p); if (!r) return null;
+        var pg = { rot: r.giro, w: r.area.w, h: r.area.h }, m = new Map();
+        function vai(x, y) { var a = desvirar(pg, x, y); return [a[0] + r.area.x, a[1] + r.area.y]; }
+        r.ix.gs.forEach(function (g) { var w = m.get(g.pal); if (!w) m.set(g.pal, w = { t: "", x0: g.x0, y0: g.y0, y1: g.y1, b: g.oy }); w.t += g.u; w.x1 = g.x1; });
+        return { giro: r.giro, palavras: Array.from(m.values()).map(function (w) { var c = daLeitura(r, { x: w.x0 + 1, y: w.y0 + 1, w: w.x1 - w.x0 - 2, h: w.y1 - w.y0 - 2 }); return Object.assign(c, { t: w.t, p0: vai(w.x0, Math.min(w.b, w.y1)), p1: vai(w.x1, Math.min(w.b, w.y1)), alt: w.y1 - w.y0 }); }) };
+    }
     async function lerImagens() {
         if (ocupado) return;
         fecharTexto();
@@ -525,14 +533,14 @@
             });
             if (lido) linhas.forEach(function (l) {
                 l.o(lido.ix, l).forEach(function (hit) {
-                    var novas = B.caixas(lido.ix, hit).map(function (q) { return daLeitura(lido, q); }).filter(function (r) {
+                    var novas = B.caixas(lido.ix, hit).map(function (q) { var r = daLeitura(lido, q); r.c = q.n; return r; }).filter(function (r) {
                         return !p.objs.some(function (o) { var w = Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x), h = Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y); return o.auto && w > 0 && h > 0 && w * h > (o.ocr ? 0.98 : 0.6) * r.w * r.h; });
                     });
                     // já coberto por outro valor: aparece na lista, mas não soma no total
                     if (!novas.length) { if (!l.n) { l.n = l.rep = 1; l.pg.push(i); l.y = daLeitura(lido, B.caixas(lido.ix, hit)[0]).y; } return; }
                     l.n++; if (l.pg.indexOf(i) < 0) l.pg.push(i);
-                    // sem "n": a tarja é pintada, e a página vira imagem com a parte coberta já em preto
-                    novas.forEach(function (r) { if (l.y === undefined) l.y = r.y; p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1, ocr: 1 }); });
+                    // sem "n": apaga também desenho e pontos da imagem. "c" é o número de letras, para os █
+                    novas.forEach(function (r) { if (l.y === undefined) l.y = r.y; p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1, ocr: 1, c: r.c }); });
                 });
             });
         }
@@ -546,6 +554,7 @@
     function avisoPag(l, t, c) { return l.length ? '<p class="aviso ' + c + '">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + ": " + (l.length === 1 ? "página " : "páginas ") + t + "</p>" : ""; }
     function contarBusca() { $("resBusca").innerHTML = ""; }
     $("btnTarjar").addEventListener("click", aplicarTarjas);
+    $("tudoImg").addEventListener("change", botoes);
     $("btnTirarTarjas").addEventListener("click", function () { if (!temTarja()) return; marcar(); sel = null; pags.forEach(function (p) { p.objs = p.objs.filter(function (o) { return o.t !== "tarja"; }); }); montar(); contarBusca(); });
     $("resBusca").addEventListener("click", function (e) { var b = e.target.closest("[data-ir]"); if (b) irPara(+b.dataset.ir, +b.dataset.y); });
     $("btnLista").addEventListener("click", function () { $("arqLista").click(); });
@@ -558,11 +567,13 @@
         return an.filter(function (a) { return a.subtype === "Widget"; }).map(function (a) { var r = v.convertToViewportRectangle(a.rect); return { x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) }; });
     }
     function abrirPj(b) { return pdfjs.getDocument({ data: b.slice(), isEvalSupported: false, standardFontDataUrl: new URL("lib/standard_fonts/", document.baseURI).href, verbosity: 0 }).promise; }
+    // contorno do tamanho de uma letra quase todo debaixo de uma tarja pintada
+    function sobrouDesenho(cs, zs) { return cs.some(function (c) { return c.w < 45 && c.h < 45 && zs.some(function (z) { var w = Math.min(c.x + c.w, z.x + z.w) - Math.max(c.x, z.x), h = Math.min(c.y + c.h, z.y + z.h) - Math.max(c.y, z.y); return !z.justa && w > 0 && h > 0 && w * h > 0.6 * c.w * c.h; }); }); }
     // Gera e confere: reabre o arquivo pronto e procura letra debaixo de cada tarja. Página reprovada vira imagem.
     async function anonimizado(copia, passo) {
         var forcar = new Set(), vs = valores(), tp = tipos(), inteira = $("inteira").checked;
         for (var vez = 0; vez < 3; vez++) {
-            var r = await X.anonimizar(copia, docs, { pdfjs: pdfjs, abrir: abrirPj, dpi: +$("qualidade").value, desenhaPagina: function (p, e) { return completa(p, e, "print"); }, passo: passo, forcar: forcar });
+            var r = await X.anonimizar(copia, docs, { pdfjs: pdfjs, abrir: abrirPj, dpi: +$("qualidade").value, desenhaPagina: function (p, e) { return completa(p, e, "print"); }, passo: passo, forcar: forcar, tudoImagem: $("tudoImg").checked, lido: palavrasDe });
             $("esperaTxt").textContent = "Conferindo o arquivo…";
             var d = await abrirPj(r.bytes), ruins = 0, faltam = [];
             if (d.numPages !== copia.length) throw new Error("a conferência encontrou um número errado de páginas");
@@ -571,7 +582,7 @@
                 var gs = t.letras.filter(function (g) { return g.u.trim() && !/^\u2588+$/.test(g.u); });
                 // letras postas no editor sobre a área apagada não contam: são da camada nova
                 var zs = X.zonas({ objs: copia[i].objs.filter(function (o) { return o.t === "tarja"; }) });
-                if ((await pg.getAnnotations()).length || (img && t.todas.length) || (!img && (B.marcarZonas(gs, zs), gs.some(function (g) { return g.rem; })))) { if (img) throw new Error("a conferência encontrou texto numa página que virou imagem"); forcar.add(i); ruins++; continue; }
+                if ((await pg.getAnnotations()).length || (img && $("tudoImg").checked && t.todas.length) || (B.marcarZonas(gs, zs), gs.some(function (g) { return g.rem; })) || (!img && sobrouDesenho(t.curvas, zs))) { if (forcar.has(i)) throw new Error("a conferência encontrou texto numa página que virou imagem"); forcar.add(i); ruins++; continue; }
                 if (!img && (vs.length || tp.length)) { var ix = B.indice(gs); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ix, x).length; })) faltam.push(i + 1); }
                 pg.cleanup();
             }
@@ -583,10 +594,10 @@
         throw new Error("a conferência encontrou texto debaixo de uma tarja; o arquivo não foi baixado");
     }
     function relatorio(r) {
-        var por = {}, txt = { imagem: "a tarja cobre uma imagem", desenho: "a tarja cobre um desenho", objeto: "a tarja cobre algo colocado no editor", camada: "o PDF tem camadas ocultas", estrutura: "o conteúdo não pôde ser reescrito com segurança" };
+        var por = {}, txt = { imagem: "a imagem coberta tem um formato que não pode ser alterado por dentro", desenho: "a tarja cobre só parte de um desenho que não dá para separar", pedido: "você pediu todas as páginas em imagem", objeto: "a tarja cobre algo colocado no editor", camada: "o PDF tem camadas ocultas", estrutura: "o conteúdo não pôde ser reescrito com segurança" };
         r.imagens.forEach(function (m, i) { (por[m] = por[m] || []).push(i + 1); });
         var n = pags.length - r.imagens.size;
-        $("resBusca").innerHTML = '<p class="aviso ok"><b>Arquivo baixado e conferido.</b> ' + (n ? "O texto coberto foi apagado e trocado por █. " + (n === 1 ? "1 página continua" : n + " páginas continuam") + " em texto, para pesquisar e copiar." : "Não há texto nele.") + "</p>" + Object.keys(por).map(function (m) { var l = por[m]; return '<p class="aviso">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + (l.length === 1 ? " virou imagem" : " viraram imagem") + ": " + txt[m] + ".</p>"; }).join("") +
+        $("resBusca").innerHTML = '<p class="aviso ok"><b>Arquivo baixado e conferido.</b> ' + "O que estava coberto foi apagado e trocado por █." + (n === pags.length ? " As páginas continuam as originais." : n ? " " + (n === 1 ? "1 página continua a original." : n + " páginas continuam as originais.") : "") + (pags.some(lidaDe) && !$("tudoImg").checked ? " As páginas lidas por OCR agora podem ser pesquisadas; o texto copiado delas pode ter erros de leitura." : "") + "</p>" + Object.keys(por).map(function (m) { var l = por[m]; return '<p class="aviso">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + (l.length === 1 ? " virou imagem" : " viraram imagem") + ": " + txt[m] + ".</p>"; }).join("") +
             avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. Confira se não há dados dentro delas.", "alerta");
         F.toast("Pronto! O texto coberto foi removido do arquivo.");
     }

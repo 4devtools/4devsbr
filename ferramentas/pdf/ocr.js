@@ -63,8 +63,35 @@
         return gs;
     }
 
+    // Apaga as linhas de tabelas e molduras: o Tesseract toma a caixa por uma figura e pula o texto de dentro.
+    // Linha é um traço contínuo com mais de 25 pontos de comprimento e até 4 de espessura; letra não chega a isso.
+    function semLinhas(c, e) {
+        var W = c.width, H = c.height, x = c.getContext("2d"), im = x.getImageData(0, 0, W, H), d = new Uint32Array(im.data.buffer), px = im.data, n = W * H, esc = new Uint8Array(n), min = Math.round(25 * e), esp = Math.ceil(4 * e), i, achou = false;
+        for (i = 0; i < n; i++) esc[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11 < 150 ? 1 : 0;
+        // A: passo ao longo da linha; B: passo atravessado
+        function direcao(nA, nB, A, B) {
+            var m = new Uint8Array(n), a, b, i0, k;
+            for (b = 0; b < nB; b++) for (a = 0; a < nA; a++) {
+                if (!esc[b * B + a * A]) continue;
+                i0 = a; while (a < nA && esc[b * B + a * A]) a++;
+                if (a - i0 >= min) for (k = i0; k < a; k++) m[b * B + k * A] = 1;
+            }
+            for (a = 0; a < nA; a++) for (b = 0; b < nB; b++) {
+                if (!m[b * B + a * A]) continue;
+                i0 = b; while (b < nB && m[b * B + a * A]) b++;
+                if (b - i0 > esp) continue;
+                achou = true;
+                var cor = i0 > 2 ? d[(i0 - 3) * B + a * A] : 0xffffffff, fundo = i0 > 2 && !esc[(i0 - 3) * B + a * A] ? cor : 0xffffffff;
+                for (k = Math.max(0, i0 - 1); k < Math.min(nB, b + 1); k++) d[k * B + a * A] = fundo;
+            }
+        }
+        direcao(W, H, 1, W); direcao(H, W, W, 1);
+        if (achou) x.putImageData(im, 0, 0);
+    }
+
     // canvas da página (ou de um pedaço) na escala e -> { ix, giro }. Página deitada ou de ponta-cabeça é tentada nos outros sentidos.
     async function ler(w, canvas, e, giro) {
+        semLinhas(canvas, e);
         var melhor = null, giros = [giro, (giro + 90) % 360, (giro + 270) % 360, (giro + 180) % 360];
         for (var k = 0; k < 4; k++) {
             var r = (await w.recognize(girar(canvas, giros[k]), {}, { text: true, blocks: true })).data;

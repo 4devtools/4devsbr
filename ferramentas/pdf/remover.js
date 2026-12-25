@@ -8,12 +8,16 @@
  *
  * g.rem = 1: troca por █, um por letra, ocupando o mesmo espaço. g.rem = 2: só apaga.
  *
+ * Desenhos: com cfg.vet, cada contorno (subcaminho) coberto por uma tarja sai do caminho. É assim que somem as letras
+ * convertidas em desenho. Se um desenho grande só está em parte debaixo da tarja, não dá para separar: erro "desenho".
+ * Imagens: com cfg.img, a imagem coberta vira um pedido em cfg.pedidos, para imagens.js pintar os pontos dela.
+ *
  * Também saem: anotações (viram conteúdo da página, para serem limpas do mesmo jeito), textos alternativos
  * das marcações (ActualText), recursos não usados, metadados, favoritos, anexos e formulário.
  */
 (function (root) {
     "use strict";
-    var BLOCO = "b", L = null;
+    var L = null;
     function N(s) { return L.PDFName.of(s); }
     function latin(b) { var s = "", i; for (i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; }
     function bytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
@@ -95,8 +99,43 @@
         throw new Error("imagem sem fim");
     };
 
+    // ------------------------------------------------------------ geometria (coordenadas da tela, como em busca.js)
+    function mul(m, n) { return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]; }
+    function pt(m, x, y) { return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
+    function caixaDe(ps) { var b = [Infinity, Infinity, -Infinity, -Infinity]; ps.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); return b; }
+    function encosta(b, z, f) { return Math.min(b[2], z.x + z.w) - Math.max(b[0], z.x) > f && Math.min(b[3], z.y + z.h) - Math.max(b[1], z.y) > f; }
+    function parte(a0, a1, b0, b1) { return a1 - a0 < 0.05 ? (a0 >= b0 && a0 <= b1 ? 1 : 0) : Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (a1 - a0); }
+    // o segmento passa por dentro da zona, encolhida em 1 ponto?
+    function cruza(p, q, z) {
+        var t0 = 0, t1 = 1, d = [q[0] - p[0], q[1] - p[1]], lim = [[z.x + 1, z.x + z.w - 1], [z.y + 1, z.y + z.h - 1]];
+        for (var k = 0; k < 2; k++) {
+            if (lim[k][1] <= lim[k][0]) return false;
+            if (Math.abs(d[k]) < 1e-9) { if (p[k] < lim[k][0] || p[k] > lim[k][1]) return false; continue; }
+            var a = (lim[k][0] - p[k]) / d[k], b = (lim[k][1] - p[k]) / d[k];
+            t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+        }
+        return t0 <= t1;
+    }
+    var LETRA = 45; // contorno até este tamanho, em pontos, é tratado como letra
+    // o contorno deve sair? Erro "desenho" se é grande e só parte dele está debaixo da tarja
+    function coberto(c, zonas) {
+        var b = c.b, w = b[2] - b[0], h = b[3] - b[1], letra = w <= LETRA && h <= LETRA, reto = c.ps.length <= 5 && !c.curva && c.ps.every(function (p, i) { var q = c.ps[(i + 1) % c.ps.length]; return Math.abs(p[0] - q[0]) < 0.05 || Math.abs(p[1] - q[1]) < 0.05; });
+        return zonas.some(function (z) {
+            var fx = parte(b[0], b[2], z.x, z.x + z.w), fy = parte(b[1], b[3], z.y, z.y + z.h);
+            if (!fx || !fy) return false;
+            if (letra) return fx >= 0.2 && fy >= 0.35;
+            if (fx > 0.8 && fy > 0.8) return true;
+            // fundo e linha de tabela: não guardam informação e continuam
+            if (reto || c.ps.length === 2) return false;
+            for (var i = 1; i < c.ps.length; i++) if (cruza(c.ps[i - 1], c.ps[i], z)) throw new Error("desenho");
+            if (cruza(c.ps[c.ps.length - 1], c.ps[0], z)) throw new Error("desenho");
+            return false;
+        });
+    }
+
     // ------------------------------------------------------------ fonte com o bloco (tipo 3: um retângulo que vale U+2588)
     function fonteBloco(doc) {
+        L = root.PDFLib;
         if (doc.blocoRef) return doc.blocoRef;
         var c = doc.context;
         var proc = c.register(c.flateStream("1000 0 d0 0 g 35 -235 930 1160 re f"));
@@ -107,8 +146,10 @@
     // ------------------------------------------------------------ reescrita
     // R: resultado de PdfBusca.letras para esta página, com g.rem marcado
     // oculta: o PDF tem camada escondida; página que usa camadas não pode ser reescrita (o oculto apareceria)
-    function limparPagina(doc, page, R, oculta) {
+    // cfg: { vet: zonas para desenhos, img: zonas para imagens, pedidos: [] } (opcional)
+    function limparPagina(doc, page, R, oculta, cfg) {
         L = root.PDFLib;
+        cfg = cfg || { vet: [], img: [], pedidos: [] };
         var c = doc.context, nOp = 0, exige = R.todas.some(function (g) { return g.rem; }), memo = new Map();
 
         function temTexto(st) { return /\b(Tj|TJ)\b|['"]\s/.test(decodificar(st)); }
@@ -118,6 +159,40 @@
             var usa = { Font: {}, XObject: {}, ExtGState: {}, Pattern: {} }, precisaBloco = false;
             function rec(cat, nome) { var d = res && dic(res.lookup(N(cat))); return d ? { bruto: d.get(N(nome)), v: d.lookup(N(nome)) } : { v: null }; }
             st = Object.assign({}, st, { aqui: false });
+
+            var cam = null, corte = false;
+            function solta() { var o = cam ? cam.map(function (c) { return c.txt; }).join("") : ""; cam = null; return o; }
+            function passo(nome, nums, txt) {
+                if (!cam) cam = [];
+                var c = cam[cam.length - 1], i;
+                if (nome === "re") { var x = nums[0], y = nums[1], w = nums[2], h = nums[3]; cam.push({ txt: txt, ps: [pt(st.cm, x, y), pt(st.cm, x + w, y), pt(st.cm, x + w, y + h), pt(st.cm, x, y + h)] }); return; }
+                if (nome === "m" || !c) { c = { txt: "", ps: [] }; cam.push(c); }
+                c.txt += txt;
+                if (nums.length < 4) { if (nums.length > 1) c.ps.push(c.fim = pt(st.cm, nums[0], nums[1])); return; }
+                // curva: pontos sobre ela, porque os de controle ficam fora do desenho
+                var q = []; for (i = 0; i + 1 < nums.length; i += 2) q.push(pt(st.cm, nums[i], nums[i + 1]));
+                var p0 = c.fim || q[0], p1 = nome === "v" ? p0 : q[0], p2 = nome === "c" ? q[1] : nome === "v" ? q[0] : q[1], p3 = q[q.length - 1];
+                for (i = 1; i <= 8; i++) { var t = i / 8, v = 1 - t, k = [v * v * v, 3 * v * v * t, 3 * v * t * t, t * t * t]; c.ps.push([k[0] * p0[0] + k[1] * p1[0] + k[2] * p2[0] + k[3] * p3[0], k[0] * p0[1] + k[1] * p1[1] + k[2] * p2[1] + k[3] * p3[1]]); }
+                c.fim = p3; c.curva = true;
+            }
+            // devolve o caminho sem os contornos cobertos
+            function pinta(op, txt) {
+                var cs = cam.filter(function (c) { if (c.ps.length) c.b = caixaDe(c.ps); return c.ps.length; }), sai, eraCorte = corte;
+                corte = false;
+                if (!cs.some(function (c) { return cfg.vet.some(function (z) { return encosta(c.b, z, -0.05); }); })) return solta() + (eraCorte ? eraCorte + "\n" : "") + txt;
+                if (op !== "n" && (st.mascara || st.padrao) && cs.some(function (c) { return cfg.vet.some(function (z) { return encosta(c.b, z, 0.5); }); })) throw new Error("desenho");
+                sai = cs.filter(function (c) { return coberto(c, cfg.vet); });
+                if (eraCorte || op === "n") { // recorte em forma de letra: o desenho está no que passa por ele
+                    if (sai.some(function (c) { return c.curva || c.ps.length > 5; })) throw new Error("desenho");
+                    return solta() + (eraCorte ? eraCorte + "\n" : "") + txt;
+                }
+                if (!sai.length) return solta() + txt;
+                mexeu = true;
+                // miolo das letras (o, a, e) vai junto com o contorno de fora
+                var fica = cs.filter(function (c) { return sai.indexOf(c) < 0 && !sai.some(function (d) { return c.b[0] >= d.b[0] - 0.1 && c.b[1] >= d.b[1] - 0.1 && c.b[2] <= d.b[2] + 0.1 && c.b[3] <= d.b[3] + 0.1; }); });
+                cam = null;
+                return fica.length ? fica.map(function (c) { return c.txt; }).join("") + txt : "";
+            }
 
             function mostra(partes) {
                 var recs = R.ops[nOp++];
@@ -167,8 +242,19 @@
             while ((t = lt.prox())) {
                 if (ini < 0) ini = t.a;
                 if (t.t !== "op") { ops.push(t); continue; }
-                var a = ops, u = a[a.length - 1], novo = null, r, f;
+                var a = ops, u = a[a.length - 1], novo = null, r, f, cru = s.slice(ini, lt.i) + "\n";
+                if (cfg.vet.length) {
+                    if (/^(m|l|c|v|y|h|re)$/.test(t.v)) { passo(t.v, a.map(function (x) { return +x.v || 0; }), cru); ops = []; ini = -1; continue; }
+                    if (cam && /^W\*?$/.test(t.v)) { corte = t.v; ops = []; ini = -1; continue; }
+                    if (cam && /^(f|F|f\*|S|s|B|B\*|b|b\*|n)$/.test(t.v)) { out.push(pinta(t.v, cru)); ops = []; ini = -1; continue; }
+                    if (cam) { // operação estranha no meio de um caminho: não mexe, a não ser que esteja debaixo de tarja
+                        if (cam.some(function (c) { return c.ps.length && cfg.vet.some(function (z) { return encosta(caixaDe(c.ps), z, 0); }); })) throw new Error("desenho");
+                        out.push(solta() + (corte ? corte + "\n" : "")); corte = false;
+                    }
+                }
                 switch (t.v) {
+                    case "cm": if (a.length > 5) st.cm = mul(st.cm, a.slice(-6).map(function (x) { return x.v; })); break;
+                    case "g": case "rg": case "k": case "cs": case "sc": st.padrao = false; break;
                     case "q": pilha.push(Object.assign({}, st)); break;
                     case "Q": if (pilha.length) st = pilha.pop(); break;
                     case "Tf":
@@ -181,20 +267,24 @@
                     case "Tr": if (u) st.tr = u.v; break;
                     case "gs":
                         if (!u) break; usa.ExtGState[u.v] = 1; f = dic(rec("ExtGState", u.v).v);
-                        if (f) { if (f.has(N("Font")) && exige) throw new Error("fonte no estado gráfico"); r = dic(f.lookup(N("SMask"))); if (r && r.lookup(N("G")) && temTexto(r.lookup(N("G")))) throw new Error("máscara com texto"); }
+                        if (f) { if (f.has(N("Font")) && exige) throw new Error("fonte no estado gráfico"); r = dic(f.lookup(N("SMask"))); if (r && r.lookup(N("G")) && temTexto(r.lookup(N("G")))) throw new Error("máscara com texto"); if (f.has(N("SMask"))) st.mascara = !!r; }
                         break;
                     case "scn": case "SCN":
-                        if (u && u.t === "nome") { usa.Pattern[u.v] = 1; f = rec("Pattern", u.v).v; if (f && !(f instanceof L.PDFDict) && temTexto(f)) throw new Error("padrão com texto"); }
+                        if (t.v === "scn") st.padrao = false;
+                        if (u && u.t === "nome") { usa.Pattern[u.v] = 1; f = rec("Pattern", u.v).v; if (f && !(f instanceof L.PDFDict) && temTexto(f)) throw new Error("padrão com texto"); st.padrao = !!f && !(f instanceof L.PDFDict); }
                         break;
                     case "BDC": if (oculta && a[0] && a[0].v === "OC") throw new Error("camada"); novo = (a[0] ? s.slice(a[0].a, a[0].b) : "/Span") + " BMC\n"; break;
                     case "DP": novo = ""; break;
-                    case "BI": lt.imagem(); break;
+                    case "BI":
+                        lt.imagem(); r = caixaDe([pt(st.cm, 0, 0), pt(st.cm, 1, 0), pt(st.cm, 0, 1), pt(st.cm, 1, 1)]);
+                        if (cfg.img.some(function (z) { return encosta(r, z, 0.3); })) throw new Error("imagem");
+                        break;
                     case "Do":
                         if (!u) break; r = rec("XObject", u.v); f = dic(r.v);
                         if (!f) { novo = ""; break; }
                         if (oculta && f.has(N("OC"))) throw new Error("camada");
                         if (nomeDe(f.lookup(N("Subtype"))) === "Form") {
-                            var rf = dic(f.lookup(N("Resources"))) || res, z = fluxo(decodificar(r.v), rf, st, prof + 1), ch = String(r.bruto), nr = !z.mexeu && memo.get(ch);
+                            var rf = dic(f.lookup(N("Resources"))) || res, mt = f.lookup(N("Matrix")), z = fluxo(decodificar(r.v), rf, mt ? Object.assign({}, st, { cm: mul(st.cm, mt.asArray().map(function (x) { return c.lookup(x).asNumber(); })) }) : st, prof + 1), ch = String(r.bruto), nr = !z.mexeu && memo.get(ch);
                             if (!nr) {
                                 var d = { Type: "XObject", Subtype: "Form", Resources: z.res };
                                 ["BBox", "Matrix", "Group"].forEach(function (x) { if (f.has(N(x))) d[x] = f.get(N(x)); });
@@ -204,7 +294,12 @@
                             var nn = "F4X" + (++fluxo.n); usa.XObject[nn] = nr; novo = "/" + nn + " Do\n"; if (z && z.mexeu) mexeu = true;
                         } else {
                             ["Metadata", "PieceInfo", "OPI", "Alternates", "StructParent", "OC", "ID"].forEach(function (x) { f.delete(N(x)); });
-                            usa.XObject[u.v] = r.bruto;
+                            var bi = caixaDe([pt(st.cm, 0, 0), pt(st.cm, 1, 0), pt(st.cm, 0, 1), pt(st.cm, 1, 1)]), zi = cfg.img.filter(function (z) { return encosta(bi, z, 0.3); });
+                            if (zi.length) {
+                                if (st.mascara) throw new Error("imagem");
+                                var ni = "F4X" + (++fluxo.n), ri = c.nextRef();
+                                cfg.pedidos.push({ ref: ri, img: r.v, cm: st.cm, zonas: zi }); usa.XObject[ni] = ri; novo = "/" + ni + " Do\n"; mexeu = true;
+                            } else usa.XObject[u.v] = r.bruto;
                         }
                         break;
                     case "Tj": if (u) novo = mostra([u]); break;
@@ -215,6 +310,7 @@
                 out.push(novo === null ? s.slice(ini, lt.i) + "\n" : novo);
                 ops = []; ini = -1;
             }
+            if (cam) out.push(solta());
             // recursos só com o que foi usado
             var nres = c.obj({});
             if (res) ["ColorSpace", "Shading"].forEach(function (x) { if (res.has(N(x))) nres.set(N(x), res.get(N(x))); });
@@ -230,7 +326,7 @@
 
         var ct = page.node.Contents(), partes = [];
         if (ct instanceof L.PDFArray) for (var i = 0; i < ct.size(); i++) partes.push(decodificar(ct.lookup(i))); else if (ct) partes.push(decodificar(ct));
-        var z = fluxo(partes.join("\n"), page.node.Resources(), { tc: 0, tw: 0, tz: 100, tr: 0, tam: 0, fonte: "", duplo: false }, 0);
+        var z = fluxo(partes.join("\n"), page.node.Resources(), { tc: 0, tw: 0, tz: 100, tr: 0, tam: 0, fonte: "", duplo: false, cm: R.vt, padrao: false, mascara: false }, 0);
         if (exige && nOp !== R.ops.length) throw new Error("leituras diferentes");
         page.node.set(N("Contents"), c.register(c.flateStream(bytes(z.s))));
         page.node.set(N("Resources"), z.res);
@@ -275,5 +371,5 @@
         return tudo;
     }
 
-    root.PdfRemover = { limparPagina: limparPagina, achatar: achatar, BLOCO: BLOCO };
+    root.PdfRemover = { limparPagina: limparPagina, achatar: achatar, fonteBloco: fonteBloco };
 })(window);

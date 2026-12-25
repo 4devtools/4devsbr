@@ -3,7 +3,7 @@
 Página: https://4devsbr.com.br/ferramentas/nuvem/ (convite: `?sala=CODIGO`)
 
 - `nuvem.js`: sala (PeerJS), telas do organizador e do participante.
-- `nuvem-layout.js`: posição das palavras (espiral, sem sobrepor). O resultado é sempre igual para as mesmas palavras.
+- `nuvem-layout.js`: posição das palavras, encaixadas pelo contorno das letras. O resultado é igual para as mesmas palavras no mesmo aparelho.
 - `/js/lib/qrcode.js`: QR Code (qrcode-generator 1.4.4, MIT).
 
 ## Regras

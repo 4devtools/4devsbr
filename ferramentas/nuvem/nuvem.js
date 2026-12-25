@@ -15,6 +15,7 @@
     var F = window.Fer, $ = F.$, PREFIXO = "4devsbr-nuvem-", ALF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", MAXC = 45, MAX_GENTE = 200;
     var CORES = ["#7a1fa2", "#0b6fa4", "#b3261e", "#1b7a43", "#a34a00", "#303f9f", "#ad1457"];
     var FONTE = '"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    var BASE = window.nuvemLayout.BASE;
     var peer = null, S = null, conns = new Map();
     var ctx = document.createElement("canvas").getContext("2d");
     function medir(t, tam) { ctx.font = "700 " + tam + "px " + FONTE; return ctx.measureText(t).width; }
@@ -44,17 +45,26 @@
     function relogio(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s %= 60; return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s; }
 
     // ------------------------------------------------------------ desenho da nuvem
+    var tNuvem = 0, custo = 0;
     function desenharNuvem(el, pal, clicavel) {
-        var L = window.nuvemLayout(pal, medir, Math.max(0.8, Math.min(2.6, el.clientWidth / (el.clientHeight || 1))));
+        var chaveN = JSON.stringify([pal, el.clientWidth, el.clientHeight]);
+        clearTimeout(tNuvem);
+        if (el.dataset.feito === chaveN) return; // nada mudou (alguém entrou na sala, por exemplo)
+        // nuvem grande chegando em rajada: junta as mudanças em vez de travar a tela
+        if (custo > 60 && el.dataset.feito) { tNuvem = setTimeout(function () { custo = 0; desenharNuvem(el, pal, clicavel); }, custo * 2); return; }
+        var ini = performance.now();
+        el.dataset.feito = chaveN;
+        var L = window.nuvemLayout(pal, FONTE, Math.max(0.8, Math.min(2.6, el.clientWidth / (el.clientHeight || 1))));
         // área mínima: com poucas palavras elas não ficam gigantes
         var mw = Math.max(L.w, 460), mh = Math.max(L.h, 260); L.x -= (mw - L.w) / 2; L.y -= (mh - L.h) / 2; L.w = mw; L.h = mh;
         el.innerHTML = pal.length ? '<svg viewBox="' + [L.x, L.y, L.w, L.h].map(function (v) { return v.toFixed(1); }).join(" ") + '" role="img" aria-label="Nuvem com ' + pal.length + ' palavras">' + L.itens.map(function (i) {
-            return '<text x="0" y="0" transform="translate(' + i.x.toFixed(1) + " " + i.y.toFixed(1) + ")" + (i.vert ? " rotate(-90)" : "") + '" text-anchor="middle" dominant-baseline="central" font-size="' + i.tam + '" fill="' + CORES[i.cor] + '"' + (clicavel ? ' class="cl" data-w="' + F.esc(i.t) + '"' : "") + ">" + F.esc(i.t) + "<title>" + F.esc(i.t) + ": " + i.n + "</title></text>";
+            return '<text transform="translate(' + i.x.toFixed(1) + " " + i.y.toFixed(1) + ")" + (i.vert ? " rotate(-90)" : "") + '" y="' + (BASE * i.tam).toFixed(1) + '" text-anchor="middle" font-size="' + i.tam + '" fill="' + CORES[i.cor] + '"' + (clicavel ? ' class="cl" data-w="' + F.esc(i.t) + '"' : "") + ">" + F.esc(i.t) + "<title>" + F.esc(i.t) + ": " + i.n + "</title></text>";
         }).join("") + "</svg>" : '<p class="nv-nada">As palavras aparecem aqui.</p>';
+        custo = performance.now() - ini;
     }
     // imagem de 1600 x 900: título e palavras encaixadas; serve para o PNG e o SVG
     function arte(pal, titulo) {
-        var L = window.nuvemLayout(pal, medir, 1.8), W = 1600, H = 900, topo = titulo ? 90 : 30, e = Math.min((W - 60) / L.w, (H - topo - 30) / L.h, 4);
+        var L = window.nuvemLayout(pal, FONTE, 1.8), W = 1600, H = 900, topo = titulo ? 90 : 30, e = Math.min((W - 60) / L.w, (H - topo - 30) / L.h, 4);
         return { L: L, W: W, H: H, e: e, x: W / 2 - (L.x + L.w / 2) * e, y: topo + (H - topo - 30) / 2 - (L.y + L.h / 2) * e };
     }
     function png(pal, titulo, nome) {
@@ -62,15 +72,15 @@
         c.width = a.W * 2; c.height = a.H * 2; g.scale(2, 2);
         g.fillStyle = "#fff"; g.fillRect(0, 0, a.W, a.H); g.textAlign = "center"; g.textBaseline = "middle";
         if (titulo) { g.fillStyle = "#3b1650"; g.font = "700 38px " + FONTE; g.fillText(titulo, a.W / 2, 50, a.W - 80); }
-        g.translate(a.x, a.y); g.scale(a.e, a.e);
-        a.L.itens.forEach(function (i) { g.save(); g.translate(i.x, i.y); if (i.vert) g.rotate(-Math.PI / 2); g.fillStyle = CORES[i.cor]; g.font = "700 " + i.tam + "px " + FONTE; g.fillText(i.t, 0, 0); g.restore(); });
+        g.textBaseline = "alphabetic"; g.translate(a.x, a.y); g.scale(a.e, a.e);
+        a.L.itens.forEach(function (i) { g.save(); g.translate(i.x, i.y); if (i.vert) g.rotate(-Math.PI / 2); g.fillStyle = CORES[i.cor]; g.font = "700 " + i.tam + "px " + FONTE; g.fillText(i.t, 0, BASE * i.tam); g.restore(); });
         c.toBlob(function (b) { F.baixar(b, nome + ".png"); });
     }
     // SVG com fundo transparente. A largura de cada palavra vai gravada (textLength): noutro aparelho a fonte pode mudar, sem sobrepor.
     // Sem dominant-baseline, que Inkscape, Word e PowerPoint ignoram: a altura é acertada no y.
     function svg(pal, titulo, nome) {
         var a = arte(pal, titulo), v = function (x) { return String(+x.toFixed(2)); };
-        function txt(t, tam, larg, extra) { return "<text " + extra + ' y="' + v(tam * 0.35) + '" font-size="' + v(tam) + '" textLength="' + v(larg) + '" lengthAdjust="spacingAndGlyphs">' + F.esc(t) + "</text>\n"; }
+        function txt(t, tam, larg, extra) { return "<text " + extra + ' y="' + v(tam * BASE) + '" font-size="' + v(tam) + '" textLength="' + v(larg) + '" lengthAdjust="spacingAndGlyphs">' + F.esc(t) + "</text>\n"; }
         var s = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + a.W + '" height="' + a.H + '" viewBox="0 0 ' + a.W + " " + a.H + '" font-family="' + F.esc(FONTE.replace(/"/g, "'")) + '" font-weight="700" text-anchor="middle">\n';
         if (titulo) { var tt = Math.min(38, 38 * (a.W - 80) / medir(titulo, 38)); s += txt(titulo, tt, medir(titulo, tt), 'transform="translate(' + a.W / 2 + ' 50)" fill="#3b1650"'); }
         a.L.itens.forEach(function (i) { s += txt(i.t, i.tam * a.e, medir(i.t, i.tam) * a.e, 'transform="translate(' + v(a.x + i.x * a.e) + " " + v(a.y + i.y * a.e) + ")" + (i.vert ? " rotate(-90)" : "") + '" fill="' + CORES[i.cor] + '"'); });

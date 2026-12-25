@@ -33,4 +33,6 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - Coordenadas dos objetos: página na escala 1, com a rotação original e sem a feita no editor (`rot`). Textos e imagens têm `g` para entrarem em pé numa página girada.
 - Letras fora do WinAnsi (emoji, grego, cirílico) vão como imagem no PDF editado.
 
+- **Sem anúncios nesta página:** o script do AdSense rodaria na mesma página dos documentos. Não coloque `adsbygoogle.js` nem `/js/ads.js` aqui.
+
 Nada é gravado no navegador nem enviado.

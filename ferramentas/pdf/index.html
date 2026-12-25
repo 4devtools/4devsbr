@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR</title>
+    <meta name="description" content="Edite PDF online: altere textos, insira imagens, assinatura, destaques e desenhos, junte, gire e reordene páginas. Anonimize dados com tarja preta: informe a lista de valores e eles são removidos de verdade. O arquivo não sai do navegador.">
+    <meta name="keywords" content="editor de pdf, editar pdf online, anonimizar pdf, tarja preta pdf, ocultar dados pdf, censurar pdf, lgpd pdf, juntar pdf, assinar pdf, girar pdf, remover página pdf, redação de pdf">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/pdf/">
+    <meta property="og:title" content="Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR">
+    <meta property="og:description" content="Edite páginas e textos do PDF e cubra dados com tarja preta, sem enviar o arquivo para servidores.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/pdf/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="pdf.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Editor de PDF e anonimizador</h1>
+        <p class="sub">Altere textos, assine, junte e organize páginas, ou cubra dados com tarja preta. O arquivo não sai do seu aparelho.</p>
+        <input type="file" id="arquivo" accept=".pdf,application/pdf,image/*" multiple hidden><input type="file" id="arqImg" accept="image/*" hidden><input type="file" id="arqLista" accept=".txt,.csv,text/*" hidden>
+
+        <div id="inicio">
+            <div class="zona" data-abrir role="button" tabindex="0"><b>Clique para escolher um PDF</b>ou arraste para cá. Dá para abrir vários PDFs e imagens de uma vez, e eles são juntados.
+                <ul><li>✏️ Editar textos</li><li>⬛ Tarja preta em dados</li><li>🖊️ Assinar</li><li>🖼️ Inserir imagens</li><li>📑 Juntar, girar e reordenar</li></ul></div>
+        </div>
+
+        <div id="editor" hidden>
+            <div class="pd-barra" role="toolbar" aria-label="Ferramentas">
+                <button type="button" class="tb" data-fer="sel">Selecionar</button>
+                <button type="button" class="tb" data-fer="editar">Editar texto</button>
+                <button type="button" class="tb" data-fer="texto">+ Texto</button>
+                <button type="button" class="tb" id="btnImagem">Imagem</button>
+                <button type="button" class="tb" id="btnAssinar">Assinar</button>
+                <button type="button" class="tb" data-fer="caneta">Caneta</button>
+                <button type="button" class="tb" data-fer="marca">Marca-texto</button>
+                <button type="button" class="tb" data-fer="ret">Retângulo</button>
+                <button type="button" class="tb" data-fer="cobre">Apagar</button>
+                <button type="button" class="tb tarja" data-fer="tarja">Tarja preta</button>
+                <span class="sep"></span>
+                <button type="button" class="tb" id="btnDesfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button type="button" class="tb" id="btnRefazer" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
+                <button type="button" class="tb" id="zMenos" aria-label="Diminuir o zoom">−</button><button type="button" class="tb" id="zoomTxt" title="Ajustar à largura">100%</button><button type="button" class="tb" id="zMais" aria-label="Aumentar o zoom">+</button>
+                <span class="fim">
+                    <select id="qualidade" aria-label="Qualidade do PDF anonimizado" hidden><option value="150">Arquivo menor</option><option value="200" selected>Qualidade boa</option><option value="300">Qualidade alta</option></select>
+                    <button type="button" class="tb pri" id="btnBaixar">Baixar PDF</button><button type="button" class="tb" id="btnFecharPdf">Fechar</button>
+                </span>
+            </div>
+            <div class="pd-prop">
+                <span id="dica"></span>
+                <label data-para="texto tinta ret marca">Cor <input type="color" id="pCor"></label>
+                <label data-para="texto">Fonte <select id="pFonte"><option value="sans">Arial</option><option value="serif">Times</option><option value="mono">Courier</option></select></label>
+                <label data-para="texto">Tamanho <input type="number" id="pTam" min="4" max="300" step="0.5"></label>
+                <span data-para="texto"><button type="button" class="tb" id="pNeg" title="Negrito" aria-label="Negrito"><b>N</b></button> <button type="button" class="tb" id="pIta" title="Itálico" aria-label="Itálico"><i>I</i></button></span>
+                <label data-para="tinta ret">Espessura <input type="number" id="pEsp" min="0.5" max="30" step="0.5"></label>
+                <span id="propSel"><button type="button" class="tb" id="btnEditarTxt">Mudar o texto</button> <button type="button" class="tb" id="btnDuplicar">Duplicar</button> <button type="button" class="tb" id="btnApagar">Excluir</button></span>
+            </div>
+            <div class="pd-corpo">
+                <div class="pd-minis" id="minis" aria-label="Páginas"></div>
+                <div class="pd-mesa" id="mesa" tabindex="0"><div id="folhas"></div></div>
+                <aside class="pd-lado">
+                    <h2>Anonimizar dados</h2>
+                    <p>Informe os valores que existem no PDF. Cada um é trocado por uma tarja preta em todas as páginas.</p>
+                    <label class="t" for="valores">Valores, um por linha</label>
+                    <textarea id="valores" rows="7" spellcheck="false" placeholder="Maria da Silva&#10;123.456.789-00&#10;Rua das Flores, 120"></textarea>
+                    <button type="button" class="tb" id="btnLista">Carregar lista de um arquivo</button>
+                    <p></p>
+                    <span class="t">Cobrir também todos os dados destes tipos</span>
+                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label></div>
+                    <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
+                    <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
+                    <div id="resBusca" role="status"></div>
+                    <p class="pd-nota">Com tarja, o PDF baixado é um arquivo novo em que as páginas viram imagem: o dado some de verdade e não dá para copiar nem recuperar o que está embaixo. Sempre confira o resultado.</p>
+                    <h2>Páginas</h2>
+                    <p class="pd-nota" id="pagTxt"></p>
+                    <div class="barra"><button type="button" class="tb" data-abrir>+ PDF ou imagem</button><button type="button" class="tb" id="btnBranca">+ Página em branco</button></div>
+                </aside>
+            </div>
+        </div>
+        <div class="pd-espera" id="espera" hidden><div id="esperaTxt" role="status"></div></div>
+        <dialog id="dlgAss" aria-label="Assinatura"><h2>Desenhe a sua assinatura</h2><canvas id="quadroAss" width="1000" height="400"></canvas>
+            <div class="barra"><label class="chk">Cor <select id="corAss"><option value="#12239e">Azul</option><option value="#000000">Preta</option></select></label><button type="button" class="tb" id="limparAss">Limpar</button><span class="fim"><button type="button" class="tb" id="cancelarAss">Cancelar</button> <button type="button" class="tb pri" id="usarAss">Colocar na página</button></span></div></dialog>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>Como editar um PDF</h2>
+                <ul>
+                    <li><strong>Editar texto:</strong> clique numa linha do documento e escreva por cima. O tamanho, a cor e o estilo são copiados do original; a fonte é a mais parecida entre Arial, Times e Courier.</li>
+                    <li><strong>+ Texto, Imagem, Caneta, Marca-texto e Retângulo:</strong> para preencher formulários, anotar e destacar. Clique em <strong>Selecionar</strong> para mover, mudar o tamanho ou excluir.</li>
+                    <li><strong>Assinar:</strong> desenhe com o mouse ou com o dedo e posicione na página.</li>
+                    <li><strong>Páginas:</strong> nas miniaturas, mude a ordem, gire, duplique ou exclua. O botão <strong>+ PDF ou imagem</strong> junta outros arquivos.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Como anonimizar com tarja preta</h2>
+                <ol>
+                    <li>Escreva ou carregue a lista de valores: nomes, CPF, endereços, números de processo ou de conta.</li>
+                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, e-mail, telefone, cartão) para cobrir todos, mesmo os que não estão na lista.</li>
+                    <li>Clique em <strong>Aplicar tarjas</strong> e veja quantas vezes cada valor foi encontrado. Os que aparecem como “não encontrado” precisam de atenção: podem estar escritos de outro jeito.</li>
+                    <li>Percorra as páginas. Para cobrir uma foto, uma assinatura ou um documento digitalizado, use a ferramenta <strong>Tarja preta</strong> e arraste.</li>
+                    <li>Baixe o arquivo anonimizado.</li>
+                </ol>
+                <p>A busca não diferencia maiúsculas, acentos e espaços, e acha números com ou sem pontuação: <code>12345678900</code> também cobre <code>123.456.789-00</code>.</p>
+            </article>
+            <article class="article">
+                <h2>A tarja remove o dado de verdade?</h2>
+                <p>Sim. Desenhar um retângulo preto sobre o texto, como fazem muitos programas, não basta: o texto continua no arquivo e aparece ao copiar e colar. Aqui, quando há uma tarja, todas as páginas viram imagem, já com a tarja pintada, num arquivo novo. O texto, os comentários, os anexos, as camadas e as propriedades do original não vão junto. Antes de baixar, a ferramenta reabre o resultado e confere que não sobrou texto.</p>
+                <p>O preço disso é que o PDF anonimizado não permite selecionar nem pesquisar texto, e pode ficar maior. Guarde o original em local seguro.</p>
+                <p><strong>A conferência final é sua.</strong> A busca não lê o que está dentro de imagens e não sabe se outro trecho do documento permite identificar a pessoa.</p>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>O PDF é enviado para algum servidor?</strong><br>Não. O arquivo é aberto e gravado no seu navegador, e some da memória quando você fecha a página.</p>
+                <p><strong>Se eu trocar um texto ou usar “Apagar”, o original some?</strong><br>Só visualmente. Na edição comum o texto antigo continua embaixo, dentro do arquivo. Para esconder uma informação, use a tarja preta.</p>
+                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. A busca de valores e a edição de texto precisam de um PDF com texto, porque a ferramenta não faz reconhecimento de letras (OCR).</p>
+                <p><strong>A assinatura tem validade de assinatura digital?</strong><br>Não é uma assinatura com certificado digital: é um desenho da sua assinatura. E se o PDF original já tinha uma assinatura digital, qualquer alteração a invalida.</p>
+                <p><strong>Abre PDF com senha?</strong><br>Sim, desde que você saiba a senha. O arquivo baixado fica sem ela.</p>
+                <p>Precisa do PDF em texto para uma API? Use o <a href="/ferramentas/base64/">Base64</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="busca.js"></script>
+    <script src="desenho.js"></script>
+    <script src="exportar.js"></script>
+    <script src="editor.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

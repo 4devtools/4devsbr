@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Comparar Listas Online: Diferenças, Iguais e Repetidos – 4DevsBR</title>
+    <meta name="description" content="Compare duas listas online e veja o que está só na primeira, só na segunda, nas duas, a união e os itens repetidos. Ignora maiúsculas, acentos, pontuação e zeros à esquerda. Grátis e no navegador.">
+    <meta name="keywords" content="comparar listas, comparador de listas, comparar duas listas, diferença entre listas, itens repetidos, remover duplicados, comparar colunas excel, lista de emails, união de listas, interseção">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/listas/">
+    <meta property="og:title" content="Comparar Listas Online: Diferenças, Iguais e Repetidos – 4DevsBR">
+    <meta property="og:description" content="Cole duas listas e veja o que falta em cada uma, o que está nas duas e o que se repete.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/listas/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="listas.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Comparador de listas</h1>
+        <p class="sub">Cole duas listas e veja na hora o que falta em cada uma, o que está nas duas e o que se repete.</p>
+
+        <div class="barra">
+            <label class="campo">Os itens estão separados por
+                <select id="sep"><option value="auto">Detectar</option><option value="linha">Linha</option><option value=",">Vírgula</option><option value=";">Ponto e vírgula</option><option value="tab">Tabulação</option><option value="espaco">Espaço</option></select></label>
+            <label class="chk"><input type="checkbox" id="caixa" checked> Ignorar maiúsculas</label>
+            <label class="chk"><input type="checkbox" id="acento"> Ignorar acentos</label>
+            <label class="chk" title="Compara só letras e números: 123.456-7 fica igual a 1234567"><input type="checkbox" id="pontos"> Ignorar pontuação e espaços</label>
+            <label class="chk" title="007 fica igual a 7"><input type="checkbox" id="zeros"> Ignorar zeros à esquerda</label>
+            <span class="fim"><button type="button" class="tb" id="btnExemplo">Exemplo</button> <button type="button" class="tb" id="btnTrocar">&#8646; Trocar A e B</button> <button type="button" class="tb" id="btnLimpar">Limpar</button></span>
+        </div>
+
+        <div class="ls-dupla">
+            <section class="caixa">
+                <div class="ls-cab"><i>A</i><input type="text" id="nomeA" maxlength="40" placeholder="Lista A" aria-label="Nome da lista A"><button type="button" class="tb" id="abrirA">Abrir arquivo</button><input type="file" id="fileA" accept=".txt,.csv,.tsv,text/*" hidden></div>
+                <textarea id="listaA" rows="12" spellcheck="false" aria-label="Itens da lista A" placeholder="Um item por linha. Dá para colar uma coluna do Excel."></textarea>
+                <div class="ls-info" id="infoA"></div>
+            </section>
+            <section class="caixa">
+                <div class="ls-cab"><i>B</i><input type="text" id="nomeB" maxlength="40" placeholder="Lista B" aria-label="Nome da lista B"><button type="button" class="tb" id="abrirB">Abrir arquivo</button><input type="file" id="fileB" accept=".txt,.csv,.tsv,text/*" hidden></div>
+                <textarea id="listaB" rows="12" spellcheck="false" aria-label="Itens da lista B" placeholder="Um item por linha. Também dá para arrastar um arquivo para cá."></textarea>
+                <div class="ls-info" id="infoB"></div>
+            </section>
+        </div>
+
+        <section class="caixa ls-res" aria-label="Resultado">
+            <div class="ls-vistas" id="vistas"></div>
+            <div class="aviso" id="resumo" role="status"></div>
+            <div class="barra">
+                <label class="chk">Ordem <select id="ordem"><option value="original">Original</option><option value="az">A a Z</option><option value="za">Z a A</option></select></label>
+                <span class="fim"><button type="button" class="tb pri" id="btnCopiar">Copiar</button> <button type="button" class="tb" id="btnBaixar">Baixar .txt</button></span>
+            </div>
+            <ul class="ls-saida" id="saida" tabindex="0" aria-label="Itens do resultado"></ul>
+        </section>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>Como comparar duas listas</h2>
+                <ol>
+                    <li>Cole a primeira lista no quadro <strong>A</strong> e a segunda no quadro <strong>B</strong>, ou abra um arquivo <code>.txt</code> ou <code>.csv</code>. Uma coluna copiada do Excel ou do Google Planilhas já vem com um item por linha.</li>
+                    <li>Se quiser, dê um nome a cada lista (“Inscritos” e “Presentes”, por exemplo) para ler o resultado com mais facilidade.</li>
+                    <li>Escolha o grupo que interessa: <strong>só na A</strong>, <strong>só na B</strong>, <strong>nas duas</strong>, <strong>união</strong>, <strong>diferentes</strong> ou <strong>repetidos</strong>. Copie ou baixe o resultado.</li>
+                </ol>
+            </article>
+            <article class="article">
+                <h2>O que cada opção faz</h2>
+                <ul>
+                    <li><strong>Ignorar maiúsculas:</strong> “ANA” e “Ana” contam como o mesmo item.</li>
+                    <li><strong>Ignorar acentos:</strong> “Érica” e “Erica” contam como o mesmo item, comum quando uma das listas saiu de um sistema antigo.</li>
+                    <li><strong>Ignorar pontuação e espaços:</strong> compara só letras e números. Útil para telefones, CPF e CNPJ escritos com e sem pontos.</li>
+                    <li><strong>Ignorar zeros à esquerda:</strong> “007” e “7” contam como o mesmo item. O Excel costuma apagar esses zeros.</li>
+                </ul>
+                <p>As opções valem só para a comparação: o resultado mostra o item como foi escrito.</p>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Para que serve?</strong><br>Para conferir presença, achar clientes que não estão em outro cadastro, comparar códigos de produtos, listas de e-mails, tabelas de banco de dados ou nomes de arquivos.</p>
+                <p><strong>Como tiro os repetidos de uma lista?</strong><br>Cole a lista no quadro A, deixe o B vazio e veja <strong>União</strong>: cada item aparece uma vez. Em <strong>Repetidos na A</strong> ficam os que apareciam mais de uma vez, com a quantidade.</p>
+                <p><strong>As listas são enviadas para algum servidor?</strong><br>Não. A comparação é feita no seu navegador, e as listas ficam guardadas só nele, para você continuar depois.</p>
+                <p>Para comparar textos linha por linha, na ordem, use o <a href="/ferramentas/diff/">comparador de textos</a>. Para cruzar tabelas com várias colunas, o <a href="/ferramentas/csv/">leitor de CSV</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="listas.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

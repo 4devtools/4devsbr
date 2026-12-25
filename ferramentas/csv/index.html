@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Leitor de CSV Online: Filtrar, Ordenar, Extrair e Juntar – 4DevsBR</title>
+    <meta name="description" content="Abra arquivos CSV online, mesmo grandes: filtre por coluna, ordene por números e datas no formato brasileiro, extraia colunas e valores únicos e junte vários CSV por coluna em comum. Sem enviar o arquivo.">
+    <meta name="keywords" content="leitor de csv, abrir csv online, visualizador csv, filtrar csv, ordenar csv, juntar csv, merge csv, unir arquivos csv, extrair colunas csv, csv para json, csv ponto e vírgula, procv csv">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/csv/">
+    <meta property="og:title" content="Leitor de CSV Online: Filtrar, Ordenar, Extrair e Juntar – 4DevsBR">
+    <meta property="og:description" content="Abra, filtre, ordene, extraia e junte arquivos CSV direto no navegador.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/csv/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="csv.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Leitor de CSV</h1>
+        <p class="sub">Abra, filtre, ordene, extraia e junte arquivos CSV, mesmo grandes, sem Excel e sem enviar nada.</p>
+        <input type="file" id="arquivos" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
+
+        <div id="vazio">
+            <div class="zona" data-abrir role="button" tabindex="0"><b>Clique para escolher um ou mais arquivos CSV</b>ou arraste para cá, ou cole uma tabela copiada com <kbd>Ctrl</kbd>+<kbd>V</kbd></div>
+            <p class="cv-ex"><button type="button" class="tb" id="btnExemplo">Abrir um exemplo</button></p>
+        </div>
+
+        <div id="area" hidden>
+            <div class="cv-topo"><div class="cv-tabelas" id="tabelas"></div><button type="button" class="tb pri" data-abrir>+ Abrir CSV</button></div>
+            <div class="caixa cv-painel">
+                <div class="abas" id="paineis" role="group" aria-label="Ações">
+                    <button type="button" data-aba="filtrar">Filtrar</button><button type="button" data-aba="extrair">Extrair</button><button type="button" data-aba="juntar">Juntar</button><button type="button" data-aba="leitura">Leitura</button>
+                </div>
+                <div id="aba-filtrar">
+                    <div class="barra">
+                        <input type="search" id="busca" placeholder="Buscar em todas as colunas" aria-label="Buscar em todas as colunas">
+                        <button type="button" class="tb" id="btnFiltro">+ Filtro por coluna</button>
+                        <label class="chk" id="juncaoCx">Linhas que atendem <select id="juncao"><option value="e">todos os filtros</option><option value="ou">qualquer filtro</option></select></label>
+                        <label class="chk"><input type="checkbox" id="unicas"> Sem linhas repetidas</label>
+                        <button type="button" class="tb fim" id="btnLimparF">Limpar filtros e ordem</button>
+                    </div>
+                    <div id="filtros"></div>
+                </div>
+                <div id="aba-extrair" hidden>
+                    <div class="cv-duas">
+                        <div><div class="cv-t"><b>Colunas que vão no resultado</b> <button type="button" class="tb" id="todasCol">Todas</button> <button type="button" class="tb" id="nenhumaCol">Nenhuma</button></div><div class="cv-cols" id="colunas"></div>
+                            <button type="button" class="tb" id="btnNovaTab">Abrir o resultado como nova tabela</button></div>
+                        <div><div class="cv-t"><b>Valores da coluna</b> <select id="uniCol" aria-label="Coluna"></select> <button type="button" class="tb" id="btnUni">Virar tabela</button></div><p class="cv-info" id="uniInfo"></p><ul class="cv-uni" id="uniLista"></ul></div>
+                    </div>
+                </div>
+                <div id="aba-juntar" hidden>
+                    <div class="aviso alerta" id="mergeAviso" role="status"></div>
+                    <div class="cv-duas">
+                        <div><b>Empilhar: uma tabela embaixo da outra</b><p class="cv-info">Para arquivos do mesmo tipo, como um por mês. As colunas são casadas pelo nome.</p><div class="cv-cols" id="pilha"></div><label class="chk"><input type="checkbox" id="origem"> Criar uma coluna com o nome do arquivo</label><p><button type="button" class="tb pri" id="btnPilha">Empilhar</button></p></div>
+                        <div><b>Cruzar: trazer colunas de outra tabela</b><p class="cv-info">Como um PROCV: usa uma coluna em comum, como código ou CPF.</p>
+                            <div class="cv-cruza"><label class="campo">Tabela principal<select id="jA"></select></label><label class="campo">Coluna<select id="jCa"></select></label><label class="campo">Buscar em<select id="jB"></select></label><label class="campo">Coluna<select id="jCb"></select></label></div>
+                            <div class="barra"><select id="jTipo" aria-label="Quais linhas manter"><option value="esquerda">Manter todas as linhas da principal</option><option value="comum">Só as que existem nas duas</option><option value="tudo">Todas as linhas das duas</option><option value="semPar">Só as da principal que não têm par</option></select><button type="button" class="tb pri" id="btnJuntar">Cruzar</button></div></div>
+                    </div>
+                </div>
+                <div id="aba-leitura" hidden>
+                    <div class="barra"><label class="chk">Separador <select id="sep"><option value=";">Ponto e vírgula ( ; )</option><option value=",">Vírgula ( , )</option><option value="&#9;">Tabulação</option><option value="|">Barra ( | )</option></select></label><label class="chk"><input type="checkbox" id="cabecalho"> A primeira linha tem os nomes das colunas</label></div>
+                    <p class="cv-info">O separador e os acentos são detectados sozinhos. Mude aqui se a tabela abriu errada; os filtros recomeçam.</p>
+                </div>
+            </div>
+            <div class="barra cv-linha"><span id="conta" role="status"></span><span class="fim"><select id="formato" aria-label="Formato"><option value=";">CSV com ponto e vírgula (Excel)</option><option value=",">CSV com vírgula</option><option value="tab">TSV</option><option value="json">JSON</option></select> <button type="button" class="tb pri" id="btnBaixar">Baixar resultado</button> <button type="button" class="tb" id="btnCopiar">Copiar</button></span></div>
+            <div class="cv-rol" id="rolagem" tabindex="0" role="region" aria-label="Tabela"><div class="cv-cab" id="cab"></div><div class="cv-corpo" id="corpo"><div id="janela"></div></div></div>
+        </div>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>O que dá para fazer</h2>
+                <ul>
+                    <li><strong>Filtrar:</strong> por texto em qualquer coluna ou por condições em cada uma: contém, igual, começa com, maior que, vazio, um de vários valores. Combine vários filtros.</li>
+                    <li><strong>Ordenar:</strong> clique no nome da coluna. Segure <kbd>Shift</kbd> e clique em outra para ordenar por mais de uma. Números e datas são ordenados pelo valor, e não como texto.</li>
+                    <li><strong>Extrair:</strong> escolha as colunas, tire linhas repetidas, veja os valores diferentes de uma coluna com a contagem, a soma e a média, e baixe em CSV, TSV ou JSON.</li>
+                    <li><strong>Juntar:</strong> empilhe arquivos do mesmo tipo ou cruze duas tabelas por uma coluna em comum, como o PROCV do Excel ou o JOIN do SQL.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Números, datas e acentos do Brasil</h2>
+                <ul>
+                    <li>Números como <code>1.234,56</code> e <code>R$ 89,00</code> são reconhecidos, assim como o formato americano <code>1,234.56</code>. Datas podem ser <code>31/12/2026</code> ou <code>2026-12-31</code>.</li>
+                    <li>O separador (ponto e vírgula, vírgula, tabulação ou barra) é detectado, e arquivos antigos do Windows abrem com os acentos certos.</li>
+                    <li>Os valores não são alterados: zeros à esquerda de códigos, CEP e CPF continuam no lugar, o que não acontece quando o Excel abre o CSV direto.</li>
+                    <li>O CSV baixado sai em UTF-8 com a marca que o Excel precisa para mostrar os acentos.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Meu arquivo é enviado para algum servidor?</strong><br>Não. O arquivo é lido na memória do navegador e some quando você fecha a página. Nada é guardado, então baixe o resultado antes de sair.</p>
+                <p><strong>Qual o tamanho máximo?</strong><br>Não há limite fixo: depende da memória do aparelho. Arquivos com centenas de milhares de linhas funcionam bem no computador.</p>
+                <p><strong>Abre arquivos do Excel (.xlsx)?</strong><br>Não. No Excel, use <em>Salvar como</em> e escolha CSV, ou copie as células e cole aqui.</p>
+                <p><strong>No cruzamento, apareceram mais linhas do que eu tinha. Por quê?</strong><br>Porque o valor se repete na segunda tabela. Se um código aparece em duas linhas, saem duas linhas no resultado.</p>
+                <p>Só precisa comparar duas colunas? Use o <a href="/ferramentas/listas/">comparador de listas</a>. Para tratar o JSON exportado, o <a href="/ferramentas/jsonformatter/">Formatador de JSON</a>.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="csv-motor.js"></script>
+    <script src="csv.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

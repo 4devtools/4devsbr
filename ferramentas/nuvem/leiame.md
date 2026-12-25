@@ -12,6 +12,7 @@ Página: https://4devsbr.com.br/ferramentas/nuvem/ (convite: `?sala=CODIGO`)
 - O participante só recebe a nuvem quando a sala encerra. Antes disso ela aparece só na tela do organizador.
 - Espaço, vírgula e ponto e vírgula separam as palavras. De 2 a 3 palavras entre aspas contam como uma; mais de 3 é recusado.
 - Palavras que mudam só em maiúsculas ou acentos somam. Palavra retirada pelo organizador fica bloqueada até apagar tudo.
+- Com a sala aberta, o participante exclui as próprias palavras no ×: sai só a resposta dele e a vaga volta.
 - A barra mostra o tempo restante sobre o tempo total ("+1 minuto" aumenta os dois). Sem limite de tempo, não há barra.
 - O participante não manda nome; o aparelho é identificado por um código aleatório, para contar o limite.
 

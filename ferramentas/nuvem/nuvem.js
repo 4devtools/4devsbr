@@ -4,7 +4,8 @@
  *
  * Os participantes só recebem a nuvem quando a sala encerra; antes disso, só o organizador a tem.
  *
- * Mensagens: participante -> { t:"oi", pid } e { t:"pal", w } (w é o texto digitado; quem separa é o organizador)
+ * Mensagens: participante -> { t:"oi", pid }, { t:"pal", w } (w é o texto digitado; quem separa é o organizador)
+ *                             e { t:"tira", w } (exclui uma palavra que a própria pessoa mandou)
  *            organizador  -> { t:"estado", … } e { t:"nao", m } (palavra recusada)
  * localStorage: "nuvem-sala" (sala do organizador, para continuar depois de recarregar) e
  *               "nuvem-pid" (identifica o aparelho do participante).
@@ -106,7 +107,18 @@
         if (fora.length) erros.push("Não entrou, passou do limite de " + S.max + ": " + fora.slice(0, 8).join(", ") + (fora.length > 8 ? "…" : "") + ".");
         return erros.join(" ");
     }
-    function retirar(k) { if (!S.pal[k]) return; delete S.pal[k]; if (S.bloq.indexOf(k) < 0) S.bloq.push(k); mudou(); }
+    // a pessoa exclui uma palavra dela: some só a resposta dela, e a vaga volta
+    function excluir(pid, w) {
+        if (S.fase !== "aberta" || (S.fimEm && Date.now() >= S.fimEm)) return "O tempo acabou.";
+        var k = chave(limpar(w)), d = Object.prototype.hasOwnProperty.call(S.dono, pid) ? S.dono[pid] : [], i = d.indexOf(k);
+        if (i < 0) return "";
+        d.splice(i, 1);
+        if (S.pal[k] && --S.pal[k].n < 1) delete S.pal[k];
+        mudou();
+        return "";
+    }
+    // o organizador retira para todos; a vaga também volta para quem mandou
+    function retirar(k) { if (!S.pal[k]) return; delete S.pal[k]; Object.keys(S.dono).forEach(function (p) { S.dono[p] = S.dono[p].filter(function (x) { return x !== k; }); }); if (S.bloq.indexOf(k) < 0) S.bloq.push(k); mudou(); }
     function encerrar() { if (S.fase !== "aberta") return; S.fase = "fim"; S.fimEm = 0; mudou(); }
 
     function ligar(nova, tent) {
@@ -123,8 +135,8 @@
                     var velha = conns.get(pid); c.pid = pid; conns.set(pid, c);
                     if (velha && velha !== c) velha.close();
                     mandar(c, estadoPara(pid)); desenharSala();
-                } else if (d.t === "pal" && c.pid && typeof d.w === "string") {
-                    var erro = receberTexto(c.pid, d.w.slice(0, 400));
+                } else if ((d.t === "pal" || d.t === "tira") && c.pid && typeof d.w === "string") {
+                    var erro = d.t === "tira" ? excluir(c.pid, d.w.slice(0, 100)) : receberTexto(c.pid, d.w.slice(0, 400));
                     mandar(c, estadoPara(c.pid));
                     if (erro) mandar(c, { t: "nao", m: erro });
                 }
@@ -213,7 +225,7 @@
     });
 
     // ------------------------------------------------------------ participante
-    var host = null, G = null, codG = "", limite = 0, tVolta = 0, pid = "", avisoAte = 0;
+    var host = null, G = null, codG = "", limite = 0, tVolta = 0, pid = "", avisoAte = 0, minhasH = "", fechouAjuda = false;
     function entrar(c) {
         codG = c; mostrar("telaEntrar"); $("codEntrou").textContent = c; $("formPal").hidden = true; msg("Entrando na sala…");
         if (!window.Peer) { msg("Não foi possível carregar a conexão. Verifique a internet e recarregue a página.", true); return; }
@@ -251,7 +263,11 @@
         $("pergG").textContent = String(G.pergunta || "");
         $("formPal").hidden = !pode;
         if (Date.now() >= avisoAte || G.fase !== "aberta") msg(G.fase === "espera" ? "Você entrou! Espere o organizador começar." : G.fase === "fim" ? "Tempo encerrado. Veja como ficou a nuvem!" : falta <= 0 ? "Pronto, você já mandou todas as suas palavras. ✔ A nuvem aparece aqui quando o tempo acabar." : falta === Infinity ? "A nuvem aparece aqui quando o tempo acabar." : falta === 1 ? "Você pode mandar mais 1 palavra. A nuvem aparece quando o tempo acabar." : "Você pode mandar " + (m.length ? "mais " : "") + falta + " palavras. A nuvem aparece quando o tempo acabar.");
-        $("minhas").innerHTML = m.map(function (w) { return "<li>" + F.esc(w) + "</li>"; }).join("");
+        var h = m.map(function (w) { return "<li><span>" + F.esc(w) + "</span>" + (G.fase === "aberta" ? '<button type="button" data-w="' + F.esc(w) + '" aria-label="Excluir ' + F.esc(w) + '" title="Excluir">&times;</button>' : "") + "</li>"; }).join("");
+        if (h !== minhasH) $("minhas").innerHTML = minhasH = h; // só quando muda: redesenhar no meio do toque perderia o clique
+        $("regraMax").textContent = G.max ? (G.max === 1 ? "Você pode mandar 1 palavra." : "Você pode mandar até " + G.max + " palavras.") : "Mande quantas palavras quiser.";
+        $("ajudaG").hidden = G.fase === "fim";
+        if (m.length && !fechouAjuda) { fechouAjuda = true; $("ajudaG").open = false; } // já aprendeu; reabre com um toque
         $("nuvemG").hidden = !Array.isArray(G.nuvem);
         if (Array.isArray(G.nuvem)) desenharNuvem($("nuvemG"), G.nuvem.filter(function (x) { return Array.isArray(x) && typeof x[0] === "string" && x[1] > 0; }).map(function (x) { return [x[0].slice(0, MAXC), +x[1]]; }), false);
         tempoG();
@@ -264,6 +280,12 @@
         avisoAte = 0;
         if (!host || !host.open) { msg("Sem conexão com a sala. Tentando de novo…", true); voltar(); return; }
         host.send({ t: "pal", w: w }); $("palavra").value = ""; $("palavra").focus();
+    });
+    $("minhas").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-w]"); if (!b) return;
+        avisoAte = 0;
+        if (!host || !host.open) { msg("Sem conexão com a sala. Tentando de novo…", true); voltar(); return; }
+        host.send({ t: "tira", w: b.dataset.w });
     });
     $("formEntrar").addEventListener("submit", function (e) {
         e.preventDefault();

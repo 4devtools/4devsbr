@@ -87,9 +87,20 @@
                 <div class="nv-pt"><span>Sala <b id="codEntrou"></b></span><b id="tempoG" role="timer"></b></div>
                 <div class="nv-barra" id="barraG" role="progressbar" aria-label="Tempo restante" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
                 <h2 id="pergG"></h2>
-                <form id="formPal" hidden><input type="text" id="palavra" maxlength="300" autocomplete="off" placeholder="Suas palavras" aria-label="Suas palavras" aria-describedby="dicaPal"><button class="tb pri grande">Enviar</button><p class="nv-dica" id="dicaPal">Separe as palavras com espaço ou vírgula. Para juntar até três numa só, use aspas: <b>"trabalho em equipe"</b></p></form>
+                <form id="formPal" hidden><input type="text" id="palavra" maxlength="300" autocomplete="off" placeholder="Suas palavras" aria-label="Suas palavras" aria-describedby="dicaPal"><button class="tb pri grande">Enviar</button><p class="nv-dica" id="dicaPal">Separe com espaço ou vírgula. Até três juntas, use aspas: <b>"trabalho em equipe"</b></p></form>
                 <div class="aviso" id="msgG" role="status"></div>
                 <ul id="minhas" class="nv-minhas" aria-label="Palavras que você mandou"></ul>
+                <details class="nv-ajuda" id="ajudaG" open>
+                    <summary>Como digitar</summary>
+                    <p id="regraMax"></p>
+                    <dl>
+                        <dt>Uma palavra</dt><dd><kbd>coragem</kbd><i>vira</i><span>coragem</span></dd>
+                        <dt>Várias: separe com espaço ou vírgula</dt><dd><kbd>foco, união paz</kbd><i>vira</i><span>foco</span><span>união</span><span>paz</span></dd>
+                        <dt>Duas ou três que formam uma só: use aspas</dt><dd><kbd>"trabalho em equipe"</kbd><i>vira</i><span>trabalho em equipe</span></dd>
+                        <dt>Errou? Toque no × da palavra e mande de novo</dt><dd><span>corajem <b>×</b></span></dd>
+                    </dl>
+                    <p>Maiúsculas e acentos não fazem diferença.</p>
+                </details>
             </div>
             <div class="nv-nuvem" id="nuvemG" hidden></div>
             <p><button type="button" class="tb" id="btnSair">Sair da sala</button></p>
@@ -109,6 +120,7 @@
                     <li>No fim do tempo ninguém mais envia, e a nuvem aparece para todos os participantes. <strong>Baixe a imagem</strong> da nuvem ou a lista com as quantidades.</li>
                 </ol>
                 <p>Você pode aumentar o tempo, encerrar antes, reabrir a sala e retirar uma palavra imprópria com um clique. A palavra retirada não volta.</p>
+                <p>Quem participa vê na tela um guia curto de como digitar e pode <strong>excluir uma palavra sua</strong> no ×, enquanto a sala estiver aberta. A vaga volta, e a pessoa pode mandar outra no lugar.</p>
             </article>
             <article class="article">
                 <h2>Ideias de uso</h2>

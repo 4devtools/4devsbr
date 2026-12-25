@@ -42,6 +42,14 @@
 .nv-part h2{font-size:1.35rem;margin:8px 0 14px;overflow-wrap:anywhere}
 #formPal{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#palavra{flex:1;min-width:0;font-size:1.15rem;padding:10px}
 .nv-minhas{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.nv-minhas li{background:#f3e7fa;color:var(--dark);border-radius:999px;padding:4px 14px;font-weight:600;overflow-wrap:anywhere}
+.nv-minhas li{background:#f3e7fa;color:var(--dark);border-radius:20px;padding:0 14px;font-weight:600;display:flex;align-items:center;min-height:38px}
+.nv-minhas span{overflow-wrap:anywhere;min-width:0}
+.nv-minhas button{border:0;background:none;color:var(--pri-d);font-size:1.4rem;line-height:1;cursor:pointer;min-width:40px;height:38px;margin-right:-14px;border-radius:20px;flex:none}.nv-minhas button:hover{color:#b3261e}
+.nv-ajuda{margin-top:14px;border-top:1px solid var(--soft);padding-top:10px;font-size:.92rem}
+.nv-ajuda summary{cursor:pointer;font-weight:700;color:var(--pri-d);padding:4px 0}
+.nv-ajuda p{margin:6px 0;color:var(--muted)}.nv-ajuda dl{margin:0}.nv-ajuda dt{margin-top:10px;font-weight:600}
+.nv-ajuda dd{margin:5px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nv-ajuda i{color:var(--muted);font-size:.85rem}
+.nv-ajuda kbd{font:inherit;background:#fff;border:1px solid #cfd6dd;border-radius:6px;padding:3px 9px}
+.nv-ajuda dd span{background:#f3e7fa;color:var(--dark);border-radius:999px;padding:3px 11px;font-weight:600}
 .nv-part .nv-nuvem{margin-top:12px;height:46vh}
 @media (max-width:860px){.nv-ini,.nv-sala{grid-template-columns:minmax(0,1fr)}.barra .fim{margin-left:0}}

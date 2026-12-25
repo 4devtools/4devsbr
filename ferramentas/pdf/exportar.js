@@ -2,10 +2,10 @@
  * Gera o PDF final. Dois caminhos:
  * - editar(): usa a pdf-lib e mantém o texto e a qualidade do original. Se só há um arquivo com todas as
  *   páginas na ordem, altera o próprio documento (favoritos e formulário continuam); senão monta um novo.
- * - anonimizar(): com qualquer tarja. O texto coberto é retirado do conteúdo do PDF e trocado por caracteres
- *   █ (remover.js), num arquivo novo que não herda metadados, anexos, comentários, links nem favoritos. As páginas
- *   continuam em texto. Só viram imagem as que não dá para limpar: tarja sobre imagem ou desenho, camada oculta,
- *   estrutura que não foi possível reescrever com segurança.
+ * - anonimizar(): com qualquer tarja. O arquivo é novo e não herda metadados, anexos, comentários, links nem
+ *   favoritos, mas a página continua a original, sem o que estava coberto: letra vira █ e contorno de letra sai do
+ *   desenho (remover.js), e os pontos da imagem são pintados de preto (imagens.js). Página lida por OCR ganha uma
+ *   camada de texto invisível, sem as palavras cobertas. Só vira imagem a página que não dá para limpar assim.
  */
 (function (root) {
     "use strict";
@@ -34,12 +34,16 @@
         });
     }
 
+    // leva (x, h - y) da tela para as coordenadas do PDF. Quem chama fecha com popGraphicsState.
+    function matriz(page, pg) {
+        var v = pg.vt, det = v[0] * v[3] - v[1] * v[2], i = [v[3] / det, -v[1] / det, -v[2] / det, v[0] / det], dx = -v[4], dy = pg.h - v[5];
+        var m = [i[0], i[1], -i[2], -i[3], i[0] * dx + i[2] * dy, i[1] * dx + i[3] * dy];
+        page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix.apply(null, m));
+    }
     async function desenhar(doc, page, pg, cache) {
         if (!pg.objs.length) return;
-        // leva (x, h - y) da tela para as coordenadas do PDF
-        var v = pg.vt, det = v[0] * v[3] - v[1] * v[2], i = [v[3] / det, -v[1] / det, -v[2] / det, v[0] / det], dx = -v[4], dy = pg.h - v[5];
-        var m = [i[0], i[1], -i[2], -i[3], i[0] * dx + i[2] * dy, i[1] * dx + i[3] * dy], H = pg.h;
-        page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix.apply(null, m));
+        var H = pg.h;
+        matriz(page, pg);
         for (var k = 0; k < pg.objs.length; k++) {
             var o = pg.objs[k];
             if (o.t === "texto") {
@@ -114,19 +118,51 @@
     }
 
     function toca(a, b) { return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1; }
-    // Por que a página não pode continuar em texto ("" = pode). ix: { imgs, curvas, oculto, tipo } da página.
+    // Por que a página tem de virar imagem ("" = o conteúdo dela pode ser limpo). ix: { imgs } da página.
     function motivoImagem(p, ix) {
         var m = "";
         p.objs.forEach(function (o) {
-            if (m || (o.t !== "tarja" && o.t !== "cobre")) return;
-            // letras invisíveis sobre imagem = documento digitalizado com OCR: o dado também está na imagem
-            if ((!o.n || ix.oculto) && ix.imgs.some(function (r) { return toca(o, r); })) m = "imagem";
-            else if (o.t === "tarja" && !o.n && ix.curvas.some(function (r) { return toca(o, r); })) m = "desenho";
-            // página de letras em desenho: as feitas só de retas (L, T, 1) não entram em "curvas". Achado do OCR nunca é texto, salvo em fonte sem tabela.
-            else if (o.t === "tarja" && (ix.tipo === "curvas" || (o.ocr && ix.tipo !== "codigo"))) m = "desenho";
+            if (m) return;
+            if (o.t === "cobre" && ix.imgs.some(function (r) { return toca(o, r); })) m = "imagem";
             else if (o.t === "tarja" && p.objs.some(function (u) { return /^(texto|img|tinta)$/.test(u.t) && toca(o, D.caixa(u)); })) m = "objeto";
         });
         return m;
+    }
+    // O que as tarjas apagam além do texto. Tarja da busca (o.n) sobre texto comum não mexe em fundo, foto ou linha.
+    function alvos(p, R) {
+        var tj = p.objs.filter(function (o) { return o.t === "tarja"; }), tipo = root.PdfBusca.tipoTexto(R, p.w * p.h), oculto = R.todas.some(function (g) { return g.inv; });
+        return {
+            pedidos: [],
+            vet: tj.filter(function (o) { return !o.n || tipo === "curvas"; }),
+            img: tj.filter(function (o) { return !o.n || oculto || tipo === "curvas"; }) // letra invisível sobre imagem = digitalização com OCR
+        };
+    }
+    function vaza(a, b) { return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.3 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.3; }
+    // Camada de texto: o que o OCR leu, invisível, e um █ de verdade em cada tarja pintada.
+    // palavras: [{ t, x, y, w, h (caixa), p0, p1 (linha de base), alt }]; ja: letras que o PDF já tem ali
+    async function camada(doc, page, p, palavras, ja, giro, cache) {
+        var tj = p.objs.filter(function (o) { return o.t === "tarja" && !o.n; }), todas = p.objs.filter(function (o) { return o.t === "tarja"; }), feitas = new Set(), ops = [], H = p.h;
+        if (!tj.length && !palavras.length) return;
+        var S = L.StandardFonts.Helvetica, f = cache[S] || (cache[S] = await doc.embedFont(S)), tem = cache.letras || (cache.letras = new Set(f.getCharacterSet()));
+        page.node.setFontDictionary(L.PDFName.of("F4Txt"), f.ref); page.node.setFontDictionary(L.PDFName.of("F4Blc"), root.PdfRemover.fonteBloco(doc));
+        function linha(fonte, tam, larg, x, y, dx, dy, hex, modo) { // (dx, dy): direção da leitura na tela
+            ops.push(L.PDFOperator.of("BT"), L.setFontAndSize(fonte, tam), L.setTextRenderingMode(modo), L.PDFOperator.of("Tz", [L.PDFNumber.of(larg)]), L.PDFOperator.of("Tm", [dx, -dy, dy, dx, x, H - y].map(function (v) { return L.PDFNumber.of(v); })), L.showText(hex), L.PDFOperator.of("ET"));
+        }
+        function blocos(o) {
+            if (feitas.has(o)) return; feitas.add(o);
+            var g = palavras.length ? giro : o.h > o.w * 1.5 ? 90 : 0, deita = g % 180, c = deita ? o.h : o.w, e = deita ? o.w : o.h, tam = e / 1.16, n = Math.max(1, Math.min(400, o.c || Math.round(c / (e * 0.5)))), b = 0.235 * tam;
+            var q = { 0: [o.x, o.y + o.h - b, 1, 0], 90: [o.x + o.w - b, o.y + o.h, 0, -1], 180: [o.x + o.w, o.y + b, -1, 0], 270: [o.x + b, o.y, 0, 1] }[g];
+            if (e > 0.5) linha("F4Blc", tam, 100 * c / (n * tam), q[0], q[1], q[2], q[3], L.PDFHexString.of("62".repeat(n)), 0);
+        }
+        palavras.forEach(function (w) {
+            var sob = todas.filter(function (o) { return vaza(o, w); });
+            if (sob.length) { sob.forEach(function (o) { if (!o.n) blocos(o); }); return; }
+            if (ja.some(function (g) { return vaza({ x: g.x0, y: g.y0, w: g.x1 - g.x0, h: g.y1 - g.y0 }, w); })) return;
+            var t = Array.from(w.t).filter(function (c) { return tem.has(c.codePointAt(0)); }).join(""), dx = w.p1[0] - w.p0[0], dy = w.p1[1] - w.p0[1], c = Math.hypot(dx, dy), tam = Math.max(2, w.alt), nat = t && f.widthOfTextAtSize(t, tam);
+            if (t && c > 0.5) linha("F4Txt", tam, 100 * c / nat, w.p0[0], w.p0[1], dx / c, dy / c, f.encodeText(t + " "), 3);
+        });
+        tj.forEach(blocos);
+        matriz(page, p); page.pushOperators.apply(page, ops); page.pushOperators(L.popGraphicsState());
     }
     function zonas(p) {
         var z = [];
@@ -138,12 +174,14 @@
         return z;
     }
 
-    // ctx: { pdfjs, abrir(bytes) -> documento do pdf.js, dpi, desenhaPagina(pagina, escala) -> canvas, passo, forcar: Set de posições }
+    // ctx: { pdfjs, abrir(bytes) -> documento do pdf.js, dpi, desenhaPagina(pagina, escala) -> canvas, passo, forcar: Set de posições,
+    //   tudoImagem: true para todas as páginas em imagem, lido(pagina) -> { giro, palavras } do OCR, ou null }
     // Devolve { bytes, imagens: Map(posição -> motivo) }.
     async function anonimizar(paginas, docs, ctx) {
         await lib();
-        var B = root.PdfBusca, Rm = root.PdfRemover, k, meio = await L.PDFDocument.create(), img = new Map(), orig = {}, cache = {};
+        var B = root.PdfBusca, Rm = root.PdfRemover, k, meio = await L.PDFDocument.create(), img = new Map(), letrasDe = new Map(), orig = {}, cache = {};
         ctx.forcar.forEach(function (i) { img.set(i, "estrutura"); });
+        if (ctx.tudoImagem) paginas.forEach(function (_, i) { img.set(i, "pedido"); });
         // 1. cópia sem anotações, campos e tudo o que não é conteúdo de página
         for (k = 0; k < paginas.length; k++) {
             var p = paginas[k], o = p.src && orig[p.src];
@@ -172,11 +210,16 @@
         // 2. tira as letras
         for (k = 0; k < paginas.length; k++) {
             if (!img.has(k)) try {
-                var pp = await pj.getPage(k + 1), R = await B.letras(pp, ctx.pdfjs.OPS), m = motivoImagem(paginas[k], { imgs: R.imgs, curvas: R.curvas, tipo: B.tipoTexto(R, paginas[k].w * paginas[k].h), oculto: R.todas.some(function (g) { return g.inv; }) });
+                var pp = await pj.getPage(k + 1), R = await B.letras(pp, ctx.pdfjs.OPS), m = motivoImagem(paginas[k], { imgs: R.imgs });
                 pp.cleanup();
                 if (m) img.set(k, m);
-                else { B.marcarZonas(R.todas, zonas(paginas[k])); Rm.limparPagina(limpo, limpo.getPage(k), R, !!paginas[k].src && orig[paginas[k].src].oculta); }
-            } catch (e) { console.warn("Página " + (k + 1) + ":", e); img.set(k, e.message === "camada" ? "camada" : "estrutura"); }
+                else {
+                    var cfg = alvos(paginas[k], R);
+                    B.marcarZonas(R.todas, zonas(paginas[k])); Rm.limparPagina(limpo, limpo.getPage(k), R, !!paginas[k].src && orig[paginas[k].src].oculta, cfg);
+                    await root.PdfImagens.pintar(limpo, cfg.pedidos, ctx);
+                    letrasDe.set(k, R.letras.filter(function (g) { return g.u.trim(); }));
+                }
+            } catch (e) { console.warn("Página " + (k + 1) + ":", e); img.set(k, /^(camada|desenho|imagem)$/.test(e.message) ? e.message : "estrutura"); }
             ctx.passo(0.2 + 0.5 * (k + 1) / paginas.length);
         }
         await pj.destroy();
@@ -184,12 +227,14 @@
         var out = await L.PDFDocument.create(), idx = paginas.map(function (_, i) { return i; }).filter(function (i) { return !img.has(i); }), cp = await out.copyPages(limpo, idx), pos = 0;
         for (k = 0; k < paginas.length; k++) {
             p = paginas[k];
-            if (img.has(k)) await paginaImagem(out, p, ctx.dpi, ctx.desenhaPagina, k);
+            var lido = !ctx.tudoImagem && !ctx.forcar.has(k) && ctx.lido(p), page;
+            if (img.has(k)) page = await paginaImagem(out, p, ctx.dpi, ctx.desenhaPagina, k);
             else {
-                var page = out.addPage(cp[pos++]), objs = p.objs.filter(function (x) { return x.t !== "tarja"; }).concat(p.objs.filter(function (x) { return x.t === "tarja" && !x.n; }));
+                page = out.addPage(cp[pos++]); var objs = p.objs.filter(function (x) { return x.t !== "tarja"; }).concat(p.objs.filter(function (x) { return x.t === "tarja" && !x.n; }));
                 await desenhar(out, page, Object.assign({}, p, { objs: objs }), cache);
                 if (p.rot) page.setRotation(L.degrees((page.getRotation().angle + p.rot) % 360));
             }
+            if (!ctx.tudoImagem && !ctx.forcar.has(k)) await camada(out, page, p, lido ? lido.palavras : [], letrasDe.get(k) || [], lido ? lido.giro : 0, cache);
             ctx.passo(0.7 + 0.3 * (k + 1) / paginas.length);
         }
         return { bytes: await out.save(), imagens: img };
@@ -203,6 +248,7 @@
         var im = await out.embedJpg(new Uint8Array(await blob.arrayBuffer())), page = out.addPage([p.w, p.h]);
         page.drawImage(im, { x: 0, y: 0, width: p.w, height: p.h });
         if (p.rot) page.setRotation(L.degrees(p.rot));
+        return page;
     }
     async function emImagem(paginas, dpi, desenhaPagina, passo) {
         await lib();

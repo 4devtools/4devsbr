@@ -3,7 +3,7 @@
  *
  * letras(page): percorre as operações de desenho do pdf.js e devolve cada letra com a sua caixa, em
  *   coordenadas da tela (escala 1, origem no alto à esquerda, com a rotação original da página).
- *   Devolve { letras (com texto), todas, ops (letras de cada operação de texto), imgs e curvas (caixas) }.
+ *   Devolve { letras (com texto), todas, ops (letras de cada operação de texto), imgs e curvas (caixas), vt (matriz da página para a tela) }.
  * A busca corre o texto em duas ordens: a do arquivo e a das linhas na tela (alguns programas gravam as
  * letras fora de ordem). Ignora espaços, maiúsculas, acentos e, em valores com 5 ou mais letras/números,
  * a pontuação: "12345678900" acha "123.456.789-00".
@@ -104,7 +104,7 @@
                 if (vert) tm = mul(tm, [1, 0, 0, 1, 0, av - esp]); else tm = mul(tm, [1, 0, 0, 1, (w * s.tam + esp) * s.th, 0]);
             }
         }
-        return { letras: out, todas: todas, ops: porOp, imgs: imgs, curvas: curvas };
+        return { letras: out, todas: todas, ops: porOp, imgs: imgs, curvas: curvas, vt: vt };
     }
 
     // Por que a busca não lê a página ("" = lê): "curvas" (letras viraram desenho), "imagem" (digitalizada) ou "codigo" (fonte sem tabela de caracteres)

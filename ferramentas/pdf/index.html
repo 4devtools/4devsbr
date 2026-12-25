@@ -58,7 +58,7 @@
                 <button type="button" class="tb" id="btnDesfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button type="button" class="tb" id="btnRefazer" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
                 <button type="button" class="tb" id="zMenos" aria-label="Diminuir o zoom">−</button><button type="button" class="tb" id="zoomTxt" title="Ajustar à largura">100%</button><button type="button" class="tb" id="zMais" aria-label="Aumentar o zoom">+</button>
                 <span class="fim">
-                    <select id="qualidade" aria-label="Qualidade das páginas que viram imagem" title="Vale para as páginas em que a tarja cobre uma imagem" hidden><option value="150">Imagem: menor</option><option value="200" selected>Imagem: boa</option><option value="300">Imagem: alta</option></select>
+                    <select id="qualidade" aria-label="Qualidade das páginas que viram imagem" title="Vale para as páginas que viram imagem" hidden><option value="150">Imagem: menor</option><option value="200" selected>Imagem: boa</option><option value="300">Imagem: alta</option></select>
                     <button type="button" class="tb pri" id="btnBaixar">Baixar PDF</button><button type="button" class="tb" id="btnFecharPdf">Fechar</button>
                 </span>
             </div>
@@ -87,7 +87,8 @@
                     <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
                     <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
                     <div id="resBusca" role="status"></div>
-                    <p class="pd-nota">O texto coberto é removido do arquivo, não fica embaixo da tarja. O resto do documento continua em texto. Se a tarja cobrir uma imagem, aquela página vira imagem. Sempre confira o resultado.</p>
+                    <label class="chk" title="O documento fica uniforme, mas sem nenhum texto para pesquisar ou copiar"><input type="checkbox" id="tudoImg"> Baixar todas as páginas como imagem</label>
+                    <p class="pd-nota">O texto coberto é removido do arquivo, não fica embaixo da tarja. O resto da página continua como no original. Sempre confira o resultado.</p>
                     <h2>Páginas</h2>
                     <p class="pd-nota" id="pagTxt"></p>
                     <div class="barra"><button type="button" class="tb" data-abrir>+ PDF ou imagem</button><button type="button" class="tb" id="btnBranca">+ Página em branco</button></div>
@@ -128,7 +129,7 @@
                 <h2>A tarja remove o dado de verdade?</h2>
                 <p>Sim. Desenhar um retângulo preto sobre o texto, como fazem muitos programas, não basta: o texto continua no arquivo e aparece ao copiar e colar. Aqui, cada letra coberta é <strong>apagada do conteúdo do PDF</strong> e trocada pelo caractere <code>█</code>. Se alguém copiar a linha, cola <code>Contratante: ██████████, CPF ██████████████</code>.</p>
                 <p>O arquivo baixado é novo e não leva propriedades, comentários, anexos, favoritos, links nem campos de formulário do original. O restante do texto continua pesquisável. Antes de baixar, a ferramenta reabre o resultado e confere que não sobrou letra debaixo das tarjas.</p>
-                <p><strong>E as imagens?</strong> Texto dentro de foto ou digitalização não pode ser trocado letra a letra. A ferramenta avisa quando o PDF tem imagens, marca onde elas estão e oferece a leitura por OCR, que acha os valores e coloca as tarjas. O que ela não ler, você cobre à mão. A página em que a tarja cobre uma imagem é regravada como imagem, já com a parte coberta em preto.</p>
+                <p><strong>E as imagens?</strong> Quando a tarja cobre uma foto ou digitalização, os pontos daquela parte são pintados de preto <strong>dentro da própria imagem</strong>. Quando as letras são desenhos, os desenhos cobertos são retirados. O resto da página fica como no original. A ferramenta avisa quando o PDF tem imagens, marca onde elas estão e oferece a leitura por OCR, que acha os valores e coloca as tarjas. O que ela não ler, você cobre à mão.</p>
                 <p>O tamanho da tarja acompanha o do texto apagado, um bloco por letra. Se até isso for sensível, desenhe uma tarja maior à mão.</p>
                 <p><strong>A conferência final é sua.</strong> O OCR pode errar ou pular palavras, e a busca não sabe se outro trecho do documento permite identificar a pessoa.</p>
             </article>
@@ -155,7 +156,8 @@
                 <p><strong>Se eu trocar um texto ou usar “Apagar”, o original some?</strong><br>Só visualmente. Na edição comum o texto antigo continua embaixo, dentro do arquivo. Para esconder uma informação, use a tarja preta.</p>
                 <p><strong>Por que a busca não acha um nome que estou vendo na página?</strong><br>Porque nem todo PDF guarda o texto como texto. Há três casos: a página é uma <strong>imagem</strong> (digitalizada); as letras viraram <strong>desenhos</strong>, comum em arquivos de impressão e de programas gráficos; ou a fonte veio <strong>sem a tabela</strong> que diz qual letra é cada código. A ferramenta identifica o caso ao abrir o arquivo, avisa em quais páginas e oferece a leitura por <strong>OCR</strong>, que lê a página como ela aparece na tela. Um teste rápido: se você não consegue copiar a palavra no leitor de PDF, a busca também não a encontra.</p>
                 <p><strong>O que é OCR?</strong><br>É o reconhecimento das letras que estão numa imagem: o programa “lê” a foto da página e devolve texto. <a href="#ocr">Veja a explicação simples, passo a passo</a>.</p>
-                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. Para a busca achar os valores, clique em <strong>Ler com OCR</strong>: o reconhecimento de letras roda no seu aparelho, e o documento não é enviado. Na primeira vez são baixados cerca de 3 MB. A leitura leva alguns segundos por página e pode errar, principalmente em digitalização ruim ou letra de mão, então confira página por página. Ao baixar, a página com tarja vira imagem, já com a parte coberta em preto. A edição do texto original continua exigindo um PDF com texto.</p>
+                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. Para a busca achar os valores, clique em <strong>Ler com OCR</strong>: o reconhecimento de letras roda no seu aparelho, e o documento não é enviado. Na primeira vez são baixados cerca de 3 MB. A leitura leva alguns segundos por página e pode errar, principalmente em digitalização ruim ou letra de mão, então confira página por página. O arquivo baixado leva uma camada de texto invisível com o que foi lido, sem as palavras cobertas: dá para pesquisar e copiar, mas o texto copiado pode ter erros de leitura. A edição do texto original continua exigindo um PDF com texto.</p>
+                <p><strong>Alguma página vira imagem no arquivo baixado?</strong><br>Só quando não dá para separar com segurança o que está coberto, como num desenho grande com só um pedaço debaixo da tarja, ou quando o PDF tem camadas ocultas. A ferramenta diz quais páginas e por quê. Se preferir tudo igual e sem texto nenhum, marque <strong>Baixar todas as páginas como imagem</strong>.</p>
                 <p><strong>A assinatura tem validade de assinatura digital?</strong><br>Não é uma assinatura com certificado digital: é um desenho da sua assinatura. E se o PDF original já tinha uma assinatura digital, qualquer alteração a invalida.</p>
                 <p><strong>Abre PDF com senha?</strong><br>Sim, desde que você saiba a senha. O arquivo baixado fica sem ela.</p>
                 <p>Precisa do PDF em texto para uma API? Use o <a href="/ferramentas/base64/">Base64</a>.</p>
@@ -180,6 +182,7 @@
     <script src="ocr.js"></script>
     <script src="desenho.js"></script>
     <script src="remover.js"></script>
+    <script src="imagens.js"></script>
     <script src="exportar.js"></script>
     <script src="editor.js"></script>
     <script src="/js/ads.js"></script>

@@ -5,6 +5,7 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - `busca.js`: posição exata de cada letra (percorre as operações de desenho do pdf.js) e a busca de valores e de CPF, CNPJ, e-mail, telefone e cartão.
 - `desenho.js`: objetos sobre a página, em SVG (tela) e canvas (miniaturas e PDF em imagem).
 - `ocr.js`: leitura das imagens com o Tesseract e a busca que tolera erros de leitura.
+- `imagens.js`: pinta de preto os pontos cobertos dentro das imagens do PDF.
 - `exportar.js`: gera o PDF final com a pdf-lib.
 - `remover.js`: apaga letras do conteúdo do PDF e escreve █ no lugar.
 - `editor.js`: interface.
@@ -15,7 +16,10 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 
 - **Com qualquer tarja, o texto coberto sai do conteúdo do PDF** e no lugar entram caracteres `█` (fonte tipo 3 com ToUnicode U+2588), um por letra, ocupando o mesmo espaço. O arquivo é novo: anotações e campos viram conteúdo da página antes da limpeza, e metadados, ActualText, anexos, favoritos e links ficam de fora.
 - `remover.js` relê o conteúdo e casa cada byte com as letras que o pdf.js encontrou (`ops`, em `busca.js`). Se as duas leituras não baterem, **não tente adivinhar**: lance erro, e a página vira imagem.
-- Também viram imagem só as páginas em que a tarja cobre imagem, desenho com curvas ou objeto do editor, as que têm OCR invisível sobre a imagem e as que usam camada oculta.
+- **Desenhos:** cada contorno coberto sai do caminho (`coberto()`, em `remover.js`). Contorno de até 45 pontos é tratado como letra; fundo e linha de tabela ficam. Desenho grande só em parte debaixo da tarja, recorte em forma de letra e pintura com padrão ou máscara dão erro `desenho`.
+- **Imagens:** a imagem é decodificada pelo pdf.js, pintada e regravada no formato mais próximo; as máscaras de transparência também são pintadas. Imagem embutida no conteúdo (`BI`) e formatos com cor transparente dão erro `imagem`.
+- **Página só vira imagem quando um desses erros acontece**, com camada oculta, com tarja sobre objeto do editor ou se a pessoa pedir ("todas as páginas como imagem").
+- Página lida por OCR ganha texto invisível (Helvetica, modo 3), sem as palavras que encostam em alguma tarja e sem repetir texto que o PDF já tem.
 - O resultado é reaberto: letra debaixo de tarja reprova a página, que é refeita como imagem; se ainda assim sobrar, o arquivo não é baixado.
 - `tipoTexto()` (editor.js) diz por que uma página não pode ser lida: letras em curvas, digitalizada ou fonte sem ToUnicode.
 - Imagens são avisadas ao abrir (faixa, moldura na página e ícone na miniatura). Imagens abaixo de 0,3% da página não contam.
@@ -24,7 +28,8 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - A busca corre o texto na ordem do arquivo e na ordem das linhas na tela, ignora espaços, maiúsculas e acentos, e ignora a pontuação em valores com 5 ou mais letras/números.
 - OCR só quando a pessoa clica. O modelo em português não tem o `@`; por isso `acharPadrao` de `ocr.js` cobre qualquer coisa que termine em domínio. A tolerância cresce com o tamanho do valor (`limite()`); valores curtos exigem leitura exata.
 - A tarja do OCR cobre a palavra inteira: a posição de cada letra dada pelo Tesseract é aproximada, e a última escapava.
-- Tarja do OCR tem `ocr: 1` e não tem `n`. Ela sempre transforma a página em imagem, menos na página com fonte sem tabela, em que o texto é removido de verdade.
+- Tarja pintada (à mão ou do OCR) não tem `n`; tarja da busca em texto tem `n` letras. `c` é o número de letras lidas pelo OCR, para os █.
+- Antes do OCR as linhas de tabela são apagadas da cópia (`semLinhas`): sem isso o Tesseract pula o texto dentro de caixas.
 - Coordenadas dos objetos: página na escala 1, com a rotação original e sem a feita no editor (`rot`). Textos e imagens têm `g` para entrarem em pé numa página girada.
 - Letras fora do WinAnsi (emoji, grego, cirílico) vão como imagem no PDF editado.
 

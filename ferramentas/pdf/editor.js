@@ -8,7 +8,8 @@
     var pdfjs = null, docs = {}, pags = [], seq = 0, nomeArq = "documento", zoom = 1, ajustar = true;
     var fer = "sel", sel = null, desfaz = [], refaz = [], mudou = false, ocupado = false, atualP = 0;
     var est = { cor: "#d02020", corTexto: "#000000", corMarca: "#ffe600", tam: 14, esp: 2, fonte: "sans" };
-    var indices = new Map(); // "doc:página" -> índice de letras
+    var indices = new Map(), prontos = new Map(); // "doc:página" -> índice de letras (promessa e resultado)
+    var ocupadoImg = 0;
 
     function carregarPdfjs() {
         return pdfjs ? Promise.resolve(pdfjs) : import("./lib/pdf.min.mjs").then(function (m) { m.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.mjs", document.baseURI).href; return (pdfjs = m); });
@@ -70,7 +71,7 @@
     }
     async function paginaDeImagem(f) {
         var i = await lerImagem(f), dt = i.w > i.h, W = dt ? 842 : 595, H = dt ? 595 : 842, e = Math.min(W / i.w, H / i.h), p = novaBranca(W, H);
-        p.objs.push({ t: "img", x: (W - i.w * e) / 2, y: (H - i.h * e) / 2, w: i.w * e, h: i.h * e, src: i.src });
+        p.objs.push({ t: "img", fundo: 1, x: (W - i.w * e) / 2, y: (H - i.h * e) / 2, w: i.w * e, h: i.h * e, src: i.src });
         pags.push(p);
     }
 
@@ -78,7 +79,10 @@
     function foto() { return pags.map(function (p) { return Object.assign({}, p, { objs: p.objs.map(function (o) { return Object.assign({}, o); }) }); }); }
     function marcar(f) { desfaz.push(f || foto()); if (desfaz.length > 80) desfaz.shift(); refaz = []; mudou = true; botoes(); }
     function troca(de, para) { if (!de.length) return; fecharTexto(); para.push(foto()); pags = de.pop(); sel = null; montar(); contarBusca(); }
-    function botoes() { $("btnDesfazer").disabled = !desfaz.length; $("btnRefazer").disabled = !refaz.length; var t = temTarja(); $("qualidade").hidden = !t; $("btnBaixar").textContent = t ? "Baixar anonimizado" : "Baixar PDF"; }
+    function botoes() { $("btnDesfazer").disabled = !desfaz.length; $("btnRefazer").disabled = !refaz.length; var t = temTarja(); $("qualidade").hidden = !(t && algumaImagem()); $("btnBaixar").textContent = t ? "Baixar anonimizado" : "Baixar PDF"; }
+    function ixDe(p) { return p.src ? prontos.get(p.src + ":" + p.idx) : null; }
+    // páginas com tarja que vão virar imagem (para mostrar a escolha de qualidade)
+    function algumaImagem() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }) && (!p.src || (ixDe(p) && X.motivoImagem(p, ixDe(p)))); }); }
     function temTarja() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }); }); }
 
     // ------------------------------------------------------------ montagem das páginas
@@ -104,7 +108,7 @@
         folhas.forEach(function (el, id) { if (!usados.has(id)) { soltarFolha(el); olho.unobserve(el); el.remove(); folhas.delete(id); } });
         folhas.forEach(function (el) { if (el.visivel) desenharFolha(el); });
         $("zoomTxt").textContent = Math.round(zoom * 100) + "%";
-        minis(); botoes(); painel();
+        minis(); botoes(); painel(); verImagens();
     }
     function medirFolha(el, p) {
         var gira = p.rot % 180, W = p.w * zoom, H = p.h * zoom, inn = el.firstChild;
@@ -144,6 +148,7 @@
         var h = "", tar = "";
         p.objs.forEach(function (o, i) { var s = D.svg(o, i); if (o.t === "tarja") tar += s; else h += s; });
         h += tar;
+        imagensDe(p).forEach(function (r) { var z = 1 / zoom; h += '<g class="aviso-img"><rect x="' + (r.x + z) + '" y="' + (r.y + z) + '" width="' + Math.max(1, r.w - 2 * z) + '" height="' + Math.max(1, r.h - 2 * z) + '" stroke-width="' + 2 * z + '" stroke-dasharray="' + 7 * z + " " + 4 * z + '"/>' + (r.w > 70 * z && r.h > 20 * z ? '<path d="M' + (r.x + z) + " " + (r.y + z) + "h" + 62 * z + "v" + 17 * z + "h" + -62 * z + 'z"/><text x="' + (r.x + 7 * z) + '" y="' + (r.y + 13.5 * z) + '" font-size="' + 11 * z + '">IMAGEM</text>' : "") + "</g>"; });
         if (sel && sel.p === p.id && p.objs[sel.i]) {
             var oo = p.objs[sel.i], b = D.local(oo), m = 2, k = 6 / zoom;
             h += '<g transform="rotate(' + (oo.g || 0) + " " + b.x + " " + b.y + ')"><rect class="sel" x="' + (b.x - m) + '" y="' + (b.y - m) + '" width="' + (b.w + 2 * m) + '" height="' + (b.h + 2 * m) + '" stroke-width="' + 1.5 / zoom + '" stroke-dasharray="' + 5 / zoom + '"/>';
@@ -154,6 +159,31 @@
     }
 
     // ------------------------------------------------------------ miniaturas
+    // Áreas de imagem da página, no arquivo ou inseridas como página: a busca não lê o que está escrito nelas.
+    function imagensDe(p) { var ix = ixDe(p); return (ix ? ix.grandes : []).concat(p.objs.filter(function (o) { return o.fundo; })); }
+    async function verImagens() {
+        var vez = ++ocupadoImg;
+        for (var i = 0; i < pags.length; i++) {
+            if (!pags[i].src || ixDe(pags[i])) continue;
+            await indiceDe(pags[i]).catch(function (e) { console.warn(e); });
+            if (vez !== ocupadoImg) return;
+            if (pags[i] && ixDe(pags[i]) && ixDe(pags[i]).grandes.length) objetos(pags[i]);
+        }
+        var com = [], sem = [];
+        pags.forEach(function (p, i) {
+            var ix = ixDe(p);
+            if (imagensDe(p).length) com.push(i); else if (ix && ix.semTexto && ix.curvas.length) sem.push(i);
+            var m = $("minis").children[i]; if (m) m.querySelector("span").textContent = i + 1 + (imagensDe(p).length ? " 🖼" : "");
+        });
+        function links(l) { return l.slice(0, 20).map(function (i) { return '<button type="button" data-ir="' + i + '">' + (i + 1) + "</button>"; }).join(" ") + (l.length > 20 ? " …" : ""); }
+        var so = com.filter(function (i) { return !pags[i].src || ixDe(pags[i]).semTexto; });
+        $("avisoImg").innerHTML = (com.length ? "<b>⚠ Este PDF tem imagens que não podem ser anonimizadas pela lista.</b> " + (com.length === 1 ? "Página" : "Páginas") + " " + links(com) + ". O que está escrito dentro de uma imagem não é encontrado" + (so.length ? (so.length === com.length ? ", e " + (so.length === 1 ? "ela é só imagem" : "elas são só imagem") + " (documento digitalizado)" : ", e " + (so.length === 1 ? "a página " : "as páginas ") + links(so) + (so.length === 1 ? " é só imagem" : " são só imagem") + " (digitalizada)") : "") + ". Confira as áreas marcadas e cubra os dados à mão com a <b>Tarja preta</b>." : "") +
+            (sem.length ? " <b>⚠ Sem texto:</b> " + (sem.length === 1 ? "página " : "páginas ") + links(sem) + " com letras em forma de desenho, que a busca não lê." : "");
+        $("avisoImg").hidden = !com.length && !sem.length;
+        botoes();
+    }
+    $("avisoImg").addEventListener("click", function (e) { var b = e.target.closest("[data-ir]"); if (b) irPara(+b.dataset.ir); });
+
     var tMini = {};
     function minis() {
         var cx = $("minis"), ant = {};
@@ -165,7 +195,7 @@
                 e.innerHTML = '<button type="button" class="mini-v" data-a="ir"><canvas></canvas><span></span></button><div class="mini-b"><button type="button" data-a="sobe" title="Mover para antes" aria-label="Mover para antes">↑</button><button type="button" data-a="desce" title="Mover para depois" aria-label="Mover para depois">↓</button><button type="button" data-a="gira" title="Girar" aria-label="Girar a página">↻</button><button type="button" data-a="copia" title="Duplicar" aria-label="Duplicar a página">⧉</button><button type="button" data-a="tira" title="Excluir" aria-label="Excluir a página">✕</button></div>';
                 olhoMini.observe(e);
             } else delete ant[p.id];
-            e.querySelector("span").textContent = i + 1;
+            e.querySelector("span").textContent = i + 1 + (imagensDe(p).length ? " 🖼" : "");
             if (cx.children[i] !== e) cx.insertBefore(e, cx.children[i] || null);
             var ass = p.rot + "|" + JSON.stringify(p.objs.map(function (o) { return o.src ? Object.assign({}, o, { src: o.src.length }) : o; }));
             if (e.ass !== undefined && e.ass !== ass) { clearTimeout(tMini[p.id]); tMini[p.id] = setTimeout(desenharMini, 500, e); }
@@ -259,7 +289,7 @@
                     else { o.w = Math.max(3, z.w + dx); o.h = Math.max(3, z.h + dy); }
                 } else if (o.t === "tinta") o.pts = z.pts.map(function (q) { return [q[0] + dx, q[1] + dy]; });
                 else { o.x = z.x + dx; o.y = z.y + dy; }
-                if (o.auto) delete o.auto;
+                if (o.auto) { delete o.auto; delete o.n; }
                 objetos(p);
             }, function () { if (moveu) { marcar(antes); minis(); painel(); } });
             return;
@@ -317,7 +347,12 @@
     async function indiceDe(p) {
         if (!p.src) return null;
         var k = p.src + ":" + p.idx;
-        if (!indices.has(k)) indices.set(k, (async function () { var pg = await docs[p.src].pdf.getPage(p.idx + 1), r = await B.letras(pg, pdfjs.OPS), ix = B.indice(r.letras); ix.imagens = r.imagens / (p.w * p.h); return ix; })());
+        if (!indices.has(k)) indices.set(k, (async function () { var pg = await docs[p.src].pdf.getPage(p.idx + 1), r = await B.letras(pg, pdfjs.OPS), ix = B.indice(r.letras), area = p.w * p.h;
+            ix.imgs = r.imgs; ix.curvas = r.curvas; ix.oculto = r.todas.some(function (g) { return g.inv; });
+            ix.grandes = r.imgs.filter(function (m) { return m.w * m.h > 0.003 * area; }); // ícones e fios não contam
+            ix.semTexto = !r.letras.some(function (g) { return g.u.trim(); });
+            prontos.set(k, ix); return ix;
+        })());
         return indices.get(k);
     }
     function hex(r, g, b) { return "#" + [r, g, b].map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
@@ -401,7 +436,7 @@
     $("btnEditarTxt").addEventListener("click", function () { abrirTexto(); });
     function apagar() { var p = sel && pag(sel.p); if (!p) return; fecharTexto(); if (!sel) return; marcar(); p.objs.splice(sel.i, 1); sel = null; objetos(p); minis(); painel(); botoes(); }
     $("btnApagar").addEventListener("click", apagar);
-    $("btnDuplicar").addEventListener("click", function () { var p = pag(sel.p), o = JSON.parse(JSON.stringify(objSel())); fecharTexto(); marcar(); delete o.capa; delete o.auto; if (o.pts) o.pts = o.pts.map(function (q) { return [q[0] + 12, q[1] + 12]; }); else { o.x += 12; o.y += 12; } p.objs.push(o); selecionar(p, p.objs.length - 1); minis(); });
+    $("btnDuplicar").addEventListener("click", function () { var p = pag(sel.p), o = JSON.parse(JSON.stringify(objSel())); fecharTexto(); marcar(); delete o.capa; delete o.auto; delete o.n; delete o.fundo; if (o.pts) o.pts = o.pts.map(function (q) { return [q[0] + 12, q[1] + 12]; }); else { o.x += 12; o.y += 12; } p.objs.push(o); selecionar(p, p.objs.length - 1); minis(); });
 
     // ------------------------------------------------------------ anonimizar
     function valores() { var v = new Set(); return $("valores").value.split(/\n/).map(function (s) { return s.trim(); }).filter(function (s) { var k = s.toLowerCase(); if (!s || v.has(k)) return false; v.add(k); return true; }); }
@@ -413,28 +448,27 @@
         fecharTexto();
         var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); } }; }).concat(tp.map(function (t) { return { r: "Todo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); } }; }));
         linhas.forEach(function (l) { l.n = 0; l.pg = []; });
-        var semTxt = [], comImg = [], falhou = [];
+        var falhou = [];
         for (var i = 0; i < pags.length; i++) {
             var p = pags[i];
             espera("Procurando… página " + (i + 1) + " de " + pags.length);
             p.objs = p.objs.filter(function (o) { return !o.auto; });
             var ix = null;
             try { ix = await indiceDe(p); } catch (e) { console.warn(e); falhou.push(i + 1); continue; }
-            if (!ix || !ix.gs.some(function (g) { return g.u.trim(); })) { if ((ix && ix.imagens > 0.02) || p.objs.some(function (o) { return o.t === "img"; }) || ix) semTxt.push(i + 1); continue; }
-            if (ix.imagens > 0.15) comImg.push(i + 1);
+            if (!ix || ix.semTexto) continue;
             linhas.forEach(function (l) {
                 l.f(ix).forEach(function (hit) {
                     l.n++; if (l.pg.indexOf(i) < 0) l.pg.push(i);
-                    B.caixas(ix, hit).forEach(function (r) { if (l.y === undefined) l.y = r.y; if (!p.objs.some(function (o) { return o.auto && r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h; })) p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1 }); });
+                    B.caixas(ix, hit).forEach(function (r) { if (l.y === undefined) l.y = r.y; if (!p.objs.some(function (o) { return o.auto && r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h; })) p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1, n: r.n, v: r.v }); });
                 });
             });
         }
         espera("");
         marcar(antes); sel = null; montar();
         var tot = linhas.reduce(function (s, l) { return s + l.n; }, 0);
-        $("resBusca").innerHTML = '<p class="aviso ' + (tot ? "ok" : "alerta") + '">' + (tot ? tot + (tot === 1 ? " trecho coberto." : " trechos cobertos.") + " Confira as páginas antes de baixar." : "Nada foi encontrado.") + '</p><ul class="pd-res">' + linhas.map(function (l, k) {
+        $("resBusca").innerHTML = '<p class="aviso ' + (tot ? "ok" : "alerta") + '">' + (tot ? tot + (tot === 1 ? " trecho será trocado por █." : " trechos serão trocados por █.") + " Confira as páginas antes de baixar." : "Nada foi encontrado.") + '</p><ul class="pd-res">' + linhas.map(function (l, k) {
             return '<li class="' + (l.n ? "" : "zero") + '"><span>' + F.esc(l.r) + "</span>" + (l.n ? '<button type="button" data-ir="' + l.pg[0] + '" data-y="' + (l.y || 0) + '">' + l.n + "×, pág. " + l.pg.slice(0, 4).map(function (x) { return x + 1; }).join(", ") + (l.pg.length > 4 ? "…" : "") + "</button>" : "<b>não encontrado</b>") + "</li>";
-        }).join("") + "</ul>" + avisoPag(semTxt, "sem texto pesquisável (digitalizada ou imagem). Cubra os dados à mão, com a ferramenta Tarja.", "alerta") + avisoPag(comImg, "com imagens grandes. O que está escrito dentro de imagens não é encontrado pela busca.", "") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
+        }).join("") + "</ul>" + avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. O que está escrito dentro delas não foi trocado: confira e cubra à mão.", "alerta") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
     }
     function avisoPag(l, t, c) { return l.length ? '<p class="aviso ' + c + '">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + ": " + (l.length === 1 ? "página " : "páginas ") + t + "</p>" : ""; }
     function contarBusca() { $("resBusca").innerHTML = ""; }
@@ -450,34 +484,62 @@
         var pg = await docs[p.src].pdf.getPage(p.idx + 1), an = await pg.getAnnotations(), v = pg.getViewport({ scale: 1 });
         return an.filter(function (a) { return a.subtype === "Widget"; }).map(function (a) { var r = v.convertToViewportRectangle(a.rect); return { x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) }; });
     }
+    function abrirPj(b) { return pdfjs.getDocument({ data: b.slice(), isEvalSupported: false, standardFontDataUrl: new URL("lib/standard_fonts/", document.baseURI).href, verbosity: 0 }).promise; }
+    // Gera e confere: reabre o arquivo pronto e procura letra debaixo de cada tarja. Página reprovada vira imagem.
+    async function anonimizado(copia, passo) {
+        var forcar = new Set(), vs = valores(), tp = tipos(), inteira = $("inteira").checked;
+        for (var vez = 0; vez < 3; vez++) {
+            var r = await X.anonimizar(copia, docs, { pdfjs: pdfjs, abrir: abrirPj, dpi: +$("qualidade").value, desenhaPagina: function (p, e) { return completa(p, e, "print"); }, passo: passo, forcar: forcar });
+            $("esperaTxt").textContent = "Conferindo o arquivo…";
+            var d = await abrirPj(r.bytes), ruins = 0, faltam = [];
+            if (d.numPages !== copia.length) throw new Error("a conferência encontrou um número errado de páginas");
+            for (var i = 0; i < copia.length; i++) {
+                var pg = await d.getPage(i + 1), t = await B.letras(pg, pdfjs.OPS), img = r.imagens.has(i);
+                var gs = t.letras.filter(function (g) { return g.u.trim() && !/^\u2588+$/.test(g.u); });
+                // letras postas no editor sobre a área apagada não contam: são da camada nova
+                var zs = X.zonas({ objs: copia[i].objs.filter(function (o) { return o.t === "tarja"; }) });
+                if ((await pg.getAnnotations()).length || (img && t.todas.length) || (!img && (B.marcarZonas(gs, zs), gs.some(function (g) { return g.rem; })))) { if (img) throw new Error("a conferência encontrou texto numa página que virou imagem"); forcar.add(i); ruins++; continue; }
+                if (!img && (vs.length || tp.length)) { var ix = B.indice(gs); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ix, x).length; })) faltam.push(i + 1); }
+                pg.cleanup();
+            }
+            await d.destroy();
+            if (ruins) continue;
+            if (faltam.length && !confirm("Ainda há valores da sua lista sem tarja " + (faltam.length === 1 ? "na página " : "nas páginas ") + faltam.slice(0, 15).join(", ") + ". Para cobrir, cancele e clique em “Aplicar tarjas”.\n\nBaixar assim mesmo?")) return null;
+            return r;
+        }
+        throw new Error("a conferência encontrou texto debaixo de uma tarja; o arquivo não foi baixado");
+    }
+    function relatorio(r) {
+        var por = {}, txt = { imagem: "a tarja cobre uma imagem", desenho: "a tarja cobre um desenho", objeto: "a tarja cobre algo colocado no editor", camada: "o PDF tem camadas ocultas", estrutura: "o conteúdo não pôde ser reescrito com segurança" };
+        r.imagens.forEach(function (m, i) { (por[m] = por[m] || []).push(i + 1); });
+        var n = pags.length - r.imagens.size;
+        $("resBusca").innerHTML = '<p class="aviso ok"><b>Arquivo baixado e conferido.</b> ' + (n ? "O texto coberto foi apagado e trocado por █. " + (n === 1 ? "1 página continua" : n + " páginas continuam") + " em texto, para pesquisar e copiar." : "Não há texto nele.") + "</p>" + Object.keys(por).map(function (m) { var l = por[m]; return '<p class="aviso">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + (l.length === 1 ? " virou imagem" : " viraram imagem") + ": " + txt[m] + ".</p>"; }).join("") +
+            avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. Confira se não há dados dentro delas.", "alerta");
+        F.toast("Pronto! O texto coberto foi removido do arquivo.");
+    }
     async function baixar() {
         if (ocupado) return;
         fecharTexto();
-        var tarja = temTarja(), copia = foto(), bytes, passo = function (f) { $("esperaTxt").textContent = (tarja ? "Removendo os dados… " : "Gerando o PDF… ") + Math.round(f * 100) + "%"; };
+        var tarja = temTarja(), copia = foto(), bytes, res, passo = function (f) { $("esperaTxt").textContent = (tarja ? "Removendo os dados… " : "Gerando o PDF… ") + Math.round(f * 100) + "%"; };
         espera(tarja ? "Removendo os dados…" : "Gerando o PDF…");
         await new Promise(function (r) { setTimeout(r, 30); });
-        var paraImagem = function (dpi) { return X.tarjar(copia, dpi, function (p, e) { return completa(p, e, "print"); }, passo); };
         try {
             if (tarja) {
-                bytes = await paraImagem(+$("qualidade").value);
-                // confere o arquivo pronto: nenhuma página pode ter texto ou anotação
-                espera("Conferindo…");
-                var t = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, verbosity: 0 }), d = await t.promise;
-                for (var i = 1; i <= d.numPages; i++) { var pg = await d.getPage(i); if ((await pg.getTextContent()).items.length || (await pg.getAnnotations()).length) throw new Error("A conferência encontrou texto no arquivo; ele não foi baixado."); }
-                if (d.numPages !== copia.length) throw new Error("A conferência encontrou um número errado de páginas.");
-                await t.destroy();
+                res = await anonimizado(copia, passo);
+                if (!res) { espera(""); return; }
+                bytes = res.bytes;
             } else {
                 for (var k = 0; k < copia.length; k++) copia[k].campos = await camposDe(copia[k]);
                 try { bytes = await X.editar(copia, docs, passo); }
                 catch (e) {
                     console.warn(e);
                     if (!confirm("Este PDF tem uma estrutura que não pode ser alterada diretamente. Gerar uma cópia com as páginas em imagem, com as suas mudanças?")) { espera(""); return; }
-                    bytes = await paraImagem(200);
+                    bytes = await X.emImagem(copia, 200, function (p, e) { return completa(p, e, "print"); }, passo);
                 }
             }
             F.baixar(new Blob([bytes], { type: "application/pdf" }), nomeArq + (tarja ? "-anonimizado.pdf" : "-editado.pdf"));
             mudou = false;
-            F.toast(tarja ? "Pronto! Conferido: o arquivo novo não tem texto nem dados ocultos." : "PDF baixado");
+            if (res) relatorio(res); else F.toast("PDF baixado");
         } catch (e) { console.error(e); F.toast("Não foi possível gerar o PDF: " + (e.message || e)); }
         espera("");
     }
@@ -495,7 +557,7 @@
     $("btnBranca").addEventListener("click", function () { var p = pags[atualP]; marcar(); pags.splice(atualP + 1, 0, novaBranca(p.w, p.h)); montar(); irPara(atualP + 1); });
     $("btnFecharPdf").addEventListener("click", function () {
         if (mudou && !confirm("Fechar o PDF sem baixar as mudanças?")) return;
-        fecharTexto(); sel = null; pags = []; montar(); Object.keys(docs).forEach(function (k) { docs[k].pdf.destroy(); }); docs = {}; indices.clear(); desfaz = []; refaz = []; mudou = false; atualP = 0; $("resBusca").innerHTML = ""; $("valores").value = "";
+        fecharTexto(); sel = null; pags = []; montar(); Object.keys(docs).forEach(function (k) { docs[k].pdf.destroy(); }); docs = {}; indices.clear(); prontos.clear(); desfaz = []; refaz = []; mudou = false; atualP = 0; $("resBusca").innerHTML = ""; $("valores").value = "";
         $("editor").hidden = true; $("inicio").hidden = false; document.body.classList.remove("editando"); usar("sel");
     });
     $("btnDesfazer").addEventListener("click", function () { troca(desfaz, refaz); }); $("btnRefazer").addEventListener("click", function () { troca(refaz, desfaz); });
@@ -510,7 +572,7 @@
         else if (c && k === "y") { e.preventDefault(); troca(refaz, desfaz); }
         else if (e.key === "Escape") { if (fer !== "sel") usar("sel"); else selecionar(null); }
         else if (o && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); apagar(); }
-        else if (o && /^arrow/.test(k)) { e.preventDefault(); var d = e.shiftKey ? 10 : 1, dx = k === "arrowleft" ? -d : k === "arrowright" ? d : 0, dy = k === "arrowup" ? -d : k === "arrowdown" ? d : 0; marcar(); delete o.auto; if (o.pts) o.pts = o.pts.map(function (q) { return [q[0] + dx, q[1] + dy]; }); else { o.x += dx; o.y += dy; } objetos(pag(sel.p)); minis(); }
+        else if (o && /^arrow/.test(k)) { e.preventDefault(); var d = e.shiftKey ? 10 : 1, dx = k === "arrowleft" ? -d : k === "arrowright" ? d : 0, dy = k === "arrowup" ? -d : k === "arrowdown" ? d : 0; marcar(); delete o.auto; delete o.n; if (o.pts) o.pts = o.pts.map(function (q) { return [q[0] + dx, q[1] + dy]; }); else { o.x += dx; o.y += dy; } objetos(pag(sel.p)); minis(); }
     });
     window.addEventListener("beforeunload", function (e) { if (mudou && pags.length) e.preventDefault(); });
     usar("sel"); botoes();

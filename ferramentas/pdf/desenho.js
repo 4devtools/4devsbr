@@ -3,7 +3,7 @@
  * pdf-lib (PDF editado). Coordenadas da página na tela, escala 1, sem a rotação feita no editor.
  *
  * Tipos: texto { x, y, txt, tam, cor, fonte, neg, ital, capa? { x, y, w, h, cor } }, img { x, y, w, h, src },
- *        tinta { pts, cor, esp }, marca, ret, cobre, tarja { x, y, w, h, cor?, esp?, auto? }
+ *        tinta { pts, cor, esp }, marca, ret, cobre, tarja { x, y, w, h, cor?, esp?, auto?, n? (blocos), v? (vertical) }
  * texto e img aceitam g (0, 90, 180, 270): giro em torno de (x, y), para entrarem em pé numa página girada.
  */
 (function (root) {
@@ -39,7 +39,11 @@
         else if (o.t === "tinta") s = '<polyline points="' + ptos(o) + '" fill="none" stroke="transparent" stroke-width="' + Math.max(12, o.esp) + '"/><polyline points="' + ptos(o) + '" fill="none" stroke="' + o.cor + '" stroke-width="' + o.esp + '" stroke-linecap="round" stroke-linejoin="round"/>';
         else if (o.t === "marca") s = rect(o, 'fill="' + o.cor + '" style="mix-blend-mode:multiply" opacity=".55"');
         else if (o.t === "ret") s = rect(o, 'fill="transparent" stroke="' + o.cor + '" stroke-width="' + o.esp + '"');
-        else s = rect(o, 'fill="' + (o.t === "tarja" ? "#000" : "#fff") + '"');
+        else if (o.t === "tarja" && o.n) { // trocado por █: um bloco por letra
+            var d = "", p = (o.v ? o.h : o.w) / o.n, k;
+            for (k = 0; k < o.n; k++) d += o.v ? "M" + n(o.x) + " " + n(o.y + (k + 0.035) * p) + "h" + n(o.w) + "v" + n(p * 0.93) + "h" + n(-o.w) + "z" : "M" + n(o.x + (k + 0.035) * p) + " " + n(o.y) + "h" + n(p * 0.93) + "v" + n(o.h) + "h" + n(-p * 0.93) + "z";
+            s = rect(o, 'fill="#fff"') + '<path d="' + d + '" fill="#000"/>';
+        } else s = rect(o, 'fill="' + (o.t === "tarja" ? "#000" : "#fff") + '"');
         return '<g data-o="' + i + '" class="o-' + o.t + '">' + capa + (o.g ? '<g transform="rotate(' + o.g + " " + n(o.x) + " " + n(o.y) + ')">' + s + "</g>" : s) + "</g>";
     }
 

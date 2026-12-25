@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-adsense-account" content="ca-pub-5035319374320902">
     <title>Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR</title>
-    <meta name="description" content="Edite PDF online: altere textos, insira imagens, assinatura, destaques e desenhos, junte, gire e reordene páginas. Anonimize dados com tarja preta: informe a lista de valores e eles são removidos de verdade. O arquivo não sai do navegador.">
+    <meta name="description" content="Edite PDF online: altere textos, insira imagens, assinatura, destaques e desenhos, junte, gire e reordene páginas. Anonimize dados com tarja preta: informe a lista de valores e o texto é apagado do arquivo e trocado por blocos pretos (█). O arquivo não sai do navegador.">
     <meta name="keywords" content="editor de pdf, editar pdf online, anonimizar pdf, tarja preta pdf, ocultar dados pdf, censurar pdf, lgpd pdf, juntar pdf, assinar pdf, girar pdf, remover página pdf, redação de pdf">
     <link rel="canonical" href="https://4devsbr.com.br/ferramentas/pdf/">
     <meta property="og:title" content="Editor de PDF Online e Anonimizador com Tarja Preta – 4DevsBR">
@@ -58,7 +58,7 @@
                 <button type="button" class="tb" id="btnDesfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button type="button" class="tb" id="btnRefazer" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
                 <button type="button" class="tb" id="zMenos" aria-label="Diminuir o zoom">−</button><button type="button" class="tb" id="zoomTxt" title="Ajustar à largura">100%</button><button type="button" class="tb" id="zMais" aria-label="Aumentar o zoom">+</button>
                 <span class="fim">
-                    <select id="qualidade" aria-label="Qualidade do PDF anonimizado" hidden><option value="150">Arquivo menor</option><option value="200" selected>Qualidade boa</option><option value="300">Qualidade alta</option></select>
+                    <select id="qualidade" aria-label="Qualidade das páginas que viram imagem" title="Vale para as páginas em que a tarja cobre uma imagem" hidden><option value="150">Imagem: menor</option><option value="200" selected>Imagem: boa</option><option value="300">Imagem: alta</option></select>
                     <button type="button" class="tb pri" id="btnBaixar">Baixar PDF</button><button type="button" class="tb" id="btnFecharPdf">Fechar</button>
                 </span>
             </div>
@@ -71,12 +71,13 @@
                 <label data-para="tinta ret">Espessura <input type="number" id="pEsp" min="0.5" max="30" step="0.5"></label>
                 <span id="propSel"><button type="button" class="tb" id="btnEditarTxt">Mudar o texto</button> <button type="button" class="tb" id="btnDuplicar">Duplicar</button> <button type="button" class="tb" id="btnApagar">Excluir</button></span>
             </div>
+            <div class="aviso alerta" id="avisoImg" role="status" hidden></div>
             <div class="pd-corpo">
                 <div class="pd-minis" id="minis" aria-label="Páginas"></div>
                 <div class="pd-mesa" id="mesa" tabindex="0"><div id="folhas"></div></div>
                 <aside class="pd-lado">
                     <h2>Anonimizar dados</h2>
-                    <p>Informe os valores que existem no PDF. Cada um é trocado por uma tarja preta em todas as páginas.</p>
+                    <p>Informe os valores que existem no PDF. Em todas as páginas, o texto é apagado e trocado por blocos pretos (█).</p>
                     <label class="t" for="valores">Valores, um por linha</label>
                     <textarea id="valores" rows="7" spellcheck="false" placeholder="Maria da Silva&#10;123.456.789-00&#10;Rua das Flores, 120"></textarea>
                     <button type="button" class="tb" id="btnLista">Carregar lista de um arquivo</button>
@@ -86,7 +87,7 @@
                     <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
                     <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
                     <div id="resBusca" role="status"></div>
-                    <p class="pd-nota">Com tarja, o PDF baixado é um arquivo novo em que as páginas viram imagem: o dado some de verdade e não dá para copiar nem recuperar o que está embaixo. Sempre confira o resultado.</p>
+                    <p class="pd-nota">O texto coberto é removido do arquivo, não fica embaixo da tarja. O resto do documento continua em texto. Se a tarja cobrir uma imagem, aquela página vira imagem. Sempre confira o resultado.</p>
                     <h2>Páginas</h2>
                     <p class="pd-nota" id="pagTxt"></p>
                     <div class="barra"><button type="button" class="tb" data-abrir>+ PDF ou imagem</button><button type="button" class="tb" id="btnBranca">+ Página em branco</button></div>
@@ -117,6 +118,7 @@
                     <li>Escreva ou carregue a lista de valores: nomes, CPF, endereços, números de processo ou de conta.</li>
                     <li>Se quiser, marque os tipos de dado (CPF, CNPJ, e-mail, telefone, cartão) para cobrir todos, mesmo os que não estão na lista.</li>
                     <li>Clique em <strong>Aplicar tarjas</strong> e veja quantas vezes cada valor foi encontrado. Os que aparecem como “não encontrado” precisam de atenção: podem estar escritos de outro jeito.</li>
+                    <li>Veja se há o aviso amarelo de <strong>imagens</strong>. O que está escrito dentro delas não entra na busca.</li>
                     <li>Percorra as páginas. Para cobrir uma foto, uma assinatura ou um documento digitalizado, use a ferramenta <strong>Tarja preta</strong> e arraste.</li>
                     <li>Baixe o arquivo anonimizado.</li>
                 </ol>
@@ -124,8 +126,10 @@
             </article>
             <article class="article">
                 <h2>A tarja remove o dado de verdade?</h2>
-                <p>Sim. Desenhar um retângulo preto sobre o texto, como fazem muitos programas, não basta: o texto continua no arquivo e aparece ao copiar e colar. Aqui, quando há uma tarja, todas as páginas viram imagem, já com a tarja pintada, num arquivo novo. O texto, os comentários, os anexos, as camadas e as propriedades do original não vão junto. Antes de baixar, a ferramenta reabre o resultado e confere que não sobrou texto.</p>
-                <p>O preço disso é que o PDF anonimizado não permite selecionar nem pesquisar texto, e pode ficar maior. Guarde o original em local seguro.</p>
+                <p>Sim. Desenhar um retângulo preto sobre o texto, como fazem muitos programas, não basta: o texto continua no arquivo e aparece ao copiar e colar. Aqui, cada letra coberta é <strong>apagada do conteúdo do PDF</strong> e trocada pelo caractere <code>█</code>. Se alguém copiar a linha, cola <code>Contratante: ██████████, CPF ██████████████</code>.</p>
+                <p>O arquivo baixado é novo e não leva propriedades, comentários, anexos, favoritos, links nem campos de formulário do original. O restante do texto continua pesquisável. Antes de baixar, a ferramenta reabre o resultado e confere que não sobrou letra debaixo das tarjas.</p>
+                <p><strong>E as imagens?</strong> Texto dentro de foto ou digitalização não pode ser trocado letra a letra. A ferramenta avisa quando o PDF tem imagens, marca onde elas estão e você cobre os dados à mão. A página em que a tarja cobre uma imagem é regravada como imagem, já com a parte coberta em preto.</p>
+                <p>O tamanho da tarja acompanha o do texto apagado, um bloco por letra. Se até isso for sensível, desenhe uma tarja maior à mão.</p>
                 <p><strong>A conferência final é sua.</strong> A busca não lê o que está dentro de imagens e não sabe se outro trecho do documento permite identificar a pessoa.</p>
             </article>
             <article class="article">
@@ -155,6 +159,7 @@
     <script src="/js/ferramenta.js"></script>
     <script src="busca.js"></script>
     <script src="desenho.js"></script>
+    <script src="remover.js"></script>
     <script src="exportar.js"></script>
     <script src="editor.js"></script>
     <script src="/js/ads.js"></script>

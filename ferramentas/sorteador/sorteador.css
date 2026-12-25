@@ -58,3 +58,14 @@
 .st-hist pre{margin:6px 0;white-space:pre-wrap;font:.86rem/1.5 var(--mono);max-height:220px;overflow:auto}
 @media (max-width:860px){.st-tela{grid-template-columns:minmax(0,1fr)}.st-palco{min-height:220px}}
 @media (max-width:600px){#modos button{padding:8px 11px;font-size:.88rem}}
+.st-forca{position:relative;height:30px;border-radius:15px;background:#f3e3cd;border:1px solid #efd3af;overflow:hidden;flex:1;min-width:210px;box-sizing:border-box}
+.st-forca[hidden]{display:none}
+.st-forca i{position:absolute;inset:0;background:linear-gradient(90deg,#3fae5a,#e8c21f 50%,#e2401b);clip-path:inset(0 calc(100% - var(--f,0)*100%) 0 0)}
+.st-forca span{position:absolute;inset:0;display:grid;place-items:center;font-size:.84rem;font-weight:600;color:#3b2108;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.st-palco>.st-forca{flex:none;width:min(100%,430px);margin:14px auto 0}.st-palco:not(:fullscreen)>.st-forca{display:none}
+#maquina[hidden]+.st-forca{display:none}.st-palco:fullscreen>.st-forca:not([hidden]){display:block;height:44px;border-radius:22px}.st-palco:fullscreen .st-forca span{font-size:1.15rem}
+.st-op{margin:10px 0 0;font-size:.86rem;color:var(--muted)}
+#btnSortear,#btnGirar{touch-action:none}#btnSortear,#btnGirar,#maquina{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#maquina{touch-action:pan-y}
+.st-carrega #maquina{animation:st-treme .09s linear infinite alternate}
+@keyframes st-treme{from{transform:translate(calc(var(--forca,0)*-3px),calc(var(--forca,0)*2px)) rotate(calc(var(--forca,0)*-.4deg))}to{transform:translate(calc(var(--forca,0)*3px),calc(var(--forca,0)*-2px)) rotate(calc(var(--forca,0)*.4deg))}}
+@media (prefers-reduced-motion:reduce){.st-carrega #maquina{animation:none}}

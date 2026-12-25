@@ -4,6 +4,7 @@ Página: https://4devsbr.com.br/ferramentas/sorteador/
 
 - `sorteador.js`: funções de sorteio (`nomes`, `numeros`, `pares`, `duplas`, `equipes`) e a interface. No Node, `require` devolve as funções.
 - `maquina.js`: roleta (canvas) e lista passante. Só desenha; recebe o índice de quem já ganhou.
+- `forca.js`: barra de força (segurar ou clicar rápido). Devolve de 0 a 1, usado só em `animar()`, para a duração e as voltas. **Não pode entrar em `fazer()`**: a página promete que a força não muda quem ganha.
 - Usa `crypto.getRandomValues` e descarta a sobra da divisão, para todos os resultados terem a mesma chance.
 - Equipes têm 3 pessoas ou mais e diferem no máximo em uma pessoa. Quem está em "separar" cai em equipes diferentes.
 - O resultado é sorteado **e guardado** antes da animação.

@@ -66,7 +66,7 @@
 
     var F = root.Fer, $ = F.$, ultimo = null, modo = "nomes", rodando = false, pulou = false, M = root.SorteioMaquina($("maquina"));
     var MAX_RODA = 60, AUTO_RODA = 24, MAX_GIROS = 24, MAX_HIST = 50;
-    var CAMPOS = ["txtNomes", "qtdNomes", "repNomes", "tirar", "numMin", "numMax", "numQtd", "numRep", "numOrd", "txtA", "txtB", "txtDuplas", "sobra", "txtEquipes", "eqPor", "eqNum", "txtCabecas", "sep", "sepOutro", "anima", "nomeSorteio"];
+    var CAMPOS = ["txtNomes", "qtdNomes", "repNomes", "tirar", "numMin", "numMax", "numQtd", "numRep", "numOrd", "txtA", "txtB", "txtDuplas", "sobra", "txtEquipes", "eqPor", "eqNum", "txtCabecas", "sep", "sepOutro", "anima", "nomeSorteio", "comForca"];
     var DO_MODO = { nomes: ["txtNomes", "qtdNomes", "repNomes", "tirar"], numeros: ["numMin", "numMax", "numQtd", "numRep", "numOrd"], pares: ["txtA", "txtB"], duplas: ["txtDuplas", "sobra"], equipes: ["txtEquipes", "eqPor", "eqNum", "txtCabecas"] };
     var est = F.ler("sorteador-estado", {}) || {}, hist = F.ler("sorteador-historico", []) || [];
     function por(o) { CAMPOS.forEach(function (c) { if (c in o) { var e = $(c); if (e.type === "checkbox") e.checked = o[c]; else e.value = o[c]; } }); $("sepOutro").hidden = $("sep").value !== "outro"; }
@@ -259,12 +259,14 @@
     function esperar(ms) { return new Promise(function (ok) { var t = setTimeout(ok, ms); solta = function () { clearTimeout(t); ok(); }; }); }
     var solta = null;
 
-    async function animar(r, tipo) {
-        var g = giros(r), n = g.length, ms = n === 1 ? 5000 : Math.max(900, Math.min(3500, 24000 / n));
+    // forca (0 a 1, ou null): muda só a duração e as voltas. O resultado, r, já está decidido.
+    async function animar(r, tipo, forca) {
+        var g = giros(r), n = g.length, ms = n === 1 ? 5000 : Math.max(900, Math.min(3500, 24000 / n)), impulso = 1;
+        if (forca !== null) { impulso = 0.7 + 0.6 * forca; ms = n === 1 ? 2500 + 6500 * forca : ms * (0.7 + 0.5 * forca); }
         $("palco").classList.toggle("varios", n > 1);
         for (var k = 0; k < n && !pulou; k++) {
             $("vez").textContent = g[k].rot;
-            await M.girar(g[k].conj, g[k].i, tipo, ms, sortear(1000) / 1000);
+            await M.girar(g[k].conj, g[k].i, tipo, ms, sortear(1000) / 1000, impulso);
             if (n > 1) $("resultado").innerHTML = html(g[k].parcial);
             if (!pulou) await esperar(n === 1 ? 500 : Math.min(900, ms * 0.35));
         }
@@ -285,11 +287,22 @@
         document.querySelector(".st-form").inert = $("modos").inert = sim;
         $("palco").classList.toggle("girando", sim);
     }
-    async function sortearAgora() {
+    // mostra o erro da lista ou das opções; devolve false se não dá para sortear
+    function conferir() {
+        if (rodando) return false;
+        try { fazer(); $("erro").textContent = ""; return true; }
+        catch (e) { if (typeof e !== "string") throw e; if (document.fullscreenElement) document.exitFullscreen(); $("erro").textContent = e; $("erro").scrollIntoView({ block: "nearest" }); return false; }
+    }
+    function temForca() {
+        var a = inteiro("numMin"), b = inteiro("numMax");
+        return !rodando && $("comForca").checked && !!tipoPara(modo === "numeros" ? Math.abs(b - a) + 1 : 2);
+    }
+    async function sortearAgora(forca) {
         if (rodando) return;
         var r, antes = {};
-        try { r = fazer(); $("erro").textContent = ""; }
-        catch (e) { if (typeof e !== "string") throw e; if (document.fullscreenElement) document.exitFullscreen(); $("erro").textContent = e; $("erro").scrollIntoView({ block: "nearest" }); return; }
+        // as opções podem ter mudado enquanto a barra enchia
+        if (!conferir()) { barra.zerar(); return; }
+        r = fazer();
         salvar();
         DO_MODO[modo].concat("sep", "sepOutro").forEach(function (c) { var e = $(c); antes[c] = e.type === "checkbox" ? e.checked : e.value; });
         // guarda já: se a página for fechada no meio do giro, o resultado não se perde
@@ -300,8 +313,8 @@
         travar(true);
         var c = $("palco").getBoundingClientRect();
         if (c.bottom > innerHeight + 80 || c.top < 0) $("palco").scrollIntoView({ block: c.height > innerHeight ? "start" : "center" });
-        try { if (tipo) await animar(r, tipo); else M.limpar(); }
-        finally { travar(false); }
+        try { if (tipo) await animar(r, tipo, forca); else M.limpar(); }
+        finally { travar(false); barra.zerar(); }
         mostrar(r);
         if (modo === "nomes" && $("tirar").checked) {
             // tira uma ocorrência de cada sorteado, para o próximo sorteio
@@ -334,7 +347,9 @@
     }); });
 
     var mudarAba = F.abas($("modos"), function (n) { modo = n; $("erro").textContent = ""; $("caixaSep").hidden = n === "numeros"; salvar(); previa(); });
-    ["btnSortear", "btnGirar", "maquina"].forEach(function (i) { $(i).addEventListener("click", sortearAgora); });
+    var barra = root.SorteioForca({ botoes: ["btnSortear", "btnGirar", "maquina"].map($), barras: Array.from(document.querySelectorAll(".st-forca")), vale: temForca, comecar: conferir, soltar: sortearAgora });
+    function mostrarBarra() { document.querySelectorAll(".st-forca").forEach(function (b) { b.hidden = !$("comForca").checked || !tipoPara(2); }); }
+    $("comForca").addEventListener("input", mostrarBarra); $("anima").addEventListener("input", mostrarBarra); mostrarBarra();
     $("btnPular").addEventListener("click", function () { pulou = true; M.pular(); if (solta) solta(); });
     $("btnCopiar").addEventListener("click", function () { F.copiar(texto(ultimo)); });
     $("btnBaixar").addEventListener("click", function () { F.baixar("\ufeff" + texto(ultimo).replace(/\n/g, "\r\n"), "sorteio.txt"); });

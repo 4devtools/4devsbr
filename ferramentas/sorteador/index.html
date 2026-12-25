@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-adsense-account" content="ca-pub-5035319374320902">
-    <title>Sorteador Online: Nomes, Números, Pares, Duplas e Equipes – 4DevsBR</title>
-    <meta name="description" content="Sorteador online grátis: sorteie nomes de uma lista, números, pares entre duas listas, duplas e equipes equilibradas de 3 ou mais pessoas. Com histórico, tela cheia e cópia do resultado.">
-    <meta name="keywords" content="sorteador, sorteio online, sorteador de nomes, sorteador de números, sortear duplas, sortear equipes, sortear grupos, sorteador de times, sorteio de pares, sorteio de lista, dividir grupos">
+    <title>Sorteador com Roleta: Nomes, Números, Duplas e Equipes – 4DevsBR</title>
+    <meta name="description" content="Sorteador online grátis com roleta: sorteie nomes de uma lista, números, pares entre duas listas, duplas e equipes equilibradas de 3 ou mais pessoas. Importe a lista, embaralhe, gire e guarde os sorteios.">
+    <meta name="keywords" content="sorteador, roleta de nomes, roleta online, sorteio online, sorteador de nomes, sorteador de números, sortear duplas, sortear equipes, sortear grupos, sorteador de times, sorteio de pares, sorteio de lista, dividir grupos">
     <link rel="canonical" href="https://4devsbr.com.br/ferramentas/sorteador/">
     <meta property="og:title" content="Sorteador Online: Nomes, Números, Pares, Duplas e Equipes – 4DevsBR">
     <meta property="og:description" content="Sorteie nomes, números, pares, duplas e equipes, de graça e sem cadastro.">
@@ -34,7 +34,7 @@
 
     <main class="fx">
         <h1>Sorteador</h1>
-        <p class="sub">Nomes, números, pares, duplas e equipes, com sorteio justo e sem cadastro.</p>
+        <p class="sub">Nomes, números, pares, duplas e equipes, na roleta, com sorteio justo e sem cadastro.</p>
 
         <div class="abas" id="modos" role="group" aria-label="Tipo de sorteio">
             <button type="button" data-aba="nomes">Lista</button><button type="button" data-aba="numeros">Números</button><button type="button" data-aba="pares">Pares</button><button type="button" data-aba="duplas">Duplas</button><button type="button" data-aba="equipes">Equipes</button>
@@ -42,8 +42,9 @@
         <div class="st-tela">
             <section class="caixa st-form" aria-label="Opções do sorteio">
                 <div id="aba-nomes">
-                    <div class="st-cab"><label for="txtNomes">Nomes ou itens, um por linha</label><small data-conta="txtNomes"></small><button type="button" class="tb" data-limpar="txtNomes">Limpar</button></div>
+                    <div class="st-cab"><label for="txtNomes">Nomes ou itens</label><small data-conta="txtNomes"></small></div>
                     <textarea id="txtNomes" rows="10" placeholder="Ana&#10;Bruno&#10;Carla"></textarea>
+                    <div class="barra st-bts"><button type="button" class="tb" data-importar="txtNomes">Importar</button><button type="button" class="tb" data-mistura="txtNomes">🔀 Embaralhar</button><button type="button" class="tb" data-limpar="txtNomes">Limpar</button></div>
                     <div class="barra"><label class="campo">Quantos sortear<input type="number" id="qtdNomes" min="1" value="1"></label>
                     <label class="chk"><input type="checkbox" id="repNomes"> Pode repetir</label>
                     <label class="chk"><input type="checkbox" id="tirar"> Tirar da lista quem já saiu</label></div>
@@ -54,32 +55,41 @@
                 </div>
                 <div id="aba-pares" hidden>
                     <p class="st-dica">Cada item da primeira lista forma par com um item da segunda: pessoa e tarefa, aluno e tema, time e adversário.</p>
-                    <div class="st-dupla"><div><div class="st-cab"><label for="txtA">Primeira lista</label><small data-conta="txtA"></small></div><textarea id="txtA" rows="9" placeholder="Ana&#10;Bruno&#10;Carla"></textarea></div>
-                    <div><div class="st-cab"><label for="txtB">Segunda lista</label><small data-conta="txtB"></small></div><textarea id="txtB" rows="9" placeholder="Água&#10;Energia&#10;Solo"></textarea></div></div>
+                    <div class="st-dupla"><div><div class="st-cab"><label for="txtA">Primeira lista</label><small data-conta="txtA"></small></div><textarea id="txtA" rows="9" placeholder="Ana&#10;Bruno&#10;Carla"></textarea><div class="barra st-bts"><button type="button" class="tb" data-importar="txtA">Importar</button><button type="button" class="tb" data-mistura="txtA">🔀 Embaralhar</button></div></div>
+                    <div><div class="st-cab"><label for="txtB">Segunda lista</label><small data-conta="txtB"></small></div><textarea id="txtB" rows="9" placeholder="Água&#10;Energia&#10;Solo"></textarea><div class="barra st-bts"><button type="button" class="tb" data-importar="txtB">Importar</button><button type="button" class="tb" data-mistura="txtB">🔀 Embaralhar</button></div></div></div>
                     <button type="button" class="tb" data-limpar="txtA txtB">Limpar</button>
                 </div>
                 <div id="aba-duplas" hidden>
-                    <div class="st-cab"><label for="txtDuplas">Nomes, um por linha</label><small data-conta="txtDuplas"></small><button type="button" class="tb" data-limpar="txtDuplas">Limpar</button></div>
+                    <div class="st-cab"><label for="txtDuplas">Nomes</label><small data-conta="txtDuplas"></small></div>
                     <textarea id="txtDuplas" rows="10" placeholder="Ana&#10;Bruno&#10;Carla&#10;Diego"></textarea>
+                    <div class="barra st-bts"><button type="button" class="tb" data-importar="txtDuplas">Importar</button><button type="button" class="tb" data-mistura="txtDuplas">🔀 Embaralhar</button><button type="button" class="tb" data-limpar="txtDuplas">Limpar</button></div>
                     <div class="barra"><label class="campo">Se sobrar uma pessoa<select id="sobra"><option value="trio">Uma dupla vira trio</option><option value="fora">Fica de fora</option></select></label></div>
                 </div>
                 <div id="aba-equipes" hidden>
-                    <div class="st-cab"><label for="txtEquipes">Participantes, um por linha</label><small data-conta="txtEquipes"></small><button type="button" class="tb" data-limpar="txtEquipes txtCabecas">Limpar</button></div>
+                    <div class="st-cab"><label for="txtEquipes">Participantes</label><small data-conta="txtEquipes"></small></div>
                     <textarea id="txtEquipes" rows="10" placeholder="Ana&#10;Bruno&#10;Carla&#10;Diego&#10;Érica&#10;Fábio"></textarea>
+                    <div class="barra st-bts"><button type="button" class="tb" data-importar="txtEquipes">Importar</button><button type="button" class="tb" data-mistura="txtEquipes">🔀 Embaralhar</button><button type="button" class="tb" data-limpar="txtEquipes txtCabecas">Limpar</button></div>
                     <div class="barra"><label class="campo">Dividir por<select id="eqPor"><option value="tam">Pessoas por equipe</option><option value="num">Número de equipes</option></select></label><label class="campo">Quantidade<input type="number" id="eqNum" min="1" value="3"></label></div>
                     <p class="st-dica" id="eqConta"></p>
                     <details><summary>Separar pessoas em equipes diferentes</summary><p class="st-dica">Capitães, goleiros ou quem não pode ficar junto. Os nomes precisam estar na lista de participantes.</p><textarea id="txtCabecas" rows="3" aria-label="Pessoas para separar"></textarea></details>
                 </div>
+                <div class="barra st-sep" id="caixaSep"><label class="campo">Separador da lista<select id="sep"><option value="auto">Automático</option><option value="linha">Só quebra de linha</option><option value="virgula">Vírgula ( , )</option><option value="pv">Ponto e vírgula ( ; )</option><option value="tab">Tabulação</option><option value="espaco">Espaço</option><option value="barra">Barra ( | )</option><option value="outro">Outro…</option></select></label><input type="text" id="sepOutro" maxlength="10" placeholder="Ex.: #" aria-label="Outro separador" hidden></div>
+                <input type="file" id="arqLista" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
+                <div class="barra"><label class="campo st-nome">Nome do sorteio (opcional)<input type="text" id="nomeSorteio" maxlength="80" placeholder="Amigo secreto da turma"></label>
+                <label class="campo">Animação<select id="anima"><option value="auto">Automática</option><option value="roleta">Roleta</option><option value="lista">Lista passante</option><option value="nao">Sem animação</option></select></label></div>
                 <div class="aviso erro" id="erro" role="alert"></div>
-                <div class="barra st-ir"><button type="button" class="tb pri grande" id="btnSortear">Sortear</button><label class="chk"><input type="checkbox" id="suspense" checked> Suspense</label></div>
+                <div class="barra st-ir"><button type="button" class="tb pri grande" id="btnSortear">Sortear</button></div>
             </section>
             <section class="caixa st-palco" id="palco" aria-label="Resultado">
-                <div id="resultado" aria-live="polite"><p class="st-vazio">O resultado aparece aqui.</p></div>
-                <div class="barra" id="acoes" hidden><button type="button" class="tb" id="btnCopiar">Copiar</button><button type="button" class="tb" id="btnBaixar">Baixar .txt</button><button type="button" class="tb" id="btnTela">Tela cheia</button></div>
+                <div id="vez"></div>
+                <div id="maquina" aria-hidden="true" title="Clique para sortear" hidden></div>
+                <div id="resultado" aria-live="polite"></div>
+                <div class="barra" id="acoes"><button type="button" class="tb pri" id="btnGirar">Sortear</button><button type="button" class="tb" id="btnPular" hidden>Pular animação</button><button type="button" class="tb com-res" id="btnCopiar" hidden>Copiar</button><button type="button" class="tb com-res" id="btnBaixar" hidden>Baixar .txt</button><button type="button" class="tb" id="btnTela">Tela cheia</button></div>
             </section>
         </div>
         <section class="caixa st-hist" id="caixaHist" hidden>
-            <div class="st-cab"><h2>Últimos sorteios</h2><button type="button" class="tb" id="btnLimparHist">Apagar histórico</button></div>
+            <div class="st-cab"><h2>Sorteios guardados</h2><button type="button" class="tb" id="btnLimparHist">Excluir todos</button></div>
+            <p class="st-dica">Os últimos 50 ficam neste navegador, com a lista e as opções.</p>
             <div id="historico"></div>
         </section>
         <div class="ad-box">
@@ -99,15 +109,26 @@
                 </ul>
             </article>
             <article class="article">
+                <h2>Roleta e lista passante</h2>
+                <p>Com até 24 itens, o sorteio aparece numa <strong>roleta</strong>. Acima disso as fatias ficam finas demais, e entra a <strong>lista passante</strong>: os nomes correm e param com um no ponteiro, dois antes e dois depois. Em <strong>Animação</strong> você pode fixar uma delas (a roleta vai até 60 itens) ou desligar.</p>
+                <p>Ao sortear vários, há um giro para cada um, até 24; os demais aparecem juntos no fim. Em equipes, duplas e pares, cada giro leva uma pessoa para o seu lugar. <strong>Pular animação</strong> mostra tudo na hora.</p>
+                <h3>Preparar a lista</h3>
+                <ul>
+                    <li><strong>Importar:</strong> abre um arquivo .txt ou .csv. Também dá para arrastar o arquivo para dentro do campo.</li>
+                    <li><strong>Separador:</strong> diga o que separa um item do outro. No automático, cada linha é um item; se houver uma linha só, vale vírgula, ponto e vírgula ou tabulação. Para nomes como “Silva, Ana”, escolha “Só quebra de linha”.</li>
+                    <li><strong>Embaralhar:</strong> muda a ordem da lista antes do sorteio. A chance de cada item continua a mesma.</li>
+                </ul>
+            </article>
+            <article class="article">
                 <h2>O sorteio é justo?</h2>
                 <p>Sim. O sorteio usa o gerador de números aleatórios de segurança do navegador (o mesmo usado em criptografia), e a conta elimina a pequena vantagem que os primeiros itens teriam numa divisão simples. Todos os resultados têm a mesma chance.</p>
-                <p>O suspense é só visual: o resultado já está sorteado quando a animação começa.</p>
+                <p>A animação é só visual: o resultado já está sorteado e guardado quando a roleta começa a girar.</p>
             </article>
             <article class="article">
                 <h2>Perguntas frequentes</h2>
-                <p><strong>Um nome repetido na lista tem mais chance?</strong><br>Sim. Cada linha é uma chance. Escreva o nome duas vezes para dobrar a chance de uma pessoa.</p>
+                <p><strong>Um nome repetido na lista tem mais chance?</strong><br>Sim. Cada item é uma chance. Escreva o nome duas vezes para dobrar a chance de uma pessoa.</p>
                 <p><strong>O que acontece se a conta das equipes não fechar?</strong><br>Quem sobra é distribuído entre as equipes. Com 11 pessoas em equipes de 3, saem duas equipes com 4 e uma com 3.</p>
-                <p><strong>Os nomes são enviados para algum servidor?</strong><br>Não. A lista e os últimos 20 sorteios ficam guardados só no seu navegador.</p>
+                <p><strong>Os nomes são enviados para algum servidor?</strong><br>Não. A lista e os últimos 50 sorteios ficam guardados só no seu navegador, até você excluir ou limpar os dados dele. Abra um sorteio guardado para copiar o resultado ou usar a mesma lista de novo.</p>
                 <p><strong>Serve para promoções oficiais?</strong><br>Sorteios comerciais com prêmio têm regras próprias e podem exigir autorização. A ferramenta é indicada para aulas, equipes, rifas entre amigos e brincadeiras.</p>
             </article>
         </div>
@@ -126,6 +147,7 @@
         </div>
     </footer>
     <script src="/js/ferramenta.js"></script>
+    <script src="maquina.js"></script>
     <script src="sorteador.js"></script>
     <script src="/js/ads.js"></script>
     <script src="/js/cookies.js"></script>

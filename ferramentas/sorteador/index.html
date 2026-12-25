@@ -60,12 +60,11 @@
                     <textarea id="txtNomes" rows="10" placeholder="Ana&#10;Bruno&#10;Carla"></textarea>
                     <div class="barra st-bts"><button type="button" class="tb" data-importar="txtNomes">Importar</button><button type="button" class="tb" data-mistura="txtNomes">🔀 Embaralhar</button><button type="button" class="tb" data-limpar="txtNomes">Limpar</button></div>
                     <div class="barra"><label class="campo">Quantos sortear<input type="number" id="qtdNomes" min="1" value="1"></label>
-                    <label class="chk"><input type="checkbox" id="repNomes"> Pode repetir</label>
                     <label class="chk"><input type="checkbox" id="tirar"> Tirar da lista quem já saiu</label></div>
                 </div>
                 <div id="aba-numeros" hidden>
                     <div class="barra"><label class="campo">De<input type="number" id="numMin" value="1"></label><label class="campo">até<input type="number" id="numMax" value="100"></label><label class="campo">Quantos números<input type="number" id="numQtd" min="1" value="1"></label></div>
-                    <div class="barra"><label class="chk"><input type="checkbox" id="numRep"> Pode repetir</label><label class="chk"><input type="checkbox" id="numOrd"> Mostrar em ordem crescente</label></div>
+                    <div class="barra"><label class="chk"><input type="checkbox" id="numOrd"> Mostrar em ordem crescente</label></div>
                 </div>
                 <div id="aba-pares" hidden>
                     <p class="st-dica">Cada item da primeira lista forma par com um item da segunda: pessoa e tarefa, aluno e tema, time e adversário.</p>
@@ -87,13 +86,18 @@
                     <p class="st-dica" id="eqConta"></p>
                     <details><summary>Separar pessoas em equipes diferentes</summary><p class="st-dica">Capitães, goleiros ou quem não pode ficar junto. Os nomes precisam estar na lista de participantes.</p><textarea id="txtCabecas" rows="3" aria-label="Pessoas para separar"></textarea></details>
                 </div>
+                <details class="st-av" id="avancado"><summary>Opções avançadas <small id="avResumo"></small></summary>
+                <label class="chk" data-modo="nomes"><input type="checkbox" id="repNomes"> Pode repetir: quem saiu continua na roleta</label>
+                <label class="chk" data-modo="numeros"><input type="checkbox" id="numRep"> Pode repetir: o número que saiu continua valendo</label>
+                <label class="campo">Animação<select id="anima"><option value="auto">Automática</option><option value="roleta">Roleta</option><option value="globo">Globo de bolinhas</option><option value="lista">Lista passante</option><option value="nao">Sem animação</option></select></label>
                 <div class="barra st-sep" id="caixaSep"><label class="campo">Separador da lista<select id="sep"><option value="auto">Automático</option><option value="linha">Só quebra de linha</option><option value="virgula">Vírgula ( , )</option><option value="pv">Ponto e vírgula ( ; )</option><option value="tab">Tabulação</option><option value="espaco">Espaço</option><option value="barra">Barra ( | )</option><option value="outro">Outro…</option></select></label><input type="text" id="sepOutro" maxlength="10" placeholder="Ex.: #" aria-label="Outro separador" hidden></div>
+                <div class="st-auto"><label class="chk"><input type="checkbox" id="auto"> Girar automaticamente após</label><input type="number" id="autoSeg" min="1" max="60" value="3" aria-label="Segundos entre os giros"> segundos</div>
+                <label class="chk"><input type="checkbox" id="comForca" checked> Barra de força: segure ou clique rápido no botão. Não muda quem ganha.</label>
+                </details>
                 <input type="file" id="arqLista" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
-                <div class="barra"><label class="campo st-nome">Nome do sorteio (opcional)<input type="text" id="nomeSorteio" maxlength="80" placeholder="Amigo secreto da turma"></label>
-                <label class="campo">Animação<select id="anima"><option value="auto">Automática</option><option value="roleta">Roleta</option><option value="lista">Lista passante</option><option value="nao">Sem animação</option></select></label></div>
+                <div class="barra"><label class="campo st-nome">Nome do sorteio (opcional)<input type="text" id="nomeSorteio" maxlength="80" placeholder="Amigo secreto da turma"></label></div>
                 <div class="aviso erro" id="erro" role="alert"></div>
                 <div class="barra st-ir"><button type="button" class="tb pri grande" id="btnSortear">Sortear</button><div class="st-forca" aria-hidden="true"><i></i><span></span></div></div>
-                <label class="chk st-op"><input type="checkbox" id="comForca" checked> Barra de força: segure ou clique rápido no botão. Não muda quem ganha.</label>
                 <div class="st-salaIr" id="salaIr"><button type="button" class="tb" id="btnSala">📺 Abrir sala para convidados</button>
                 <form id="formSala"><input type="text" id="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código da sala"><button class="tb">Assistir</button></form></div>
             </section>
@@ -103,7 +107,7 @@
                 <div id="maquina" aria-hidden="true" title="Clique para sortear" hidden></div>
                 <div class="st-forca" aria-hidden="true"><i></i><span></span></div>
                 <div id="resultado" aria-live="polite"></div>
-                <div class="barra" id="acoes"><button type="button" class="tb pri" id="btnGirar">Sortear</button><button type="button" class="tb" id="btnPular" hidden>Pular animação</button><button type="button" class="tb com-res" id="btnCopiar" hidden>Copiar</button><button type="button" class="tb com-res" id="btnBaixar" hidden>Baixar .txt</button><button type="button" class="tb" id="btnTela">Tela cheia</button></div>
+                <div class="barra" id="acoes"><button type="button" class="tb pri" id="btnGirar">Sortear</button><button type="button" class="tb" id="btnPular" hidden>Pular animação</button><button type="button" class="tb" id="btnTudo" hidden>Sortear o resto de uma vez</button><button type="button" class="tb" id="btnEncerra" hidden>Encerrar</button><button type="button" class="tb com-res" id="btnCopiar" hidden>Copiar</button><button type="button" class="tb com-res" id="btnBaixar" hidden>Baixar .txt</button><button type="button" class="tb" id="btnTela">Tela cheia</button></div>
             </section>
         </div>
         <section class="caixa st-hist" id="gCaixaSaiu" hidden><h2>Sorteios desta sala</h2><ul class="st-saiu" id="gSaiu"></ul></section>
@@ -126,17 +130,26 @@
             <article class="article">
                 <h2>Tipos de sorteio</h2>
                 <ul>
-                    <li><strong>Lista:</strong> sorteia um ou mais nomes ou itens. Com “Tirar da lista quem já saiu”, cada novo sorteio usa só quem ainda não foi sorteado.</li>
-                    <li><strong>Números:</strong> qualquer faixa, com ou sem repetição, até 10.000 números de uma vez. Para rifas, bingos e números de matrícula.</li>
-                    <li><strong>Pares:</strong> combina duas listas, como pessoas e tarefas ou alunos e temas de trabalho.</li>
+                    <li><strong>Lista:</strong> cada giro sorteia um nome ou item, e quem sai deixa a roleta. “Quantos sortear” é o número de giros e não passa do tamanho da lista. Com “Tirar da lista quem já saiu”, o nome também sai da lista digitada e não entra no próximo sorteio.</li>
+                    <li><strong>Números:</strong> qualquer faixa, com ou sem repetição, até 10.000 números. Também sai um por giro. Para rifas, bingos e números de matrícula.</li>
+                    <li><strong>Pares:</strong> combina duas listas, como pessoas e tarefas ou alunos e temas de trabalho. Se um nome está nas duas listas, ele nunca forma par consigo mesmo: dá para colar a mesma lista dos dois lados e fazer um amigo secreto.</li>
                     <li><strong>Duplas:</strong> divide uma lista de dois em dois. Se o total for ímpar, você escolhe se uma dupla vira trio ou se alguém fica de fora.</li>
                     <li><strong>Equipes:</strong> forma grupos de 3 ou mais pessoas, pelo tamanho ou pelo número de equipes. A diferença entre elas é de no máximo uma pessoa, e dá para separar capitães ou goleiros.</li>
                 </ul>
             </article>
             <article class="article">
-                <h2>Roleta e lista passante</h2>
-                <p>Com até 24 itens, o sorteio aparece numa <strong>roleta</strong>. Acima disso as fatias ficam finas demais, e entra a <strong>lista passante</strong>: os nomes correm e param com um no ponteiro, dois antes e dois depois. Em <strong>Animação</strong> você pode fixar uma delas (a roleta vai até 60 itens) ou desligar.</p>
-                <p>Ao sortear vários, há um giro para cada um, até 24; os demais aparecem juntos no fim. Em equipes, duplas e pares, cada giro leva uma pessoa para o seu lugar. <strong>Pular animação</strong> mostra tudo na hora.</p>
+                <h2>Roleta, globo e lista passante</h2>
+                <p>Com até 24 itens, o sorteio aparece numa <strong>roleta</strong>. Acima disso as fatias ficam finas demais, e entra a <strong>lista passante</strong>: os nomes correm e param com um no ponteiro, dois antes e dois depois. Em <strong>Opções avançadas → Animação</strong> você pode fixar uma delas ou desligar.</p>
+                <p>Ali também está o <strong>globo de bolinhas</strong>: os nomes pulam dentro do globo, e a bolinha sorteada cai e cresce na tela. A roleta e o globo vão até 60 itens; no globo, os nomes ficam mais fáceis de ler com até uns 25.</p>
+                <h3 id="rodadas">Rodadas</h3>
+                <p>Ao sortear vários nomes ou números, <strong>cada giro é uma rodada</strong>. Clique de novo para a próxima, com a força que quiser. Quem saiu some da roleta uns segundos depois. Entre as rodadas:</p>
+                <ul>
+                    <li><strong>Sortear o resto de uma vez</strong> mostra todos os que faltam, sem animação.</li>
+                    <li><strong>Encerrar</strong> termina antes e guarda o que já saiu.</li>
+                    <li><strong>Girar automaticamente após N segundos</strong>, nas opções avançadas, faz as próximas rodadas sozinho, com a mesma força da última.</li>
+                </ul>
+                <p>A lista e as opções ficam presas até o fim das rodadas, para ninguém mudar o sorteio no meio.</p>
+                <p>Em equipes, duplas e pares, um clique sorteia tudo, e os giros seguem sozinhos: cada um leva uma pessoa para o seu lugar, até 24; os demais aparecem juntos no fim. <strong>Pular animação</strong> mostra tudo na hora.</p>
                 <h3 id="forca">Barra de força</h3>
                 <p>Dê força ao giro no botão <strong>Sortear</strong> ou na própria roleta:</p>
                 <ul>
@@ -145,7 +158,7 @@
                     <li><strong>Um clique só:</strong> gira com pouca força.</li>
                     <li><strong>No teclado:</strong> com o botão selecionado, segure ou aperte várias vezes a barra de espaço ou Enter.</li>
                 </ul>
-                <p>Com mais força, a roleta dá mais voltas, gira mais rápido e demora mais para parar: de uns 3 segundos até 9. <strong>A força não muda quem ganha.</strong> Ela só mexe na animação; o resultado é escolhido por acaso, com a mesma chance para todos. Para usar o clique simples, desmarque <strong>Barra de força</strong>.</p>
+                <p>Com mais força, a roleta dá mais voltas, gira mais rápido e demora mais para parar: de uns 3 segundos até 9. <strong>A força não muda quem ganha.</strong> Ela só mexe na animação; o resultado é escolhido por acaso, com a mesma chance para todos. Para usar o clique simples, desmarque <strong>Barra de força</strong> nas opções avançadas.</p>
                 <h3 id="sala">Sala com convidados</h3>
                 <p>Em <strong>Abrir sala para convidados</strong>, a página mostra um QR Code, um código de 5 caracteres e um link. Quem entra assiste ao sorteio no próprio aparelho, sem cadastro:</p>
                 <ul>
@@ -164,7 +177,7 @@
             <article class="article">
                 <h2>O sorteio é justo?</h2>
                 <p>Sim. O sorteio usa o gerador de números aleatórios de segurança do navegador (o mesmo usado em criptografia), e a conta elimina a pequena vantagem que os primeiros itens teriam numa divisão simples. Todos os resultados têm a mesma chance.</p>
-                <p>A animação é só visual: o resultado já está sorteado e guardado quando a roleta começa a girar. A <a href="#forca">barra de força</a> também: a medida dela só chega à animação, nunca ao sorteio.</p>
+                <p>A animação é só visual: cada resultado já está sorteado e guardado quando o giro começa. Os das próximas rodadas ainda nem existem: são sorteados um a um, a cada giro. A <a href="#forca">barra de força</a> também: a medida dela só chega à animação, nunca ao sorteio.</p>
             </article>
             <article class="article">
                 <h2>Perguntas frequentes</h2>

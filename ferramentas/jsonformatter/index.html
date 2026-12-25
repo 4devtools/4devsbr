@@ -51,6 +51,18 @@
             /* lateral só em telas largas; coluna do meio só quando os editores ficam lado a lado */
             @media (max-width:1439px){.jf-ad-lateral{display:none!important}}
             @media (max-width:1199px){.jf-ad-coluna{display:none!important}}
+            /* barra do topo igual à das outras ferramentas (site.css não entra aqui: conflita com o Bootstrap) */
+            .topbar{background:#2c3e50;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}
+            .topbar .wrap{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:16px}
+            .topbar .brand,.topbar .brand:hover{color:#fff;text-decoration:none;font-weight:700;font-size:21.6px;letter-spacing:.3px}
+            .topbar .brand span{color:#7cc0f5}
+            .topbar nav a{color:#dfe6ee;text-decoration:none;margin-left:18px;font-size:15.2px}
+            .topbar nav a:hover{color:#fff}
+            .topbar a:focus-visible{outline:2px solid #7cc0f5;outline-offset:2px}
+            @media (max-width:600px){.topbar nav a{margin-left:0;margin-right:14px}}
+            header .container{padding-top:12px}
+            /* aberto por botão; antes ficava escondido atrás da barra fixa */
+            #default_file{display:none}
             /* abas */
             .jf-tabs{display:flex;align-items:flex-end;gap:6px;margin:0 0 8px;border-bottom:2px solid rgba(255,255,255,.6)}
             .jf-tabs[hidden]{display:none}
@@ -82,85 +94,21 @@
                 </button>
             </div>
         </div>
-        <nav
-            class="navbar navbar-default navbar-fixed-top">
-            <div
-                class="container">
-                <div class="navbar-header page-scroll">
-                    <button
-                        type="button" class="navbar-toggle"
-                        data-toggle="collapse"
-                        data-target="#bs-example-navbar-collapse-1">
-                    <span
-                        class="sr-only">Toggle navigation</span>
-                    <span
-                        class="icon-bar"></span>
-                    <span
-                        class="icon-bar"></span>
-                    <span
-                        class="icon-bar"></span>
-                    </button>
-                    <a
-                        class="navbar-brand" href="index.html">
-                    <img
-                        src="jsonformatter/img/logo.webp" width="249px" height="39px"
-                        alt="4DevsBR"
-                        title="4DevsBR">
-                    </a>
-                </div>
-                <div
-                    class="collapse navbar-collapse"
-                    id="bs-example-navbar-collapse-1">
-                    <ul
-                        class="nav navbar-nav navbar-right">
-                        <li
-                            class="page-scroll">
-                            <a
-                                href="index.html"
-                                rel="noopener" title="JSON Beautifier"
-                                target="_blank">JSON Beautifier</a>
-                        </li>
-                        <li
-                            class="page-scroll">
-                            <a
-                                href="../4mat/"
-                                rel="noopener" title="Visualizador de JSON"
-                                target="_blank">Visualizador JSON</a>
-                        </li>
-                        <li
-                            class="page-scroll">
-                            <a
-                                href="../sqlformatter/"
-                                title="Formatador de SQL">Formatador SQL</a>
-                        </li>
-                        <a
-                            data-toggle="dropdown" href="index.html#">
-                            <li
-                                id="loginDropdown"
-                                class="dropdown cursor-pointer">
-                                <span
-                                    id="loggedUserName"></span>
-                                <span
-                                    class="caret"></span>
-                                <ul
-                                    class="dropdown-menu">
-                                    <li>
-                        <a target="_blank"
-                            href="jsonformatter/userSaveLinkPage/json.html">My
-                        Links</a>
-                        </li>
-                        <li>
-                        <a
-                            href="index.html#"
-                            onclick="preLogout();">Logout</a>
-                        </li>
-                        </ul>
-                        </a>
-                        </li>
-                    </ul>
-                </div>
+        <header class="topbar">
+            <div class="wrap">
+                <a class="brand" href="/">4Devs<span>BR</span></a>
+                <nav>
+                    <a href="/ferramentas/jsonformatter/">Formatador JSON</a>
+                    <a href="/ferramentas/xmlformatter/">Formatador XML</a>
+                    <a href="/ferramentas/sqlformatter/">Formatador SQL</a>
+                    <a href="/ferramentas/4mat/">Visualizador JSON</a>
+                    <a href="/ferramentas/jolt/">JOLT</a>
+                    <a href="/ferramentas/diff/">Diff</a>
+                    <a href="/ferramentas/base64/">Base64</a>
+                    <a href="/ferramentas/">Todas</a>
+                </nav>
             </div>
-        </nav>
+        </header>
         <div
             id="flymessage" class="alert alert-danger flyover flyover-bottom">
             <p> Copied to Clipboard </p>

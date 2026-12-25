@@ -82,3 +82,10 @@
 .convidado .st-form,.convidado #modos,.convidado .sub,.convidado #caixaHist,.convidado #caixaSalas,.convidado #btnGirar,.convidado #btnPular,.convidado:not(.dentro) .st-tela{display:none!important}
 .convidado .st-tela{grid-template-columns:minmax(0,1fr)}.convidado #maquina{cursor:default}.convidado .st-palco>.st-forca:not([hidden]){display:block}.convidado #maquina[hidden]+.st-forca{display:none!important}
 .convidado .st-forca i{transition:clip-path .1s linear}
+.st-av{border:1px solid var(--border);border-radius:8px;padding:8px 12px}.st-av summary{font-weight:600;color:var(--dark)}.st-av summary small{font-weight:400;color:var(--muted)}
+.st-av[open] summary{margin-bottom:10px}.st-av>.chk:not([hidden]){display:flex;margin-bottom:10px}.st-av>.campo,.st-av .st-sep{margin-bottom:10px}
+.st-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.88rem;margin-bottom:10px}.st-form .st-auto input[type=number]{width:62px}
+.st-form.presa>:not(.st-ir){opacity:.5}
+.st-ult{font-size:clamp(1.8rem,5vw,3rem);font-weight:700;color:var(--pri-d);margin:0 0 10px;overflow-wrap:anywhere}
+.st-globo canvas{display:block;width:100%;aspect-ratio:1}
+#maquina[data-tipo=globo],.varios #maquina[data-tipo=globo]{--t:min(100%,480px,60vh)}.st-palco:fullscreen #maquina[data-tipo=globo]{--t:min(100%,58vh)}

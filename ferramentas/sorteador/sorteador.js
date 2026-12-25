@@ -1,7 +1,8 @@
 /*
  * Sorteador: nomes, números, pares (lista A com lista B), duplas e equipes.
  * O sorteio usa crypto.getRandomValues, sem favorecer nenhum resultado.
- * O resultado é sorteado antes; a roleta e a lista passante (maquina.js) só mostram.
+ * Lista e números: cada giro sorteia um, na hora do clique (rodadas). Pares, duplas e equipes: um clique sorteia tudo.
+ * O resultado é sorteado antes da animação; a roleta, o globo e a lista passante (maquina.js) só mostram.
  * localStorage: "sorteador-estado" (listas e opções) e "sorteador-historico" (sorteios guardados, até 50).
  */
 (function (root) {
@@ -34,10 +35,26 @@
         }
         return o;
     }
+    function igual(a, b) { return chave(a) === chave(b); }
+    function chave(x) { return String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(); }
+    // Quem está nas duas listas não forma par com o próprio nome. Devolve null se for impossível.
     function pares(a, b) {
-        a = embaralhar(a); b = embaralhar(b);
-        var n = Math.min(a.length, b.length), o = [];
-        for (var i = 0; i < n; i++) o.push([a[i], b[i]]);
+        var n = Math.min(a.length, b.length), o, i, j, k, ca, cb;
+        function choca(x, y) { return ca[x] === cb[y]; }
+        function troca(x, y) { var t = b[x]; b[x] = b[y]; b[y] = t; t = cb[x]; cb[x] = cb[y]; cb[y] = t; }
+        // embaralha de novo até não haver choque: todos os arranjos válidos têm a mesma chance
+        for (k = Math.max(20, Math.min(200, Math.floor(40000 / (n || 1)))); k > 0; k--) {
+            a = embaralhar(a); b = embaralhar(b); ca = a.map(chave); cb = b.map(chave);
+            for (i = 0; i < n && !choca(i, i); i++);
+            if (i === n) break;
+        }
+        // muitos nomes repetidos: desfaz os choques trocando com outra posição que sirva
+        if (!k) for (i = 0; i < n; i++) if (choca(i, i)) {
+            var de = sortear(b.length);
+            for (k = 0; k < b.length; k++) { j = (de + k) % b.length; if (!choca(i, j) && (j >= n || !choca(j, i))) { troca(i, j); break; } }
+            if (choca(i, i)) return null;
+        }
+        for (o = [], i = 0; i < n; i++) o.push([a[i], b[i]]);
         return { pares: o, sobra: a.slice(n).concat(b.slice(n)) };
     }
     // sobra: "trio" (entra numa dupla) | "fora"
@@ -64,9 +81,9 @@
     var api = { sortear: sortear, embaralhar: embaralhar, nomes: nomes, numeros: numeros, pares: pares, duplas: duplas, equipes: equipes };
     if (typeof document === "undefined") { module.exports = api; return; }
 
-    var F = root.Fer, $ = F.$, ultimo = null, modo = "nomes", rodando = false, pulou = false, convidado = false, sala = null, noPalco = null, M = root.SorteioMaquina($("maquina"));
+    var F = root.Fer, $ = F.$, ultimo = null, modo = "nomes", rodando = false, pulou = false, convidado = false, sala = null, noPalco = null, serie = null, M = root.SorteioMaquina($("maquina"));
     var MAX_RODA = 60, AUTO_RODA = 24, MAX_GIROS = 24, MAX_HIST = 50, MAX_SALAS = 50, GUARDA = "sorteador-sala-";
-    var CAMPOS = ["txtNomes", "qtdNomes", "repNomes", "tirar", "numMin", "numMax", "numQtd", "numRep", "numOrd", "txtA", "txtB", "txtDuplas", "sobra", "txtEquipes", "eqPor", "eqNum", "txtCabecas", "sep", "sepOutro", "anima", "nomeSorteio", "comForca"];
+    var CAMPOS = ["txtNomes", "qtdNomes", "repNomes", "tirar", "numMin", "numMax", "numQtd", "numRep", "numOrd", "txtA", "txtB", "txtDuplas", "sobra", "txtEquipes", "eqPor", "eqNum", "txtCabecas", "sep", "sepOutro", "anima", "nomeSorteio", "comForca", "auto", "autoSeg"];
     var DO_MODO = { nomes: ["txtNomes", "qtdNomes", "repNomes", "tirar"], numeros: ["numMin", "numMax", "numQtd", "numRep", "numOrd"], pares: ["txtA", "txtB"], duplas: ["txtDuplas", "sobra"], equipes: ["txtEquipes", "eqPor", "eqNum", "txtCabecas"] };
     var est = F.ler("sorteador-estado", {}) || {}, hist = F.ler("sorteador-historico", []) || [];
     function por(o) { CAMPOS.forEach(function (c) { if (c in o) { var e = $(c); if (e.type === "checkbox") e.checked = o[c]; else e.value = o[c]; } }); $("sepOutro").hidden = $("sep").value !== "outro"; }
@@ -98,17 +115,32 @@
             if (q <= n) txt = q + (q === 1 ? " equipe" : " equipes") + (r ? ": " + r + " com " + (a + 1) + " e " + (q - r) + " com " + a + " pessoas" : " com " + a + " pessoas");
         }
         $("eqConta").textContent = txt;
+        n = lista("txtNomes").length; if (n) $("qtdNomes").max = n; else $("qtdNomes").removeAttribute("max");
+        resumo();
     }
 
-    // Faz o sorteio do modo atual. Devolve { titulo, itens | grupos, sobra } ou lança o texto do erro.
+    // o que está ligado dentro das opções avançadas, para ninguém esquecer
+    function resumo() {
+        var l = [];
+        if ((modo === "nomes" && $("repNomes").checked) || (modo === "numeros" && $("numRep").checked)) l.push("pode repetir");
+        if (modo !== "numeros" && $("sep").value !== "auto") l.push("separador escolhido");
+        if ($("anima").value !== "auto") l.push($("anima").selectedOptions[0].textContent.toLowerCase());
+        if ($("auto").checked) l.push("giro automático");
+        if (!$("comForca").checked) l.push("sem barra de força");
+        $("avResumo").textContent = l.join(", ");
+    }
+    function segundos() { return $("auto").checked ? Math.max(1, Math.min(60, inteiro("autoSeg") || 3)) : 0; }
+
+    // Lista e números: devolve a série pronta para a primeira rodada, { total, base | faixa, ordem: [] }.
+    // Outros modos: faz o sorteio. Devolve { titulo, itens | grupos, sobra } ou lança o texto do erro.
     function fazer() {
         var l, q, r;
         if (modo === "nomes") {
             l = lista("txtNomes"); q = inteiro("qtdNomes");
             if (!l.length) throw "Digite os nomes ou itens da lista, um por linha.";
-            if (!(q >= 1 && q <= 10000)) throw "Diga quantos itens sortear.";
-            if (!$("repNomes").checked && q > l.length) throw "A lista tem só " + l.length + " itens. Diminua a quantidade ou permita repetir.";
-            return { titulo: q === 1 ? "Sorteado" : "Sorteados", itens: nomes(l, q, $("repNomes").checked), base: l, repete: $("repNomes").checked };
+            if (!(q >= 1)) throw "Diga quantos itens sortear.";
+            if (q > l.length) throw "A lista tem " + l.length + (l.length === 1 ? " item" : " itens") + ". “Quantos sortear” não pode passar disso.";
+            return { titulo: q === 1 ? "Sorteado" : "Sorteados", total: q, ordem: [], itens: [], base: l, repete: $("repNomes").checked, tira: $("tirar").checked };
         }
         if (modo === "numeros") {
             var a = inteiro("numMin"), b = inteiro("numMax"); q = inteiro("numQtd");
@@ -116,15 +148,13 @@
             if (a > b) { var t = a; a = b; b = t; }
             if (!(q >= 1 && q <= 10000)) throw "Diga quantos números sortear (até 10.000).";
             if (!$("numRep").checked && q > b - a + 1) throw "Só existem " + (b - a + 1) + " números de " + a + " a " + b + ". Diminua a quantidade ou permita repetir.";
-            r = numeros(a, b, q, $("numRep").checked);
-            var ordem = r.slice();
-            if ($("numOrd").checked) r.sort(function (x, y) { return x - y; });
-            return { titulo: "De " + a + " a " + b, itens: r, num: true, ordem: ordem, faixa: [a, b], repete: $("numRep").checked };
+            return { titulo: "De " + a + " a " + b, total: q, ordem: [], itens: [], num: true, cresce: $("numOrd").checked, faixa: [a, b], repete: $("numRep").checked };
         }
         if (modo === "pares") {
             var la = lista("txtA"), lb = lista("txtB");
             if (!la.length || !lb.length) throw "Preencha as duas listas.";
             r = pares(la, lb);
+            if (!r) throw "Não dá para formar os pares: sobraria alguém com o próprio nome. Inclua mais itens diferentes nas listas.";
             return { titulo: "Pares", pares: r.pares, sobra: r.sobra, base: lb };
         }
         if (modo === "duplas") {
@@ -173,7 +203,7 @@
     function guardar(r, antes, q) {
         var n = { q: q, t: r.titulo, x: texto(r).slice(0, 100000), nome: $("nomeSorteio").value.trim(), modo: modo };
         if (JSON.stringify(antes).length < 60000) n.est = antes; // com lista muito grande, guarda só o resultado
-        hist.unshift(n);
+        if (hist[0] && hist[0].q === q) hist[0] = n; else hist.unshift(n); // a série inteira é um sorteio só
         gravarHist();
     }
     function gravarHist() {
@@ -183,6 +213,7 @@
         desenharHist();
     }
     function desenharHist() {
+        if (rodando) return; // o resultado não aparece aqui antes de o giro parar
         var abertos = {};
         document.querySelectorAll("#historico details[open]").forEach(function (d) { abertos[d.dataset.q] = 1; });
         $("caixaHist").hidden = !hist.length;
@@ -193,6 +224,7 @@
     $("historico").addEventListener("click", function (e) {
         var b = e.target.closest("button"); if (!b || rodando) return;
         var d = b.dataset;
+        if (d.usar && serie) { F.toast("Termine ou encerre o sorteio atual antes."); return; }
         if (d.copia) F.copiar(hist[d.copia].x);
         else if (d.apaga) { hist.splice(+d.apaga, 1); gravarHist(); }
         else if (d.usar) {
@@ -206,7 +238,7 @@
     });
 
     // ------------------------------------------------------------ roleta e lista passante
-    function conjLista(l) { return { n: l.length, get: function (i) { return l[i]; } }; }
+    function conjLista(l) { return { n: l.length, lista: l, get: function (i) { return l[i]; } }; }
     // faixa de números menos os que já saíram (poucos), sem montar a lista na memória
     function conjFaixa(a, b, fora) {
         fora = fora.slice().sort(function (x, y) { return x - y; });
@@ -217,7 +249,7 @@
         var a = $("anima").value;
         if (a === "nao") return "";
         if (a === "auto" && matchMedia("(prefers-reduced-motion:reduce)").matches) return "";
-        return a === "lista" || n > (a === "roleta" ? MAX_RODA : AUTO_RODA) ? "lista" : "roleta";
+        return a === "lista" || n > (a === "auto" ? AUTO_RODA : MAX_RODA) ? "lista" : a === "globo" ? "globo" : "roleta";
     }
     // quem participa agora: { l: [itens] }, { f: [de, até] } ou null
     function participam() {
@@ -233,26 +265,41 @@
     }
     function mostrarPrevia(c, tipo) {
         var t = c && c.n ? tipo === undefined ? tipoPara(c.n) : tipo : "";
-        ultimo = null; $("palco").classList.remove("varios");
+        ultimo = null; clearTimeout(tRoda); aRoda = null; $("palco").classList.remove("varios");
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
         if (t) M.parado(c, t); else M.limpar();
         $("vez").textContent = "";
         $("resultado").innerHTML = t ? "" : '<p class="st-vazio">' + (convidado ? "O sorteio aparece aqui." : c && c.n ? "O resultado aparece aqui." : modo === "pares" ? "Preencha as duas listas para montar a roleta." : "Digite ou importe a lista para montar a roleta.") + "</p>";
     }
-    // Um giro por sorteado: { rot, conj, i, parcial }
+    function semItens(l, fora) {
+        if (!fora.length) return l;
+        var m = new Map(); fora.forEach(function (x) { m.set(x, (m.get(x) || 0) + 1); });
+        return l.filter(function (x) { var n = m.get(x); if (n) m.set(x, n - 1); return !n; });
+    }
+    // quem está na roleta depois de k rodadas da série
+    function conjRodada(r, k) {
+        var fora = r.repete ? [] : r.ordem.slice(0, k);
+        return r.num ? conjFaixa(r.faixa[0], r.faixa[1], fora) : conjLista(semItens(r.base, fora));
+    }
+    // sorteia mais m, na hora, entre os que ainda estão na roleta
+    function puxar(r, m) {
+        var c = conjRodada(r, r.ordem.length), novos = numeros(0, c.n - 1, m, r.repete).map(c.get);
+        var ordem = r.ordem.concat(novos), itens = r.cresce ? ordem.slice().sort(function (x, y) { return x - y; }) : ordem;
+        return Object.assign({}, r, { ordem: ordem, itens: itens });
+    }
+    // Os giros de uma animação: { rot, conj, i, parcial }. Na série, só o da última rodada.
     function giros(r) {
-        var g = [], k, base, saiu = [];
+        var g = [], k, base;
         function tira(v) { base = base.slice(); base.splice(base.indexOf(v), 1); }
         if (r.itens) {
-            var ordem = r.ordem || r.itens, um = ordem.length === 1; base = r.base;
-            for (k = 0; k < ordem.length && k < MAX_GIROS; k++) {
-                var c = r.num ? conjFaixa(r.faixa[0], r.faixa[1], r.repete ? [] : saiu) : conjLista(base);
-                g.push({ rot: um ? "" : (k + 1) + "º de " + ordem.length, conj: c, i: r.num ? c.onde(ordem[k]) : base.indexOf(ordem[k]), parcial: { itens: ordem.slice(0, k + 1), num: r.num } });
-                saiu.push(ordem[k]); if (!r.num && !r.repete) tira(ordem[k]);
-            }
+            k = r.ordem.length - 1; var c = conjRodada(r, k), v0 = r.ordem[k];
+            g.push({ rot: r.total > 1 ? (k + 1) + "º de " + r.total : "", conj: c, i: r.num ? c.onde(v0) : c.lista.indexOf(v0) });
         } else if (r.pares) {
             base = r.base;
-            for (k = 0; k < r.pares.length && k < MAX_GIROS; k++) { g.push({ rot: r.pares[k][0] + " ↔ ?", conj: conjLista(base), i: base.indexOf(r.pares[k][1]), parcial: { pares: r.pares.slice(0, k + 1) } }); tira(r.pares[k][1]); }
+            for (k = 0; k < r.pares.length && k < MAX_GIROS; k++) {
+                var p = r.pares[k], outros = base.filter(function (x) { return !igual(x, p[0]); }); // o próprio nome não entra na roleta
+                g.push({ rot: p[0] + " ↔ ?", conj: conjLista(outros), i: outros.indexOf(p[1]), parcial: { pares: r.pares.slice(0, k + 1) } }); tira(p[1]);
+            }
         } else {
             base = r.base; // uma pessoa por grupo a cada rodada
             var parc = r.grupos.map(function () { return []; }), maior = Math.max.apply(null, r.grupos.map(function (x) { return x.length; }));
@@ -272,71 +319,119 @@
     async function animar(r, tipo, forca, sobras) {
         var g = giros(r), n = g.length, ms = n === 1 ? 5000 : Math.max(900, Math.min(3500, 24000 / n)), impulso = 1;
         if (forca !== null) { impulso = 0.7 + 0.6 * forca; ms = n === 1 ? 2500 + 6500 * forca : ms * (0.7 + 0.5 * forca); }
-        $("palco").classList.toggle("varios", n > 1);
+        clearTimeout(tRoda); aRoda = null;
+        $("palco").classList.toggle("varios", n > 1 || r.total > 1);
         for (var k = 0; k < n && !pulou; k++) {
             $("vez").textContent = g[k].rot;
             await M.girar(g[k].conj, g[k].i, tipo, ms, sobras[k], impulso);
             if (n > 1) $("resultado").innerHTML = html(g[k].parcial);
-            if (!pulou) await esperar(n === 1 ? 500 : Math.min(900, ms * 0.35));
+            if (!pulou) await esperar(n === 1 ? 500 : r.pausa && k < n - 1 ? r.pausa * 1000 : Math.min(900, ms * 0.35));
         }
     }
 
-    function mostrar(r, nome, q) {
-        ultimo = r;
-        var soUm = r.itens && r.itens.length === 1;
-        // com um sorteado a roleta fica parada nele; com vários, o resultado ocupa o espaço
-        if (!soUm) M.limpar();
-        $("vez").textContent = "";
-        $("resultado").innerHTML = "<h2>" + F.esc(nome || r.titulo) + "</h2>" + html(r) + '<p class="st-quando">Sorteado em ' + new Date(q).toLocaleString("pt-BR") + "</p>";
+    // Depois do giro, quem saiu some da roleta: espera um pouco para todos verem onde parou.
+    var tRoda = 0, aRoda = null;
+    function trocarRoda() { clearTimeout(tRoda); if (aRoda && !rodando) aRoda(); aRoda = null; }
+    function mostrar(r, nome, q, tipo) {
+        ultimo = r; clearTimeout(tRoda); aRoda = null;
+        var n = r.total ? r.ordem.length : 0, falta = n && n < r.total;
+        // na série a roleta fica; nos outros modos o resultado ocupa o espaço
+        if (!n || !tipo) M.limpar();
+        else if (!r.repete && (falta || r.tira)) {
+            var c = conjRodada(r, n), t = convidado ? tipoG(tipo, c.n) : tipoPara(c.n);
+            if (c.n && t) { aRoda = function () { M.parado(c, t); }; tRoda = setTimeout(trocarRoda, falta && segundos() ? Math.min(2500, segundos() * 600) : 2500); }
+        }
+        $("vez").textContent = falta ? (n === 1 ? "Saiu 1" : "Saíram " + n) + " de " + r.total : "";
+        $("resultado").innerHTML = "<h2>" + F.esc(nome || r.titulo) + "</h2>" + (n > 1 && tipo ? '<p class="st-ult">' + F.esc(r.ordem[n - 1]) + "</p>" : "") + html(r) + '<p class="st-quando">Sorteado em ' + new Date(q).toLocaleString("pt-BR") + "</p>";
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = false; });
         if (!document.fullscreenElement && $("acoes").getBoundingClientRect().bottom > innerHeight) $("acoes").scrollIntoView({ block: "end" });
     }
+    var foco = null;
     function travar(sim) {
+        if (sim) foco = [$("btnSortear"), $("btnGirar")].indexOf(document.activeElement) >= 0 ? document.activeElement : null;
         rodando = sim; $("btnSortear").disabled = $("btnGirar").disabled = sim; $("btnPular").hidden = !sim;
-        document.querySelector(".st-form").inert = $("modos").inert = sim;
+        document.querySelector(".st-form").inert = sim;
         $("palco").classList.toggle("girando", sim);
+        desenharSerie();
+        if (!sim) { desenharHist(); desenharSalas(); if (foco) foco.focus({ preventScroll: true }); foco = null; }
+    }
+    // Entre as rodadas, a lista e as opções ficam presas: só dá para girar, sortear o resto ou encerrar.
+    function desenharSerie() {
+        $("modos").inert = rodando || !!serie;
+        Array.prototype.forEach.call(document.querySelector(".st-form").children, function (e) { if (!e.classList.contains("st-ir")) e.inert = !!serie; });
+        document.querySelector(".st-form").classList.toggle("presa", !!serie);
+        $("btnSortear").textContent = $("btnGirar").textContent = serie ? "Girar " + (serie.r.ordem.length + (rodando ? 0 : 1)) + "ª de " + serie.r.total : "Sortear";
+        $("btnTudo").hidden = $("btnEncerra").hidden = rodando || !serie;
     }
     // mostra o erro da lista ou das opções; devolve false se não dá para sortear
     function conferir() {
         if (rodando || convidado) return false;
+        if (serie) return true;
         try { fazer(); $("erro").textContent = ""; return true; }
         catch (e) { if (typeof e !== "string") throw e; if (document.fullscreenElement) document.exitFullscreen(); $("erro").textContent = e; $("erro").scrollIntoView({ block: "nearest" }); return false; }
     }
+    // o botão foi apertado: para a contagem e já mostra a roleta desta rodada
+    function comecar() { if (!conferir()) return false; pararEspera(); trocarRoda(); return true; }
     function temForca() {
         var a = inteiro("numMin"), b = inteiro("numMax");
         return !rodando && !convidado && $("comForca").checked && !!tipoPara(modo === "numeros" ? Math.abs(b - a) + 1 : 2);
     }
-    async function sortearAgora(forca) {
+    // Gira uma vez. Na lista e nos números, sorteia só o desta rodada; tudo = true sorteia o que falta, sem animação.
+    async function sortearAgora(forca, tudo) {
         if (rodando) return;
-        var r, antes = {};
         // as opções podem ter mudado enquanto a barra enchia
         if (!conferir()) { barra.zerar(); return; }
-        r = fazer();
-        salvar();
-        DO_MODO[modo].concat("sep", "sepOutro").forEach(function (c) { var e = $(c); antes[c] = e.type === "checkbox" ? e.checked : e.value; });
-        // guarda já: se a página for fechada no meio do giro, o resultado não se perde
-        var q = Date.now(), nome = $("nomeSorteio").value.trim(), sobras = [];
+        pararEspera();
+        var r, c = serie;
+        if (!c) {
+            r = fazer(); salvar();
+            c = { r: r, q: Date.now(), nome: $("nomeSorteio").value.trim(), antes: {} };
+            DO_MODO[modo].concat("sep", "sepOutro").forEach(function (k) { var e = $(k); c.antes[k] = e.type === "checkbox" ? e.checked : e.value; });
+            if (r.total) serie = c; else r.pausa = segundos();
+        }
+        var antes = c.r.total ? c.r.ordem.length : 0, tipo;
+        if (serie) { r = serie.r = puxar(serie.r, tudo ? serie.r.total - antes : 1); tipo = tudo ? "" : tipoPara(conjRodada(r, antes).n); }
+        else tipo = tipoPara(r.base.length);
+        var sobras = [];
         for (var k = 0; k < MAX_GIROS; k++) sobras.push(sortear(1000) / 1000);
-        guardar(r, antes, q);
-        var tipo = tipoPara(r.faixa ? r.faixa[1] - r.faixa[0] + 1 : r.base.length);
-        noPalco = pacote(r, tipo, forca, sobras, q, nome);
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
         $("resultado").innerHTML = ""; pulou = false;
         travar(true);
-        if (sala) { registrar(q, nome, r); sala.enviar(Object.assign({ t: "giro" }, noPalco)); }
-        var c = $("palco").getBoundingClientRect();
-        if (c.bottom > innerHeight + 80 || c.top < 0) $("palco").scrollIntoView({ block: c.height > innerHeight ? "start" : "center" });
+        // guarda já: se a página for fechada no meio do giro, o resultado não se perde
+        guardar(r, c.antes, c.q);
+        noPalco = pacote(r, tipo, forca, sobras, c.q, c.nome);
+        if (sala) { registrar(c.q, c.nome, r); sala.enviar(Object.assign({ t: "giro" }, noPalco)); }
+        var cx = $("palco").getBoundingClientRect();
+        if (cx.bottom > innerHeight + 80 || cx.top < 0) $("palco").scrollIntoView({ block: cx.height > innerHeight ? "start" : "center" });
         try { if (tipo) await animar(r, tipo, forca, sobras); else M.limpar(); }
-        finally { travar(false); barra.zerar(); }
-        mostrar(r, nome, q);
-        if (sala) sala.enviar(estadoSala());
-        if (modo === "nomes" && $("tirar").checked) {
-            // tira uma ocorrência de cada sorteado, para o próximo sorteio
-            var l = lista("txtNomes");
-            r.itens.forEach(function (x) { var i = l.indexOf(x); if (i >= 0) l.splice(i, 1); });
-            escrever("txtNomes", l, true);
+        finally { if (serie && r.ordem.length >= r.total) serie = null; travar(false); barra.zerar(); }
+        mostrar(r, c.nome, c.q, tipo);
+        if (r.tira) {
+            // tira uma ocorrência de cada sorteado nesta rodada, para o próximo sorteio
+            escrever("txtNomes", semItens(lista("txtNomes"), r.ordem.slice(antes)), true);
+            var n = lista("txtNomes").length; if (!serie && n && inteiro("qtdNomes") > n) { $("qtdNomes").value = n; salvar(); }
         }
+        if (sala) sala.enviar(estadoSala());
+        if (serie && segundos()) contagem(segundos(), forca);
     }
+    // giro automático: repete a força da última rodada
+    var tEspera = 0;
+    function pararEspera() { clearTimeout(tEspera); tEspera = 0; }
+    function contagem(n, forca) {
+        if (!serie || rodando) return;
+        if (n <= 0) { tEspera = 0; sortearAgora(forca); return; }
+        $("vez").textContent = "Próximo giro em " + n + "…";
+        tEspera = setTimeout(function () { contagem(n - 1, forca); }, 1000);
+    }
+    $("btnTudo").addEventListener("click", function () { if (serie) sortearAgora(null, true); });
+    $("btnEncerra").addEventListener("click", function () {
+        if (!serie || rodando) return;
+        var c = serie, r = Object.assign({}, c.r, { total: c.r.ordem.length });
+        pararEspera(); serie = null; barra.zerar(); desenharSerie(); ultimo = r;
+        $("vez").textContent = "";
+        if (noPalco) noPalco.r = Object.assign({}, noPalco.r, { total: r.total });
+        if (sala) sala.enviar(estadoSala());
+    });
 
     // ------------------------------------------------------------ importar e embaralhar
     var alvoImp = "";
@@ -360,30 +455,40 @@
         escrever(b.dataset.mistura, embaralhar(l));
     }); });
 
-    var mudarAba = F.abas($("modos"), function (n) { modo = n; $("erro").textContent = ""; $("caixaSep").hidden = n === "numeros"; salvar(); previa(); });
-    var barra = root.SorteioForca({ botoes: ["btnSortear", "btnGirar", "maquina"].map($), barras: Array.from(document.querySelectorAll(".st-forca")), vale: temForca, comecar: conferir, soltar: sortearAgora, mudou: mandarForca,
+    var mudarAba = F.abas($("modos"), function (n) { modo = n; $("erro").textContent = ""; $("caixaSep").hidden = n === "numeros";
+        document.querySelectorAll("[data-modo]").forEach(function (e) { e.hidden = e.dataset.modo !== n; });
+        salvar(); resumo(); previa(); });
+    var barra = root.SorteioForca({ botoes: ["btnSortear", "btnGirar", "maquina"].map($), barras: Array.from(document.querySelectorAll(".st-forca")), vale: temForca, comecar: comecar, soltar: sortearAgora, mudou: mandarForca,
         parada: function () { return convidado ? "Força do giro" : "Segure ou clique rápido para dar força"; } });
     function mostrarBarra() { document.querySelectorAll(".st-forca").forEach(function (b) { b.hidden = !$("comForca").checked || !tipoPara(2); }); }
     $("comForca").addEventListener("input", mostrarBarra); $("anima").addEventListener("input", mostrarBarra); mostrarBarra();
+    // repetir e tirar da lista não combinam
+    $("repNomes").addEventListener("change", function () { if (this.checked) $("tirar").checked = false; salvar(); });
+    $("tirar").addEventListener("change", function () { if (this.checked) $("repNomes").checked = false; contar(); salvar(); });
+    $("qtdNomes").addEventListener("change", function () {
+        var n = lista("txtNomes").length;
+        if (n && inteiro("qtdNomes") > n) { this.value = n; salvar(); F.toast("A lista tem " + n + (n === 1 ? " item." : " itens.")); }
+    });
     $("btnPular").addEventListener("click", function () { pular(); if (sala) sala.enviar({ t: "pula" }); });
     $("btnCopiar").addEventListener("click", function () { F.copiar(texto(ultimo)); });
     $("btnBaixar").addEventListener("click", function () { F.baixar("\ufeff" + texto(ultimo).replace(/\n/g, "\r\n"), "sorteio.txt"); });
     $("btnTela").addEventListener("click", function () { var p = $("palco"); if (document.fullscreenElement) document.exitFullscreen(); else if (p.requestFullscreen) p.requestFullscreen(); });
     $("btnLimparHist").addEventListener("click", function () { if (!confirm("Excluir todos os sorteios guardados?")) return; hist = []; F.gravar("sorteador-historico", hist); desenharHist(); });
-    CAMPOS.forEach(function (c) { $(c).addEventListener("input", function () { $("sepOutro").hidden = $("sep").value !== "outro"; contar(); salvar(); if (c !== "nomeSorteio") previa(); }); });
+    CAMPOS.forEach(function (c) { $(c).addEventListener("input", function () { $("sepOutro").hidden = $("sep").value !== "outro"; contar(); salvar(); if (["nomeSorteio", "auto", "autoSeg", "comForca", "tirar", "qtdNomes", "numQtd"].indexOf(c) < 0) previa(); }); });
     document.querySelectorAll("[data-limpar]").forEach(function (b) { b.addEventListener("click", function () { b.dataset.limpar.split(" ").forEach(function (i) { $(i).value = ""; }); contar(); salvar(); previa(); }); });
     mudarAba(["nomes", "numeros", "pares", "duplas", "equipes"].indexOf(est.modo) >= 0 ? est.modo : "nomes");
     contar(); desenharHist(); desenharSalas();
 
     // ------------------------------------------------------------ sala: organizador
     // Os convidados recebem o sorteio pronto (quem ganhou, força, ponto de parada) e repetem a mesma animação.
-    var S = null, tLista = 0, tForca = 0;
+    var S = null, tLista = 0, tForca = 0, previo = null; // previo: a série atual até a rodada anterior
     function guardarSala() {
         F.gravar(GUARDA + S.cod, S);
         salas().slice(MAX_SALAS).forEach(function (s) { if (s.cod !== S.cod) localStorage.removeItem(GUARDA + s.cod); });
     }
     function registrar(q, nome, r) {
-        S.sorteios.unshift({ q: q, nome: nome, t: r.titulo, x: texto(r).slice(0, 4000) });
+        var n = { q: q, nome: nome, t: r.titulo, x: texto(r).slice(0, 4000) };
+        if (S.sorteios[0] && S.sorteios[0].q === q) { previo = S.sorteios[0]; S.sorteios[0] = n; } else { previo = null; S.sorteios.unshift(n); }
         S.sorteios = S.sorteios.slice(0, MAX_HIST); S.quando = q; guardarSala(); desenharSalas();
     }
     // Lista grande demais vai sem a animação; resultado grande demais vai só como texto.
@@ -397,7 +502,7 @@
         var p = participam(), c = conjDe(p), n = c ? c.n : 0;
         if (p && p.l && JSON.stringify(p.l).length > 60000) p = null;
         return { t: "estado", nome: S.nome, n: n, lista: p, tipo: n ? tipoPara(n) : "", girando: rodando, palco: rodando ? null : noPalco,
-            sorteios: S.sorteios.slice(rodando ? 1 : 0) }; // quem chega no meio do giro não vê o resultado antes
+            sorteios: rodando ? (previo ? [previo] : []).concat(S.sorteios.slice(1)) : S.sorteios }; // quem chega no meio do giro não vê o resultado antes
     }
     function avisarSala() { if (!sala) return; clearTimeout(tLista); tLista = setTimeout(function () { if (sala && !rodando) sala.enviar(estadoSala()); }, 400); }
     function mandarForca(f) { var t = Date.now(); if (!sala || (f && t - tForca < 90)) return; tForca = t; sala.enviar({ t: "forca", f: f }); }
@@ -440,6 +545,7 @@
     }
     function sorteiosHtml(l) { return l.map(function (h) { return "<li><b>" + F.esc(h.nome || h.t) + "</b> <small>" + new Date(h.q).toLocaleString("pt-BR") + "</small><pre>" + F.esc(h.x) + "</pre></li>"; }).join(""); }
     function desenharSalas() {
+        if (rodando) return;
         var l = salas(), aberta = {};
         document.querySelectorAll("#listaSalas details[open]").forEach(function (d) { aberta[d.dataset.cod] = 1; });
         $("caixaSalas").hidden = !l.length;
@@ -457,20 +563,27 @@
 
     // ------------------------------------------------------------ sala: convidado
     // O que chega vem de outro aparelho: confere os tipos, e tudo o que é texto passa por F.esc.
-    var pend = null, vista = 0, fila = Promise.resolve(), ligacao = null;
+    var pend = null, vista = "", fila = Promise.resolve(), ligacao = null;
     function txt(v, n) { return typeof v === "string" ? v.slice(0, n || 200) : ""; }
     function vetor(v) { return Array.isArray(v) ? v.slice(0, 20000).map(function (x) { return typeof x === "number" ? x : String(x).slice(0, 500); }) : null; }
     function faixa(v) { return Array.isArray(v) && Number.isSafeInteger(v[0]) && Number.isSafeInteger(v[1]) && v[1] >= v[0] ? [v[0], v[1]] : null; }
     function conferido(d) {
         var r = d && d.r; if (!r || typeof r !== "object" || !Number.isSafeInteger(d.q)) return null;
-        var o = { titulo: txt(r.titulo), nome: txt(r.nome), x: txt(r.x, 60000), itens: vetor(r.itens), ordem: vetor(r.ordem), base: vetor(r.base), sobra: vetor(r.sobra), num: !!r.num, repete: !!r.repete, faixa: faixa(r.faixa),
+        var o = { titulo: txt(r.titulo), nome: txt(r.nome), x: txt(r.x, 60000), itens: vetor(r.itens), ordem: vetor(r.ordem), base: vetor(r.base), sobra: vetor(r.sobra), num: !!r.num, repete: !!r.repete, tira: !!r.tira, faixa: faixa(r.faixa), pausa: Math.max(0, Math.min(60, +r.pausa || 0)),
             pares: Array.isArray(r.pares) ? r.pares.slice(0, 20000).map(function (p) { return (vetor(p) || []).concat("", "").slice(0, 2); }) : null, grupos: Array.isArray(r.grupos) ? r.grupos.slice(0, 20000).map(function (g) { return vetor(g) || []; }) : null };
         if (!o.itens && !o.pares && !o.grupos && !o.x) return null;
-        var n = o.num ? o.faixa ? o.faixa[1] - o.faixa[0] + 1 : 0 : o.base ? o.base.length : 0, s = [];
+        var n = o.base ? o.base.length : 0, s = [];
+        if (o.itens) {
+            if (!o.itens.length) return null;
+            o.ordem = o.ordem && o.ordem.length ? o.ordem : o.itens;
+            o.total = Math.max(o.ordem.length, Number.isSafeInteger(r.total) ? r.total : 0);
+            n = (o.num ? o.faixa : o.base) ? conjRodada(o, o.ordem.length - 1).n : 0;
+        }
         for (var i = 0; i < MAX_GIROS; i++) s.push(Math.max(0, Math.min(1, +(Array.isArray(d.sobras) && d.sobras[i]) || 0)));
         return { q: d.q, nome: txt(d.nome), r: o, sobras: s, forca: typeof d.forca === "number" ? Math.max(0, Math.min(1, d.forca)) : null, tipo: !n ? "" : tipoG(d.tipo, n) };
     }
-    function tipoG(t, n) { return t === "roleta" && n <= MAX_RODA ? "roleta" : t === "roleta" || t === "lista" ? "lista" : ""; }
+    function tipoG(t, n) { return n > 0 && ["roleta", "globo", "lista"].indexOf(t) >= 0 ? n <= MAX_RODA ? t : "lista" : ""; }
+    function chaveG(g) { return [g.q, g.r.ordem ? g.r.ordem.length : 0, g.r.total || 0].join(":"); }
     function receber(d) {
         if (d.t === "forca") { if (!rodando) barra.mostrar(+d.f || 0); }
         else if (d.t === "pula") { if (rodando) pular(); }
@@ -478,13 +591,13 @@
         else if (d.t === "estado") { if (rodando) pend = d; else fila = fila.then(function () { if (rodando) pend = d; else aplicar(d); }); }
     }
     async function assistir(g) {
-        barra.zerar(); vista = 0;
+        barra.zerar(); vista = ""; clearTimeout(tRoda); aRoda = null;
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
         // sem animação neste aparelho, ou lista grande demais: o resultado vem quando o giro do organizador acabar
         if (!g.tipo || matchMedia("(prefers-reduced-motion:reduce)").matches) { M.limpar(); $("vez").textContent = ""; $("resultado").innerHTML = '<p class="st-vazio">Sorteando…</p>'; return; }
         $("resultado").innerHTML = ""; pulou = false; travar(true);
         try { await animar(g.r, g.tipo, g.forca, g.sobras); } catch (e) { M.limpar(); } finally { travar(false); }
-        mostrar(g.r, g.nome, g.q); vista = g.q;
+        mostrar(g.r, g.nome, g.q, g.tipo); vista = chaveG(g);
         if (pend) { var d = pend; pend = null; aplicar(d); }
     }
     function aplicar(d) {
@@ -494,12 +607,12 @@
         $("gSaiu").innerHTML = sorteiosHtml(l); $("gCaixaSaiu").hidden = !l.length;
         var g = conferido(d.palco);
         if (g) {
-            if (g.q === vista) return;
-            vista = g.q; M.limpar();
-            if (g.tipo && g.r.itens && g.r.itens.length === 1) { var c = giros(g.r)[0]; $("palco").classList.remove("varios"); M.girar(c.conj, c.i, g.tipo, 1, g.sobras[0], 1); M.pular(); }
-            mostrar(g.r, g.nome, g.q); return;
+            if (chaveG(g) === vista) return;
+            vista = chaveG(g); M.limpar();
+            if (g.tipo && g.r.total) { var c = giros(g.r)[0]; $("palco").classList.toggle("varios", g.r.total > 1); M.girar(c.conj, c.i, g.tipo, 1, g.sobras[0], 1); M.pular(); }
+            mostrar(g.r, g.nome, g.q, g.tipo); return;
         }
-        vista = 0;
+        vista = "";
         var p = d.lista, f = p && faixa(p.f), v = p && vetor(p.l), cj = f ? conjFaixa(f[0], f[1], []) : v ? conjLista(v) : null, n = Number.isSafeInteger(d.n) ? d.n : 0;
         mostrarPrevia(cj, cj && cj.n ? tipoG(d.tipo, cj.n) : "");
         $("vez").textContent = d.girando ? "Sorteio em andamento. O resultado já aparece aqui." : n ? n.toLocaleString("pt-BR") + (n === 1 ? " participante" : " participantes") + ". Espere o organizador sortear." : "Espere o organizador montar a lista.";

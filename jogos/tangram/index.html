@@ -71,7 +71,8 @@ function encosta(a, b, c, e) {
 function criaTab(box, cb) {
   const cx = document.createElement('div'); cx.className = 'tgBox'; box.appendChild(cx);
   const svg = el('svg', { 'aria-label': 'Tangram' }, cx);
-  let F = null, pc = [], tx = 0, ty = 0, W = BW, BH = 10, sel = -1, travado = false, gSil, gPc, gs = [], arr = null;
+  let F = null, pc = [], tx = 0, ty = 0, W = BW, BH = 10, sel = -1, travado = false, gSil, gPc, gs = [], arr = null, mov = 0;
+  const mexeu = () => { mov++; cb.mexeu && cb.mexeu(mov); };   // movimentos: cada soltura, giro ou espelho
   const sv = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   const poliDe = i => GEO.poli(TIPOS[i], pc[i].o, pc[i].x, pc[i].y);
   function desenhaPeca(i) {
@@ -82,7 +83,7 @@ function criaTab(box, cb) {
   }
   const redesenha = () => pc.forEach((p, k) => desenhaPeca(k));
   function monta(F0, op = {}) {
-    F = F0; travado = false; sel = -1; arr = null;
+    F = F0; travado = false; sel = -1; arr = null; mov = 0;
     W = Math.max(BW, Math.ceil(F.w + .5)); tx = (W - F.w) / 2; ty = 0;
     const trayY = F.h + 1, bx = (W - BW) / 2; BH = trayY + 3;
     const vw = W + .7, vh = BH + .7;
@@ -163,7 +164,7 @@ function criaTab(box, cb) {
     if (!arr || ev.pointerId !== arr.id) return;
     const { i, mov, t0 } = arr; arr = null;
     if (mov < .18 && Date.now() - t0 < 500) { delete pc[i].fx; delete pc[i].fy; gira(i, GEO.girarO); }
-    else { prende(i); desenhaPeca(i); confere(); }
+    else { prende(i); desenhaPeca(i); mexeu(); confere(); }
   };
   svg.addEventListener('pointerup', fim);
   svg.addEventListener('pointercancel', fim);
@@ -172,7 +173,7 @@ function criaTab(box, cb) {
     if (travado || i < 0) return;
     const p = pc[i], A = ORI[TIPOS[i]][p.o], no = f(p.o), B = ORI[TIPOS[i]][no];
     p.fx = p.x + A.c[0] - B.c[0]; p.fy = p.y + A.c[1] - B.c[1]; p.o = no;
-    prende(i, .3, .2); desenhaPeca(i); confere();
+    prende(i, .3, .2); desenhaPeca(i); mexeu(); confere();
   }
   const relativas = () => pc.map(p => [p.o, +(p.x - tx).toFixed(5), +(p.y - ty).toFixed(5)]);
   function confere() {
@@ -204,9 +205,10 @@ function criaTab(box, cb) {
       return true;
     },
     pecas: relativas,
+    get movimentos() { return mov; },
     dados: () => ({ pc: relativas() }),
     // para os testes: solta a peça i na orientação o, na posição (x, y) relativa à figura
-    _solta(i, o, x, y) { if (travado) return; pc[i].o = o; pc[i].fx = x + tx; pc[i].fy = y + ty; prende(i); desenhaPeca(i); confere(); },
+    _solta(i, o, x, y) { if (travado) return; pc[i].o = o; pc[i].fx = x + tx; pc[i].fy = y + ty; prende(i); desenhaPeca(i); mexeu(); confere(); },
     get travado() { return travado; }
   };
 }
@@ -222,13 +224,14 @@ const LEVELS = {
   dificil: { nome: 'Difícil', icone: '😈', pts: 3, seg: 50 } };
 Corrida.start({
   id: 'tangram', itens: FIGS, perfeito: 0, levels: LEVELS,
+  grupos: [['formas', 'Formas'], ['numeros', 'Números', 'arquivo'], ['letras', 'Letras', 'arquivo'], ['animais', 'Animais'], ['pessoas', 'Pessoas'], ['coisas', 'Coisas e lugares']],
   txt: { item: 'figura', itens: 'figuras', Item: 'Figura', Itens: 'Figuras', proxima: 'Próxima figura', aProxima: 'a próxima figura',
     desta: 'desta figura', aparecer: 'a figura aparecer', ninguem: 'Ninguém montou a figura.',
     niveis: ['Fáceis', 'Médias', 'Difíceis'], nivel1: ['fácil', 'média', 'difícil'],
     terminou: (n, t) => `Figura montada em ${t}!`,
     jogar: F => `Monte: ${F.nome}. Arraste as peças até a silhueta; um toque gira a peça.`,
     contagem: (n, t) => `🧩 ${n} de ${t} figuras montadas`,
-    soloTexto: 'Escolha uma figura. O seu melhor tempo fica guardado neste aparelho.',
+    soloTexto: 'Escolha uma figura. O seu melhor tempo e o menor número de movimentos ficam guardados neste aparelho.',
     soloInicio: 'Arraste as peças até a silhueta. Um toque gira a peça.' },
   criaTab, mini: F => mini(F),
   botoes: [['Girar', '⟲ Girar', t => t.girar()], ['Esp', '⇋ Espelhar', t => t.espelhar()]],
@@ -241,6 +244,8 @@ Corrida.start({
     howto: `<ul>
       <li>Use as <b>7 peças</b> (2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e 1 paralelogramo) para cobrir a silhueta escura. Todas as peças entram, sem sobrar e sem sobrepor.</li>
       <li><b>Arraste</b> uma peça para movê-la; ao soltar perto do lugar, ela é puxada como um ímã e encaixa canto com canto. <b>Um toque</b> na peça gira 45°. <b>⟲ Girar</b> e <b>⇋ Espelhar</b> agem na última peça tocada (espelhar só muda o paralelogramo).</li>
+      <li><b>Movimentos:</b> ao lado do tempo, o jogo conta cada vez que você solta, gira ou espelha uma peça. No modo sozinho ficam guardados o melhor tempo e o menor número de movimentos de cada figura.</li>
+      <li><b>Dificuldade:</b> cada figura tem uma carinha: 🙂 fácil, 🤔 média, 😈 difícil. No modo sozinho, as figuras ficam separadas por tema: formas, números, letras, animais, pessoas e coisas.</li>
       <li>A figura está pronta quando todas as peças cobrem a silhueta exatamente. O jogo percebe sozinho.</li>
       <li><b>Sozinho:</b> escolha qualquer figura; o seu melhor tempo fica guardado. 💡 Dica coloca uma peça no lugar (aí o tempo não vale recorde).</li>
       <li><b>Online e contra o computador:</b> é uma corrida. Todos montam a mesma figura ao mesmo tempo, e quem terminar primeiro ganha a rodada.</li>
@@ -267,7 +272,7 @@ Corrida.start({
 <h2>Como jogar Tangram no 4DevsBR</h2>
 <p>Não precisa de cadastro nem de instalar nada. Há quatro jeitos de jogar:</p>
 <ul>
-<li><b>Sozinho:</b> escolha uma figura da lista (fáceis, médias e difíceis). O seu melhor tempo em cada figura fica guardado no aparelho. Se travar, use a 💡 dica para colocar uma peça no lugar.</li>
+<li><b>Sozinho:</b> escolha uma figura da lista, separada por tema (formas, números, letras, animais, pessoas e coisas), com uma carinha para a dificuldade: 🙂 fácil, 🤔 média, 😈 difícil. O seu melhor tempo e o menor número de movimentos em cada figura ficam guardados no aparelho. Se travar, use a 💡 dica para colocar uma peça no lugar.</li>
 <li><b>Corrida online, cada um no seu celular:</b> toque em <b>Criar sala</b> e mande o link para até 3 amigos. Todos recebem a mesma figura ao mesmo tempo, e quem montar primeiro ganha a rodada.</li>
 <li><b>Contra o computador:</b> uma corrida contra o relógio do computador, nos níveis <b>Fácil</b>, <b>Médio</b> e <b>Difícil</b>. Quanto mais difícil, menos tempo ele leva para montar a figura.</li>
 <li><b>Revezamento no mesmo celular:</b> cada um monta a figura na sua vez, com o tempo contando, e passa o aparelho. O menor tempo ganha a rodada.</li>

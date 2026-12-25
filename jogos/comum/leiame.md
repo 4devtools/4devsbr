@@ -81,11 +81,16 @@ Tangram e Resta Um usam `Corrida.start(J)` em vez de `Kit.start`. O módulo mont
 - Cada jogador termina a fase com uma nota (menor é melhor; `J.perfeito` é a melhor) e um tempo. Na corrida, a primeira
   nota perfeita ganha a rodada na hora; se não, quando todos terminam ganha a menor nota e, empatando, o menor tempo.
 - Ações `{ feito: rodada, ms, ...J.tab.dados() }`, `{ desisto }`, `{ prox }`. O anfitrião confere com `J.avalia`.
-- Modo sozinho (fora do kit): lista por nível com o melhor resultado em `localStorage[J.id + '-solo']`, dica e recomeçar.
+- Modo sozinho (fora do kit): lista por nível (ou por tema, com `J.grupos`) com o melhor resultado em
+  `localStorage[J.id + '-solo']`, dica e recomeçar. Cada fase mostra a carinha da dificuldade (ícones de `levels`, ou `J.faces`).
+- Movimentos: se o tabuleiro tem `movimentos` (número) e chama `cb.mexeu()`, o módulo mostra a contagem ao lado do
+  tempo, manda `mv` na ação feito e guarda o menor número no modo sozinho (`localStorage[J.id + '-solo-mov']`).
 
 ```js
 Corrida.start({
-  id, itens: [{ id, nome, nivel }], perfeito: 0, levels: { facil: { nome, icone, pts }, … },
+  id, itens: [{ id, nome, nivel, grupo? }], perfeito: 0, levels: { facil: { nome, icone, pts }, … },
+  grupos: [[id, nome, 'arquivo'?]]  -> opcional: temas da lista do modo sozinho (por nível dentro do tema, ou na ordem do
+                           arquivo com 'arquivo'); item sem grupo vai para o último tema
   txt: { item, itens, Item, Itens, proxima, aProxima, desta, aparecer, ninguem, niveis, nivel1,
          terminou(n, tempo), jogar(item), contagem(n, total), soloTexto, soloInicio },
   fmtNota(n)            -> opcional: texto da nota (ex.: '3 pinos')

@@ -1,46 +1,47 @@
 /* Figuras do Tangram (jogos/tangram). Unidade = cateto do triângulo pequeno; y para baixo.
    Cada figura é a lista dos 7 polígonos de uma solução: 2 triângulos grandes, 1 médio, 2 pequenos, 1 quadrado e
    1 paralelogramo. As peças giradas de 45° têm vértices com R = √2/2 (escreva a + b*R). nivel: 1 fácil, 2 médio, 3 difícil.
+   grupo (tema da lista): formas, numeros, letras, animais, pessoas ou coisas.
    Depois de mudar, confira com: node scripts/tangram-figuras.js */
 (() => {
 const R = Math.SQRT1_2;
 window.TANGRAM_FIGS = [
-  { id: 'diamante', nome: 'Diamante', nivel: 1, p: [
+  { id: 'diamante', nome: 'Diamante', nivel: 1, grupo: 'formas', p: [
     [2,0, 4,2, 2,2], [2,0, 2,2, 0,2], [2,4, 1,3, 3,3], [3,2, 4,2, 3,3], [2,2, 3,2, 3,3, 2,3], [2,2, 2,3, 1,2], [0,2, 1,2, 2,3, 1,3]] },
-  { id: 'casa', nome: 'Casa', nivel: 1, p: [
+  { id: 'casa', nome: 'Casa', nivel: 1, grupo: 'coisas', p: [
     [0,2, 2,0, 2,2], [2,0, 4,2, 2,2], [1,2, 1,4, 2,3], [1,2, 2,2, 3,3, 2,3], [2,2, 3,2, 3,3], [2,3, 3,3, 3,4, 2,4], [1,4, 2,3, 2,4]] },
-  { id: 'barco', nome: 'Barco', nivel: 1, p: [
+  { id: 'barco', nome: 'Barco', nivel: 1, grupo: 'coisas', p: [
     [2,0, 2,2, 0,2], [3,0, 3,2, 5,2], [0,2, 1,2, 2,3, 1,3], [1,2, 2,2, 2,3], [2,2, 3,2, 3,3, 2,3], [3,2, 5,2, 4,3], [3,2, 4,3, 3,3]] },
-  { id: 'seta', nome: 'Seta', nivel: 1, p: [
+  { id: 'seta', nome: 'Seta', nivel: 1, grupo: 'formas', p: [
     [2,0, 4,2, 2,2], [2,2, 4,2, 2,4], [2,1, 0,1, 1,2], [2,1, 2,2, 1,3, 1,2], [2,2, 2,3, 1,3], [1,2, 1,3, 0,3, 0,2], [0,1, 1,2, 0,2]] },
-  { id: 'peixe', nome: 'Peixe', nivel: 2, p: [
+  { id: 'peixe', nome: 'Peixe', nivel: 2, grupo: 'animais', p: [
     [2,0, 4,2, 2,2], [2,2, 4,2, 2,4], [1,1, 2,1, 2,2, 1,2], [1,2, 2,2, 2,3], [1,2, 2,3, 1,3], [0,1, 1,2, 0,3], [2,0, 3,0, 4,1, 3,1]] },
-  { id: 'retangulo', nome: 'Retângulo', nivel: 1, p: [
+  { id: 'retangulo', nome: 'Retângulo', nivel: 1, grupo: 'formas', p: [
     [0,0, 2,0, 0,2], [2,2, 0,2, 2,0], [2,0, 4,0, 3,1], [2,1, 2,0, 3,1], [4,0, 4,1, 3,2, 3,1], [2,1, 3,1, 3,2, 2,2], [4,2, 3,2, 4,1]] },
-  { id: 'letra-t', nome: 'Letra T', nivel: 1, p: [
+  { id: 'letra-t', nome: 'Letra T', nivel: 1, grupo: 'letras', p: [
     [2,0, 2,2, 0,0], [0,1, 0,0, 1,1], [2,0, 3,0, 2,1], [3,0, 3,1, 2,2, 2,1], [3,0, 4,0, 4,1, 3,1], [1,3, 1,1, 3,3], [3,1, 3,3, 2,2]] },
-  { id: 'bandeira', nome: 'Bandeira', nivel: 1, p: [
+  { id: 'bandeira', nome: 'Bandeira', nivel: 1, grupo: 'coisas', p: [
     [0,0, 2,0, 0,2], [2,0, 2,1, 1,2, 1,1], [2,0, 3,0, 2,1], [3,2, 1,2, 3,0], [1,1, 1,3, 0,2], [0,3, 0,2, 1,3], [0,3, 1,3, 1,4, 0,4]] },
-  { id: 'taca', nome: 'Taça', nivel: 1, p: [
+  { id: 'taca', nome: 'Taça', nivel: 1, grupo: 'coisas', p: [
     [0,0, 2,0, 1,1], [0,1, 0,0, 1,1], [3,0, 2,0, 1,1, 2,1], [3,1, 2,1, 3,0], [3,0, 4,0, 4,1, 3,1], [2,1, 2,3, 0,1], [2,1, 4,1, 2,3]] },
-  { id: 'foguete', nome: 'Foguete', nivel: 2, p: [
+  { id: 'foguete', nome: 'Foguete', nivel: 2, grupo: 'coisas', p: [
     [3,1, 1,1, 2,0], [1,1, 3,1, 1,3], [3,3, 1,3, 3,1], [1,4, 0,4, 1,3], [1,3, 2,3, 2,4, 1,4], [2,3, 3,3, 4,4, 3,4], [2,4, 2,3, 3,4]] },
-  { id: 'gato', nome: 'Gato', nivel: 2, p: [
+  { id: 'gato', nome: 'Gato', nivel: 2, grupo: 'animais', p: [
     [1,2, 1,0, 3,2], [3,0, 3,2, 2,1], [1,2, 2,2, 1,3], [2,4, 0,4, 2,2], [2,2, 3,2, 3,3, 2,3], [2,3, 3,3, 4,4, 3,4], [2,4, 2,3, 3,4]] },
-  { id: 'martelo', nome: 'Martelo', nivel: 2, p: [
+  { id: 'martelo', nome: 'Martelo', nivel: 2, grupo: 'coisas', p: [
     [0,0, 2,0, 0,2], [2,2, 0,2, 2,0], [0,2, 1,2, 0,3], [1,2, 1,4, 0,3], [1,5, 1,4, 0,3, 0,4], [0,5, 0,4, 1,5], [0,5, 1,5, 1,6, 0,6]] },
-  { id: 'montanhas', nome: 'Montanhas', nivel: 2, p: [
+  { id: 'montanhas', nome: 'Montanhas', nivel: 2, grupo: 'coisas', p: [
     [2,2, 0,2, 2,0], [2,2, 2,0, 4,2], [5,0, 5,2, 4,1], [5,1, 5,0, 6,1], [3,1, 4,1, 5,2, 4,2], [5,1, 6,1, 6,2, 5,2], [6,2, 6,1, 7,2]] },
-  { id: 'castelo', nome: 'Castelo', nivel: 3, p: [
+  { id: 'castelo', nome: 'Castelo', nivel: 3, grupo: 'coisas', p: [
     [1,0, 1,1, 0,0], [0,2, 0,0, 2,2], [2,0, 3,0, 3,1, 2,1], [4,0, 5,0, 4,1], [5,2, 3,2, 5,0], [1,1, 3,1, 2,2], [4,1, 3,1, 2,2, 3,2]] },
-  { id: 'ampulheta', nome: 'Ampulheta', nivel: 3, p: [
+  { id: 'ampulheta', nome: 'Ampulheta', nivel: 3, grupo: 'coisas', p: [
     [2,0, 2,2, 0,0], [2,0, 4,0, 2,2], [3,3, 1,3, 2,2], [1,4, 0,4, 1,3], [1,3, 2,3, 2,4, 1,4], [2,3, 3,3, 4,4, 3,4], [2,4, 2,3, 3,4]] },
-  { id: 'pessoa', nome: 'Pessoa', nivel: 3, p: [
+  { id: 'pessoa', nome: 'Pessoa', nivel: 3, grupo: 'pessoas', p: [
     [1,0, 2,0, 1,1], [2,2, 0,2, 2,0], [3,3, 3,2, 2,1, 2,2], [0,2, 2,2, 0,4], [3,3, 1,3, 2,2], [1,4, 0,4, 1,3], [2,3, 3,3, 3,4, 2,4]] },
-  { id: 'ponte', nome: 'Ponte', nivel: 3, p: [
+  { id: 'ponte', nome: 'Ponte', nivel: 3, grupo: 'coisas', p: [
     [0,0, 2,0, 0,2], [3,1, 1,1, 2,0], [4,0, 4,2, 2,0], [1,2, 0,2, 1,1], [4,3, 4,2, 3,1, 3,2], [0,2, 1,2, 1,3, 0,3], [3,3, 3,2, 4,3]] },
   // com peças giradas de 45°
-  { id: 'vela', nome: 'Vela', nivel: 2, p: [
+  { id: 'vela', nome: 'Vela', nivel: 2, grupo: 'coisas', p: [
     [0, 1, 2, 1, 0, 3],
     [2, 1, 2, 3, 0, 3],
     [0, 3, 2, 3, 1, 4],
@@ -48,7 +49,7 @@ window.TANGRAM_FIGS = [
     [2, 3, 2, 4, 1, 4],
     [1, 1-2*R, 1+R, 1-R, 1, 1, 1-R, 1-R],
     [1+1.5*R, 4, 1+0.5*R, 4+R, 1-1.5*R, 4+R, 1-0.5*R, 4]] },
-  { id: 'arvore', nome: 'Árvore de Natal', nivel: 2, p: [
+  { id: 'arvore', nome: 'Árvore de Natal', nivel: 2, grupo: 'coisas', p: [
     [0, 0, 0, 2, -2, 2],
     [0, 0, 0, 2, 2, 2],
     [-1, 0, 1, 0, 0, -1],
@@ -56,7 +57,7 @@ window.TANGRAM_FIGS = [
     [1, 0, 0, 0, 1, 1],
     [0, -1-2*R, R, -1-R, 0, -1, -R, -1-R],
     [-0.5, 2, 0.5, 2, 1.5, 3, 0.5, 3]] },
-  { id: 'gato-sentado', nome: 'Gato sentado', nivel: 2, p: [
+  { id: 'gato-sentado', nome: 'Gato sentado', nivel: 2, grupo: 'animais', p: [
     [0, R, 0, 2+R, -2, 2+R],
     [0, R, 0, 2+R, 2, 2+R],
     [-1, 2+R, 1, 2+R, 0, 3+R],
@@ -64,7 +65,7 @@ window.TANGRAM_FIGS = [
     [R, 0, 0, -R, R, -2*R],
     [0, -R, R, 0, 0, R, -R, 0],
     [2, 2-R, 2+R, 2, 2+R, 2+2*R, 2, 2+R]] },
-  { id: 'casa-chamine', nome: 'Casa com chaminé', nivel: 3, p: [
+  { id: 'casa-chamine', nome: 'Casa com chaminé', nivel: 3, grupo: 'coisas', p: [
     [0, 0, 2*R, -2*R, 4*R, 0],
     [0, 0, 4*R, 0, 2*R, 2*R],
     [0, 0, 2*R, 2*R, 0, 2*R],
@@ -72,7 +73,7 @@ window.TANGRAM_FIGS = [
     [4*R, 2*R, 2*R, 2*R, 3*R, R],
     [4*R, -4*R, 5*R, -3*R, 4*R, -2*R, 3*R, -3*R],
     [3*R, -3*R, 4*R, -2*R, 4*R, 0, 3*R, -R]] },
-  { id: 'peixinho', nome: 'Peixinho', nivel: 3, p: [
+  { id: 'peixinho', nome: 'Peixinho', nivel: 3, grupo: 'animais', p: [
     [0, 0, 2*R, -2*R, 4*R, 0],
     [0, 0, 4*R, 0, 2*R, 2*R],
     [4*R, 0, 1+4*R, -1, 1+4*R, 1],
@@ -80,13 +81,93 @@ window.TANGRAM_FIGS = [
     [2*R, 2*R, -1+2*R, -1+2*R, -1+2*R, 2*R],
     [-R, -R, 0, 0, -R, R, -2*R, 0],
     [2*R, -4*R, 3*R, -3*R, 3*R, -R, 2*R, -2*R]] },
-  { id: 'menina', nome: 'Menina', nivel: 3, p: [
+  { id: 'menina', nome: 'Menina', nivel: 3, grupo: 'pessoas', p: [
     [-2*R, 0, 2*R, 0, 0, 2*R],
     [0, 2*R, 2*R, 4*R, -2*R, 4*R],
     [-1, 4*R, -1, 6*R, -1+2*R, 6*R],
     [-2*R, 0, 1-2*R, 1, -2*R, 1],
     [2*R, 0, -1+2*R, 1, 2*R, 1],
     [0, -2*R, R, -R, 0, 0, -R, -R],
-    [0.5, 4*R, 0.5+R, 5*R, 0.5+R, 7*R, 0.5, 6*R]] }
+    [0.5, 4*R, 0.5+R, 5*R, 0.5+R, 7*R, 0.5, 6*R]] },
+  { id: 'numero-0', nome: 'Número 0', nivel: 2, grupo: 'numeros', p: [
+    [2, 1, 0, 1, 1, 0],
+    [3, 0, 3, 2, 1, 0],
+    [0, 1, 1, 1, 0, 2],
+    [0, 2, 1, 2, 1, 3, 0, 3],
+    [3, 4, 1, 4, 3, 2],
+    [0, 3, 1, 3, 0, 4],
+    [2, 3, 1, 3, 0, 4, 1, 4]] },
+  { id: 'numero-1', nome: 'Número 1', nivel: 1, grupo: 'numeros', p: [
+    [2, 2, 0, 2, 2, 0],
+    [3, 5, 1, 5, 3, 3],
+    [2, 3, 2, 1, 3, 2],
+    [3, 1, 3, 2, 2, 1],
+    [1, 4, 2, 4, 1, 5],
+    [2, 0, 3, 0, 3, 1, 2, 1],
+    [3, 2, 3, 3, 2, 4, 2, 3]] },
+  { id: 'numero-2', nome: 'Número 2', nivel: 2, grupo: 'numeros', p: [
+    [3, 3, 1, 3, 3, 1],
+    [1, 3, 3, 3, 1, 5],
+    [3, 1, 1, 1, 2, 0],
+    [2, 5, 1, 5, 2, 4],
+    [2, 1, 3, 1, 2, 2],
+    [0, 4, 1, 4, 1, 5, 0, 5],
+    [2, 0, 1, 0, 0, 1, 1, 1]] },
+  { id: 'numero-3', nome: 'Número 3', nivel: 2, grupo: 'numeros', p: [
+    [3, 3, 1, 3, 3, 1],
+    [3, 5, 1, 5, 3, 3],
+    [3, 1, 1, 1, 2, 0],
+    [0, 0, 1, 0, 0, 1],
+    [2, 3, 3, 3, 2, 4],
+    [0, 4, 1, 4, 1, 5, 0, 5],
+    [2, 0, 1, 0, 0, 1, 1, 1]] },
+  { id: 'numero-4', nome: 'Número 4', nivel: 1, grupo: 'numeros', p: [
+    [3, 2, 3, 4, 1, 2],
+    [0, 3, 0, 1, 2, 3],
+    [2, 5, 2, 3, 3, 4],
+    [1, 1, 1, 2, 0, 1],
+    [2, 2, 2, 1, 3, 2],
+    [0, 0, 1, 0, 1, 1, 0, 1],
+    [3, 2, 3, 1, 2, 0, 2, 1]] },
+  { id: 'numero-5', nome: 'Número 5', nivel: 2, grupo: 'numeros', p: [
+    [0, 0, 2, 0, 0, 2],
+    [1, 3, 3, 3, 1, 5],
+    [1, 2, 1, 4, 0, 3],
+    [2, 3, 2, 2, 3, 3],
+    [3, 0, 3, 1, 2, 0],
+    [1, 2, 2, 2, 2, 3, 1, 3],
+    [1, 1, 1, 2, 0, 3, 0, 2]] },
+  { id: 'numero-6', nome: 'Número 6', nivel: 2, grupo: 'numeros', p: [
+    [2, 0, 2, 1, 1, 2, 1, 1],
+    [1, 1, 1, 2, 0, 1],
+    [0, 3, 0, 1, 2, 3],
+    [0, 3, 1, 3, 1, 4, 0, 4],
+    [2, 3, 3, 3, 2, 4],
+    [3, 5, 1, 5, 3, 3],
+    [0, 4, 2, 4, 1, 5]] },
+  { id: 'numero-7', nome: 'Número 7', nivel: 1, grupo: 'numeros', p: [
+    [1, 2, 3, 2, 1, 4],
+    [3, 2, 1, 2, 3, 0],
+    [1, 0, 3, 0, 2, 1],
+    [0, 1, 0, 0, 1, 1],
+    [1, 3, 0, 3, 1, 2],
+    [0, 3, 1, 3, 1, 4, 0, 4],
+    [0, 0, 1, 0, 2, 1, 1, 1]] },
+  { id: 'numero-8', nome: 'Número 8', nivel: 3, grupo: 'numeros', p: [
+    [2*R, 0, 4*R, 2*R, 0, 2*R],
+    [2*R, 4*R, 0, 2*R, 4*R, 2*R],
+    [2*R, 4*R, 4*R, 6*R, 2*R, 6*R],
+    [R, 5*R, 2*R, 4*R, 2*R, 6*R],
+    [4*R, 6*R, 3*R, 7*R, R, 7*R, 2*R, 6*R],
+    [R, 5*R, 2*R, 6*R, R, 7*R, 0, 6*R],
+    [2*R, 8*R, R, 7*R, 3*R, 7*R]] },
+  { id: 'numero-9', nome: 'Número 9', nivel: 2, grupo: 'numeros', p: [
+    [1, 5, 1, 4, 2, 3, 2, 4],
+    [2, 4, 2, 3, 3, 4],
+    [3, 2, 3, 4, 1, 2],
+    [3, 2, 2, 2, 2, 1, 3, 1],
+    [1, 2, 0, 2, 1, 1],
+    [0, 0, 2, 0, 0, 2],
+    [3, 1, 1, 1, 2, 0]] }
 ];
 })();

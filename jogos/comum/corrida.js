@@ -6,7 +6,8 @@
    Cada jogador termina a fase com uma nota (menor é melhor; J.perfeito é a melhor possível) e um tempo. Na corrida,
    quem chega primeiro na nota perfeita ganha a rodada na hora; se não, quando todos terminam ganha a menor nota e,
    empatando, o menor tempo.
-   Ações: { feito: rodada, ms, ...dados do jogo } terminou; { desisto: rodada }; { prox: rodada } próxima fase. */
+   Ações: { feito: rodada, ms, mv?, ...dados do jogo } terminou (mv = movimentos, se o tabuleiro os conta);
+   { desisto: rodada }; { prox: rodada } próxima fase. */
 (function () {
 'use strict';
 const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -18,6 +19,17 @@ function start(J) {
   const T = J.txt, PERF = J.perfeito ?? 0;
   const fmtNota = n => (J.fmtNota ? J.fmtNota(n) : '');
   const melhor = (a, b) => a.n < b.n || (a.n === b.n && a.ms < b.ms);
+  // dificuldade de cada fase com carinha (os ícones dos níveis do computador, na ordem) e legenda
+  const FACE = J.faces || Object.values(J.levels).map(l => l.icone);
+  const legenda = () => `Dificuldade: ${T.nivel1.map((t, i) => `<b>${FACE[i]} ${t}</b>`).join(' · ')}`;
+  // ordem da lista do modo sozinho e de "próxima": por tema (J.grupos: [id, nome, 'arquivo'?]) ou por nível;
+  // dentro do tema por nível, ou na ordem do arquivo quando o tema pede
+  const ORDEM = J.grupos
+    ? J.grupos.flatMap(([g, , o]) => ITENS.filter(F => (F.grupo || J.grupos[J.grupos.length - 1][0]) === g).sort((a, b) => o === 'arquivo' ? 0 : a.nivel - b.nivel))
+    : [1, 2, 3].flatMap(n => ITENS.filter(F => F.nivel === n));
+  // movimentos: só nos jogos cujo tabuleiro os conta (t.movimentos é número)
+  const movDe = t => t && typeof t.movimentos === 'number' ? t.movimentos : null;
+  const movTxt = n => n + (n === 1 ? ' movimento' : ' movimentos');
 
   /* ---------- partida ---------- */
   function sorteia(nivel, n) {
@@ -41,7 +53,7 @@ function start(J) {
   }
   function fechaRodada(S, w) {
     const f = w >= 0 ? S.fez[w] : null;
-    S.res.push({ it: S.itens[S.rodada], w, ms: f ? f.ms : 0, n: f ? f.n : null, fez: S.fez.slice() });
+    S.res.push({ it: S.itens[S.rodada], w, ms: f ? f.ms : 0, n: f ? f.n : null, mv: f && f.mv != null ? f.mv : null, fez: S.fez.slice() });
     if (w >= 0) S.pts[w]++;
     const resta = S.itens.length - S.rodada - 1, ord = S.pts.slice().sort((a, b) => b - a);
     if (!resta || ord[0] > (ord[1] ?? 0) + resta) {
@@ -87,10 +99,10 @@ function start(J) {
       api = a;
       tab = J.criaTab(box, { terminou(n) {
         const S = lastS; if (!S || S.fase !== 'jogo') return;
-        const ms = Date.now() - t0;
+        const ms = Date.now() - t0, mv = movDe(tab);
         api.toast('✔ ' + T.terminou(n, fmt(ms)));
-        enviar(Object.assign({ feito: S.rodada, ms }, tab.dados()));
-      } });
+        enviar(Object.assign({ feito: S.rodada, ms }, mv === null ? {} : { mv }, tab.dados()));
+      }, mexeu: () => relogio() });
       capa = document.createElement('div'); capa.className = 'crCapa hidden'; box.appendChild(capa);
       $('gameTop').innerHTML = `<div class="crBar">
         <div class="info"><span id="crNome"></span><span class="tm" id="crTempo"></span></div>
@@ -117,7 +129,7 @@ function start(J) {
       const eu = quemSou(), fezEu = jaFez(S, eu) || (S.modo !== 'rev' && tab.travado);
       if (fimRodada) tab.solucao(S.res.length && S.res[S.res.length - 1].it === F.id ? S.res[S.res.length - 1] : null);
       else if (S.modo !== 'rev' && S.fez[eu] !== null) tab.travar(true);
-      $('crNome').textContent = `${T.Item} ${S.rodada + 1} de ${S.itens.length}: ${F.nome}`;
+      $('crNome').textContent = `${T.Item} ${S.rodada + 1} de ${S.itens.length}: ${F.nome} ${FACE[F.nivel - 1] || ''}`;
       $('crBtns').classList.toggle('hidden', fimRodada || fezEu);
       $('crProx').classList.toggle('hidden', !(S.fase === 'entre' && S.phase !== 'end' && ctx.canAct));
       capaRender();
@@ -142,35 +154,47 @@ function start(J) {
   function relogio() {
     const S = lastS, e = $('crTempo'); if (!S || !e || !S.itens) return;
     if (!capa.classList.contains('hidden')) capaRender();
-    if (S.fase !== 'jogo' || S.phase === 'end') { const r = S.res[S.res.length - 1]; e.textContent = r && r.w >= 0 ? '⏱ ' + fmt(r.ms) : ''; return; }
-    e.textContent = !t0 || t0 > Date.now() || tab.travado ? '' : '⏱ ' + fmt(Date.now() - t0);
+    if (S.fase !== 'jogo' || S.phase === 'end') { const r = S.res[S.res.length - 1]; e.textContent = r && r.w >= 0 ? '⏱ ' + fmt(r.ms) + (r.mv != null ? ' · ' + movTxt(r.mv) : '') : ''; return; }
+    const mv = movDe(tab);
+    e.textContent = !t0 || t0 > Date.now() || tab.travado ? '' : '⏱ ' + fmt(Date.now() - t0) + (mv === null ? '' : ' · ' + movTxt(mv));
   }
 
   /* ---------- modo sozinho (fora do kit) ----------
-     Lista por nível com o melhor resultado de cada fase em localStorage[J.id + '-solo']: { id: ms } quando terminou
-     com a nota perfeita (0 = com dica) ou { n, ms } quando não. */
-  const SOLO_KEY = J.id + '-solo';
+     Lista por tema ou por nível (ORDEM), com a carinha da dificuldade e o melhor resultado de cada fase em
+     localStorage[J.id + '-solo']: { id: ms } quando terminou com a nota perfeita (0 = com dica) ou { n, ms } quando não.
+     Nos jogos que contam movimentos, o menor número (só sem dica) fica em localStorage[J.id + '-solo-mov']: { id: n }. */
+  const SOLO_KEY = J.id + '-solo', MOV_KEY = J.id + '-solo-mov';
   const soloDados = () => JSON.parse(localStorage.getItem(SOLO_KEY) || '{}');
+  const soloMovs = () => JSON.parse(localStorage.getItem(MOV_KEY) || '{}');
   const recDe = v => v === undefined ? null : typeof v === 'number' ? { n: PERF, ms: v } : v;
   let soloTab = null, soloF = null, soloT0 = 0, soloDica = false, soloFim = 0;
   function soloMenu() {
     const card = document.createElement('div'); card.className = 'card'; card.id = 'soloCard';
-    card.innerHTML = `<h2>Jogar sozinho</h2><p class="field" style="margin:-4px 0 0">${T.soloTexto}</p><div id="soloLista"></div>`;
+    card.innerHTML = `<h2>Jogar sozinho</h2><p class="field" style="margin:-4px 0 0">${T.soloTexto}</p>
+      <p class="crLeg">${legenda()}</p><div id="soloLista"></div>`;
     const menu = $('menu'), cards = menu.querySelectorAll('.card');
     menu.insertBefore(card, cards[1]);
     soloLista();
   }
   function soloLista() {
-    const box = $('soloLista'), d = soloDados(); box.innerHTML = '';
-    [1, 2, 3].forEach(n => {
-      const h = document.createElement('p'); h.className = 'crNivel'; h.textContent = T.niveis[n - 1]; box.appendChild(h);
+    const box = $('soloLista'), d = soloDados(), dm = soloMovs(); box.innerHTML = '';
+    const secoes = J.grupos
+      ? J.grupos.map(([g, nome]) => [nome, ORDEM.filter(F => (F.grupo || J.grupos[J.grupos.length - 1][0]) === g)])
+      : [1, 2, 3].map(n => [T.niveis[n - 1], ORDEM.filter(F => F.nivel === n)]);
+    secoes.forEach(([nome, fs]) => {
+      if (!fs.length) return;
+      const h = document.createElement('p'); h.className = 'crNivel';
+      h.innerHTML = `<span>${nome}</span><span class="n">${fs.filter(F => { const r = recDe(d[F.id]); return r && r.n === PERF; }).length} de ${fs.length}</span>`;
+      box.appendChild(h);
       const g = document.createElement('div'); g.className = 'crFig'; box.appendChild(g);
-      ITENS.filter(F => F.nivel === n).forEach(F => {
+      fs.forEach(F => {
         const b = document.createElement('button'); b.type = 'button';
-        const r = recDe(d[F.id]), ok = r && r.n === PERF;
+        const r = recDe(d[F.id]), ok = r && r.n === PERF, m = dm[F.id];
         if (ok) b.classList.add('ok');
+        b.title = `${F.nome} (${T.nivel1[F.nivel - 1]})`;
+        if (FACE[F.nivel - 1]) b.insertAdjacentHTML('beforeend', `<span class="fc">${FACE[F.nivel - 1]}</span>`);
         b.appendChild(J.mini(F));
-        const t = !r ? '&nbsp;' : (ok ? '✓ ' : fmtNota(r.n) + ' · ') + (r.ms ? fmt(r.ms) : 'com dica');
+        const t = !r ? '&nbsp;' : (ok ? '✓ ' : fmtNota(r.n) + ' · ') + (r.ms ? fmt(r.ms) + (m != null ? ' · ' + m + ' mov.' : '') : 'com dica');
         b.insertAdjacentHTML('beforeend', `<span>${F.nome}</span><span class="t">${t}</span>`);
         b.onclick = () => soloAbre(F);
         g.appendChild(b);
@@ -189,7 +213,7 @@ function start(J) {
       <div class="row"><button class="sec small" style="flex:1" id="soVolta">Sair</button><button class="sec small" style="flex:1" id="soJogos">🎲 Jogos</button></div>
       <button class="sec small" id="soRegras">📖 Como jogar</button>`;
     $('app').appendChild(s);
-    soloTab = J.criaTab($('soloWrap'), { terminou: soloTerminou, solo: true });
+    soloTab = J.criaTab($('soloWrap'), { terminou: soloTerminou, solo: true, mexeu: () => soloRelogio() });
     ligaBotoes('so', soloTab);
     $('soDica').onclick = async () => {
       if (soloFim) return;
@@ -204,16 +228,20 @@ function start(J) {
     $('soRe').onclick = () => soloAbre(soloF);
     $('soVolta').onclick = soloSai;
     $('soJogos').onclick = () => { const b = $('btnJogos'); if (b) b.click(); };
-    $('soProx').onclick = () => { const i = ITENS.indexOf(soloF); soloAbre(ITENS[(i + 1) % ITENS.length]); };
+    $('soProx').onclick = () => { const i = ORDEM.indexOf(soloF); soloAbre(ORDEM[(i + 1) % ORDEM.length]); };
     $('soRegras').onclick = () => { const b = $('btnRules'); if (b) b.click(); };
-    setInterval(() => { if (soloF && !$('solo').classList.contains('hidden'))
-      $('soTempo').textContent = '⏱ ' + fmt((soloFim || Date.now()) - soloT0); }, 250);
+    setInterval(soloRelogio, 250);
+  }
+  function soloRelogio() {
+    if (!soloF || $('solo').classList.contains('hidden')) return;
+    const mv = movDe(soloTab);
+    $('soTempo').textContent = '⏱ ' + fmt((soloFim || Date.now()) - soloT0) + (mv === null ? '' : ' · ' + movTxt(mv));
   }
   function soloAbre(F) {
     soloF = F; soloDica = false; soloFim = 0;
     $('menu').classList.add('hidden');
     $('solo').classList.remove('hidden');
-    $('soNome').textContent = `${F.nome} · ${T.nivel1[F.nivel - 1]}`;
+    $('soNome').textContent = `${F.nome} · ${FACE[F.nivel - 1] ? FACE[F.nivel - 1] + ' ' : ''}${T.nivel1[F.nivel - 1]}`;
     soloPainel();
     $('soMsg').className = 'msg go';
     $('soMsg').textContent = T.soloInicio;
@@ -234,10 +262,22 @@ function start(J) {
   function soloTerminou(n) {
     soloFim = Date.now();
     const ms = soloFim - soloT0, d = soloDados(), antes = recDe(d[soloF.id]), agora = { n, ms };
-    let txt = '✔ ' + T.terminou(n, fmt(ms));
+    const mv = movDe(soloTab), dm = soloMovs(), mAntes = dm[soloF.id];
+    let txt = '✔ ' + T.terminou(n, fmt(ms)) + (mv === null ? '' : ` (${movTxt(mv)})`);
     if (soloDica) { if (!antes) d[soloF.id] = n === PERF ? 0 : { n, ms: 0 }; txt += ' (com dica)'; }
-    else if (!antes || !antes.ms || melhor(agora, antes)) { if (antes) txt += ' Novo recorde!'; d[soloF.id] = n === PERF ? ms : agora; }
-    else txt += ` Recorde: ${antes.n === PERF ? '' : fmtNota(antes.n) + ' em '}${fmt(antes.ms)}.`;
+    else {
+      // antes.ms = 0 é "terminou com dica": ainda não há recorde de tempo
+      const novos = [], velhos = [];
+      if (!antes || !antes.ms || melhor(agora, antes)) { if (antes && antes.ms) novos.push('tempo'); d[soloF.id] = n === PERF ? ms : agora; }
+      else velhos.push((antes.n === PERF ? '' : fmtNota(antes.n) + ' em ') + fmt(antes.ms));
+      if (mv !== null && n === PERF) {
+        if (mAntes == null || mv < mAntes) { if (mAntes != null) novos.push('movimentos'); dm[soloF.id] = mv; }
+        else velhos.push(movTxt(mAntes));
+        localStorage.setItem(MOV_KEY, JSON.stringify(dm));
+      }
+      if (novos.length) txt += ` Novo recorde${mv === null ? '' : ' de ' + novos.join(' e de ')}!`;
+      if (velhos.length) txt += ` Recorde: ${velhos.join(' e ')}.`;
+    }
     localStorage.setItem(SOLO_KEY, JSON.stringify(d));
     const m = $('soMsg'); m.className = 'msg ' + (n === PERF ? 'win' : 'go'); m.textContent = txt;
     $('soProx').classList.remove('hidden');
@@ -276,6 +316,7 @@ function start(J) {
         const n = S.players[actor].cpu ? Math.max(PERF, Math.round(+a.n || 0)) : J.avalia(atual(S), a);   // o anfitrião confere
         if (n === null || n === undefined) return false;
         S.fez[actor] = { n, ms };
+        if (!S.players[actor].cpu && a.mv !== undefined) S.fez[actor].mv = Math.max(0, Math.min(9999, Math.round(+a.mv || 0)));
         if (S.modo !== 'rev' && n === PERF) { fechaRodada(S, actor); return true; }
       } else if (a.desisto !== undefined) {
         if (a.desisto !== S.rodada || S.players[actor].cpu) return false;
@@ -289,7 +330,7 @@ function start(J) {
     prompt(S, ctx) {
       if (S.fase === 'entre') {
         const r = S.res[S.res.length - 1];
-        const q = r.w < 0 ? T.ninguem : `${S.players[r.w].avatar} ${S.players[r.w].name} ganhou a rodada (${r.n === PERF ? '' : fmtNota(r.n) + ', '}${fmt(r.ms)}).`;
+        const q = r.w < 0 ? T.ninguem : `${S.players[r.w].avatar} ${S.players[r.w].name} ganhou a rodada (${r.n === PERF ? '' : fmtNota(r.n) + ', '}${fmt(r.ms)}${r.mv != null ? ', ' + movTxt(r.mv) : ''}).`;
         return S.modo === 'rev' ? `você começa ${T.aProxima}. ${q}` : `${q} Toque em ▶ ${T.proxima}.`;
       }
       const f = S.fez[ctx.me];
@@ -313,7 +354,7 @@ function start(J) {
     endNote: S => S.res.length ? `Placar: ${S.pts.join(' × ')}.` : '',
     cpu: { levels: J.levels, choose: cpuChoose, delay: 300, opponents: 1 },
     view,
-    record: S => ({ itens: S.res.map(r => r.it), rodadas: S.res.map(r => ({ w: r.w, ms: r.ms, n: r.n })) })
+    record: S => ({ itens: S.res.map(r => r.it), rodadas: S.res.map(r => Object.assign({ w: r.w, ms: r.ms, n: r.n }, r.mv != null ? { mv: r.mv } : {})) })
   }, J.kit));
   soloMenu();
   soloTela();

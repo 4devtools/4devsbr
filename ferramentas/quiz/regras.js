@@ -50,11 +50,9 @@
         var ok = r.every(function (x, i) { return typeof x === "number" && x % 1 === 0 && x >= 0 && x < p.alts.length && r.indexOf(x) === i; });
         return ok ? r.slice().sort() : null;
     }
-    // De 0 a 1. Com mais de uma certa, cada errada marcada anula uma certa.
+    // 1 ou 0. Com mais de uma certa, só vale se marcou todas elas e nenhuma errada.
     function acerto(p, r) {
-        if (!r || !r.length) return 0;
-        var c = r.filter(function (x) { return p.certas.indexOf(x) >= 0; }).length;
-        return Math.max(0, (c - (r.length - c)) / p.certas.length);
+        return r && r.length && r.length === p.certas.length && r.every(function (x) { return p.certas.indexOf(x) >= 0; }) ? 1 : 0;
     }
     // Com rapidez, quem acerta leva de 100% (na hora) a 50% (no fim do tempo) dos pontos.
     function pontuar(p, resp, rapidez) {

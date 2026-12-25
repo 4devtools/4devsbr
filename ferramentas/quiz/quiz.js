@@ -14,7 +14,7 @@
     var CARAS = ["😀", "😎", "🤓", "🥳", "🤠", "😇", "🤖", "👽", "👻", "🐶", "🐱", "🦊", "🐼", "🐸", "🦁", "🐵", "🐧", "🦉", "🦄", "🐙", "🐢", "🐝", "🌻", "🍕"];
     var GQ = "quiz-q-", GS = "quiz-sala-", MAX_SALAS = 30;
     var TIPOS = { uma: "Uma certa", varias: "Mais de uma certa", sn: "Sim ou não" };
-    var TEMPOS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 0], PONTOS = [50, 100, 150, 200, 300, 500];
+    var TEMPOS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 0], PONTOS = [0, 50, 100, 150, 200, 300, 500];
 
     function mostrar(q) { ["telaInicio", "telaEditor", "telaSala", "telaConvidado"].forEach(function (i) { $(i).hidden = i !== q; }); document.body.classList.toggle("em-sala", q !== "telaInicio"); window.scrollTo(0, 0); }
     function relogio(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s %= 60; return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s; }
@@ -93,7 +93,7 @@
             (p.tipo === "sn" ? '<label class="campo">Opções<select data-c="par">' + escolha([0, 1, 2], Math.max(0, par), function (x) { return R.PARES[x].join(" / "); }) + "</select></label>"
                 : '<label class="campo">Alternativas<select data-c="qtd">' + escolha([2, 3, 4, 5, 6], p.alts.length, String) + "</select></label>") +
             '<label class="campo so-junto">Tempo<select data-c="tempo">' + escolha(TEMPOS, p.tempo, function (t) { return !t ? "Sem limite" : t < 60 ? t + " s" : t % 60 ? relogio(t * 1000) : t / 60 + " min"; }) + '</select></label><label class="campo">Pontos<select data-c="pontos">' + escolha(PONTOS, p.pontos, String) + "</select></label>" +
-            '<span class="fim"><button type="button" class="tb" data-f="sobe"' + (i ? "" : " disabled") + ' aria-label="Subir a pergunta ' + n + '" title="Subir">↑</button> <button type="button" class="tb" data-f="desce"' + (n < Q.perguntas.length ? "" : " disabled") + ' aria-label="Descer a pergunta ' + n + '" title="Descer">↓</button> <button type="button" class="tb" data-f="copia">Duplicar</button> <button type="button" class="tb" data-f="tira">Excluir</button></span></div></li>';
+            '<span class="fim"><button type="button" class="tb" data-f="sobe"' + (i ? "" : " disabled") + ' aria-label="Subir a pergunta ' + n + '" title="Subir">↑</button> <button type="button" class="tb" data-f="desce"' + (n < Q.perguntas.length ? "" : " disabled") + ' aria-label="Descer a pergunta ' + n + '" title="Descer">↓</button> <button type="button" class="tb" data-f="nova" title="Incluir uma pergunta logo abaixo">+ Nova pergunta</button> <button type="button" class="tb" data-f="copia">Duplicar</button> <button type="button" class="tb" data-f="tira">Excluir</button></span></div></li>';
     }
     function desenharEditor() {
         $("perguntas").innerHTML = Q.perguntas.map(cartao).join("");
@@ -127,20 +127,21 @@
     $("perguntas").addEventListener("click", function (e) {
         var b = e.target.closest("[data-f]"); if (!b) return;
         var i = +b.closest(".qz-perg").dataset.i, l = Q.perguntas, f = b.dataset.f, p = l[i];
+        if (f === "nova") { incluir("uma", i + 1); return; }
         if (f === "tira") { if ((p.texto || p.alts.join("") && p.tipo !== "sn") && !confirm("Excluir a pergunta " + (i + 1) + "?")) return; l.splice(i, 1); }
         else if (f === "copia") { if (l.length >= R.MAX_PERG) return; l.splice(i + 1, 0, JSON.parse(JSON.stringify(p))); }
         else { l.splice(i, 1); l.splice(f === "sobe" ? i - 1 : i + 1, 0, p); }
         $("faltas").textContent = ""; gravarQ(); desenharEditor();
     });
-    // pergunta nova repete a quantidade de alternativas, o tempo e os pontos da anterior
-    $("incluir").addEventListener("click", function (e) {
-        var b = e.target.closest("[data-novo]"); if (!b) return;
+    // pergunta nova, na posição k: repete a quantidade de alternativas, o tempo e os pontos da anterior
+    function incluir(tipo, k) {
         if (Q.perguntas.length >= R.MAX_PERG) { F.toast("O limite é de " + R.MAX_PERG + " perguntas."); return; }
-        var u = Q.perguntas[Q.perguntas.length - 1], a = Q.perguntas.filter(function (p) { return p.tipo !== "sn"; }).pop(), p = R.novaPergunta(b.dataset.novo, a && a.alts.length);
+        var u = Q.perguntas[k - 1], a = Q.perguntas.slice(0, k).filter(function (p) { return p.tipo !== "sn"; }).pop(), p = R.novaPergunta(tipo, a && a.alts.length);
         if (u) { p.tempo = u.tempo; p.pontos = u.pontos; }
-        Q.perguntas.push(p); gravarQ(); desenharEditor();
-        var el = $("perguntas").lastElementChild; el.querySelector("[data-c=texto]").focus(); el.scrollIntoView({ block: "center" });
-    });
+        Q.perguntas.splice(k, 0, p); $("faltas").textContent = ""; gravarQ(); desenharEditor();
+        var el = $("perguntas").children[k]; el.querySelector("[data-c=texto]").focus(); el.scrollIntoView({ block: "center" });
+    }
+    $("incluir").addEventListener("click", function (e) { var b = e.target.closest("[data-novo]"); if (b) incluir(b.dataset.novo, Q.perguntas.length); });
     $("btnInicio").addEventListener("click", inicio);
     $("btnBaixar").addEventListener("click", function () { var q = R.conferir(Q); F.baixar(JSON.stringify(q, null, 2), nomeArq(q.titulo) + ".json", "application/json"); });
     $("btnSala").addEventListener("click", abrirSala);
@@ -373,7 +374,7 @@
     function pontosTxt(n) { return plural(n, "ponto", "pontos"); }
     function perguntaG(p, i) {
         var m = marcada(i, p), feita = lista(p.minha).length > 0 || !!pend[i], preso = feita && !G.trocar, mudouR = !!rasc[i] && String(rasc[i]) !== String(pend[i] || p.minha || "");
-        return '<p class="qz-num">Pergunta ' + (i + 1) + " de " + (+G.n) + " · " + pontosTxt(+p.pontos || 0) + '</p><h2 class="qz-texto">' + esc(p.texto) + "</h2>" + (p.tipo === "varias" ? '<p class="qz-dica">Marque todas as certas e envie. Cada errada anula uma certa.</p>' : "") +
+        return '<p class="qz-num">Pergunta ' + (i + 1) + " de " + (+G.n) + " · " + (+p.pontos ? pontosTxt(+p.pontos) : "não vale pontos") + '</p><h2 class="qz-texto">' + esc(p.texto) + "</h2>" + (p.tipo === "varias" ? '<p class="qz-dica">Só pontua quem marcar todas as certas e nenhuma errada.</p>' : "") +
             '<div class="qz-botoes">' + lista(p.alts).map(function (a, j) { return '<button type="button" data-j="' + j + '" aria-pressed="' + (m.indexOf(j) >= 0) + '"' + (preso ? " disabled" : "") + "><b>" + letra(j) + "</b><span>" + esc(a) + "</span></button>"; }).join("") + "</div>" +
             (p.tipo === "varias" && !preso ? '<p><button type="button" class="tb pri grande" data-f="envia"' + (mudouR && m.length ? "" : " disabled") + ">" + (feita ? "Trocar resposta" : "Enviar resposta") + "</button></p>" : "") +
             '<p class="qz-dica" role="status">' + (pend[i] ? "Enviando…" : feita && !mudouR ? "✔ Resposta enviada." + (G.trocar ? " Dá para trocar até o fim do tempo." + (G.ritmo === "junto" ? " Vale o tempo da última." : "") : "") : "") + "</p>";
@@ -385,7 +386,7 @@
             return '<li class="' + (certa ? "certa" : minha ? "errada" : "apagada") + '"><b>' + letra(j) + "</b><span>" + esc(a) + "</span>" + (certa ? "<em>✔ certa</em>" : "") + (minha ? "<em>" + (certa ? "· " : "✘ ") + "sua resposta</em>" : "") + "</li>";
         }).join("") + "</ol>";
     }
-    function veredito(p) { return !lista(p.minha).length ? "Você não respondeu." : p.acerto === 1 ? "Você acertou! +" + (+p.ganhou || 0) : p.acerto > 0 ? "Acertou em parte. +" + (+p.ganhou || 0) : "Não foi desta vez."; }
+    function veredito(p) { return !lista(p.minha).length ? "Você não respondeu." : p.acerto === 1 ? "Você acertou!" + (+p.ganhou ? " +" + +p.ganhou : "") : "Não foi desta vez."; }
     function desenharG() {
         var ps = lista(G.pergs), h = "", f = G.fase;
         $("euG").textContent = G.cara + " " + G.nome;

@@ -64,7 +64,7 @@
                 <label class="campo" id="cTotal">Tempo total<select id="qTotal"><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="0">Sem limite</option></select></label>
             </div>
             <ol id="perguntas"></ol>
-            <div class="barra" id="incluir"><button type="button" class="tb" data-novo="uma">+ Uma certa</button><button type="button" class="tb" data-novo="varias">+ Mais de uma certa</button><button type="button" class="tb" data-novo="sn">+ Sim ou não</button></div>
+            <div class="barra" id="incluir"><button type="button" class="tb pri" data-novo="uma">+ Nova pergunta</button><button type="button" class="tb" data-novo="varias">+ Mais de uma certa</button><button type="button" class="tb" data-novo="sn">+ Sim ou não</button></div>
             <div class="aviso erro" id="faltas" role="alert"></div>
             <div class="barra qz-pe"><button type="button" class="tb pri grande" id="btnSala">Abrir sala</button><button type="button" class="tb" id="btnBaixar">Baixar arquivo</button><span class="fim" id="qConta"></span></div>
         </div>
@@ -124,9 +124,9 @@
             <article class="article">
                 <h2>Como são contados os pontos</h2>
                 <ul>
-                    <li>Você define quanto vale cada pergunta. Errar não tira pontos.</li>
-                    <li>Com <strong>Rapidez vale pontos</strong>, quem acerta na hora leva o valor inteiro, e quem acerta no último segundo leva a metade. Se a pessoa trocar a resposta, vale o tempo da última.</li>
-                    <li>Quando há mais de uma certa, os pontos são proporcionais: marcar uma de duas vale a metade. Cada errada marcada anula uma certa.</li>
+                    <li>Você define quanto vale cada pergunta. Errar não tira pontos. Com 0 ponto, ela serve de treino ou aquecimento.</li>
+                    <li>Com <strong>Rapidez vale pontos</strong>, quem acerta na hora leva o valor inteiro, e quem acerta no último segundo leva a metade. A conta usa o tempo de cada pergunta: se ela tem 20 segundos, acertar com 10 vale 75%. Se a pessoa trocar a resposta, vale o tempo da última.</li>
+                    <li>Quando há mais de uma certa, só pontua quem marcar todas as certas e nenhuma errada.</li>
                     <li>No empate, ganha quem tem mais acertos e, depois, quem foi mais rápido.</li>
                 </ul>
             </article>

@@ -12,7 +12,7 @@ Página: https://4devsbr.com.br/ferramentas/quiz/ (convite: `?sala=CODIGO`)
 - **A resposta certa só vai para o convidado depois que a pergunta fecha** (no ritmo livre, depois que o quiz encerra). O placar também não conta a pergunta aberta, porque a tela costuma estar projetada.
 - Ritmo "todos juntos": tempo por pergunta, sem voltar. Ritmo livre: tempo total, vai e volta, e a pessoa entrega.
 - Trocar a resposta é opção do quiz; vale o tempo da última. Sem troca, no "todos juntos", a pergunta fecha sozinha quando todos os conectados respondem.
-- Rapidez (só no "todos juntos"): de 100% a 50% dos pontos. Mais de uma certa: proporcional, e cada errada marcada anula uma certa.
+- Rapidez (só no "todos juntos"): de 100% a 50% dos pontos. Mais de uma certa: só pontua quem marca todas as certas e nenhuma errada. Pergunta de 0 ponto não soma, mas conta nos acertos (e no desempate).
 - Empate: mais acertos, depois menos tempo.
 - O convidado é reconhecido por um código aleatório, que nunca vai para os outros convidados. Duas abas no mesmo navegador contam como duas pessoas.
 

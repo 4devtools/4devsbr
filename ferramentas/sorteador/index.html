@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-adsense-account" content="ca-pub-5035319374320902">
     <title>Sorteador com Roleta: Nomes, Números, Duplas e Equipes – 4DevsBR</title>
-    <meta name="description" content="Sorteador online grátis com roleta: sorteie nomes de uma lista, números, pares entre duas listas, duplas e equipes equilibradas de 3 ou mais pessoas. Importe a lista, embaralhe, gire e guarde os sorteios.">
+    <meta name="description" content="Sorteador online grátis com roleta: sorteie nomes de uma lista, números, pares entre duas listas, duplas e equipes equilibradas de 3 ou mais pessoas. Abra uma sala com QR Code e os convidados assistem ao vivo.">
     <meta name="keywords" content="sorteador, roleta de nomes, roleta online, sorteio online, sorteador de nomes, sorteador de números, sortear duplas, sortear equipes, sortear grupos, sorteador de times, sorteio de pares, sorteio de lista, dividir grupos">
     <link rel="canonical" href="https://4devsbr.com.br/ferramentas/sorteador/">
     <meta property="og:title" content="Sorteador Online: Nomes, Números, Pares, Duplas e Equipes – 4DevsBR">
@@ -39,6 +39,20 @@
         <div class="abas" id="modos" role="group" aria-label="Tipo de sorteio">
             <button type="button" data-aba="nomes">Lista</button><button type="button" data-aba="numeros">Números</button><button type="button" data-aba="pares">Pares</button><button type="button" data-aba="duplas">Duplas</button><button type="button" data-aba="equipes">Equipes</button>
         </div>
+        <section class="caixa st-sala" id="caixaSala" aria-label="Sala com convidados" hidden>
+            <div id="salaQr" aria-label="QR Code da sala"></div>
+            <div class="st-sala-cod"><span>Assista com o código</span><strong id="salaCod"></strong><a id="salaLink" target="_blank" rel="noopener"></a></div>
+            <div class="st-sala-op">
+                <label class="campo">Nome da sala (opcional)<input type="text" id="salaNome" maxlength="80" placeholder="Festa da firma"></label>
+                <div class="barra"><button type="button" class="tb" id="btnSalaLink">Copiar link</button><button type="button" class="tb" id="btnSalaFechar">Fechar sala</button><b id="salaGente" role="status"></b></div>
+                <p class="st-dica">Os convidados veem a lista, a roleta e o resultado. Deixe esta página aberta.</p>
+                <div class="aviso alerta" id="salaStatus" role="status"></div>
+            </div>
+        </section>
+        <section class="caixa st-g" id="gCaixa" hidden>
+            <div><span>Sala <b id="gCod"></b></span><h2 id="gNome" hidden></h2></div><button type="button" class="tb" id="btnSair">Sair da sala</button>
+            <div class="aviso" id="gStatus" role="status"></div>
+        </section>
         <div class="st-tela">
             <section class="caixa st-form" aria-label="Opções do sorteio">
                 <div id="aba-nomes">
@@ -78,15 +92,26 @@
                 <div class="barra"><label class="campo st-nome">Nome do sorteio (opcional)<input type="text" id="nomeSorteio" maxlength="80" placeholder="Amigo secreto da turma"></label>
                 <label class="campo">Animação<select id="anima"><option value="auto">Automática</option><option value="roleta">Roleta</option><option value="lista">Lista passante</option><option value="nao">Sem animação</option></select></label></div>
                 <div class="aviso erro" id="erro" role="alert"></div>
-                <div class="barra st-ir"><button type="button" class="tb pri grande" id="btnSortear">Sortear</button></div>
+                <div class="barra st-ir"><button type="button" class="tb pri grande" id="btnSortear">Sortear</button><div class="st-forca" aria-hidden="true"><i></i><span></span></div></div>
+                <label class="chk st-op"><input type="checkbox" id="comForca" checked> Barra de força: segure ou clique rápido no botão. Não muda quem ganha.</label>
+                <div class="st-salaIr" id="salaIr"><button type="button" class="tb" id="btnSala">📺 Abrir sala para convidados</button>
+                <form id="formSala"><input type="text" id="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código da sala"><button class="tb">Assistir</button></form></div>
             </section>
             <section class="caixa st-palco" id="palco" aria-label="Resultado">
+                <div id="telaSala" hidden>Assista em <b>4devsbr.com.br/ferramentas/sorteador</b>, código <b id="telaCod"></b> · <span id="telaGente"></span></div>
                 <div id="vez"></div>
                 <div id="maquina" aria-hidden="true" title="Clique para sortear" hidden></div>
+                <div class="st-forca" aria-hidden="true"><i></i><span></span></div>
                 <div id="resultado" aria-live="polite"></div>
                 <div class="barra" id="acoes"><button type="button" class="tb pri" id="btnGirar">Sortear</button><button type="button" class="tb" id="btnPular" hidden>Pular animação</button><button type="button" class="tb com-res" id="btnCopiar" hidden>Copiar</button><button type="button" class="tb com-res" id="btnBaixar" hidden>Baixar .txt</button><button type="button" class="tb" id="btnTela">Tela cheia</button></div>
             </section>
         </div>
+        <section class="caixa st-hist" id="gCaixaSaiu" hidden><h2>Sorteios desta sala</h2><ul class="st-saiu" id="gSaiu"></ul></section>
+        <section class="caixa st-hist" id="caixaSalas" hidden>
+            <h2>Minhas salas</h2>
+            <p class="st-dica">Guardadas só neste navegador, com o que saiu em cada uma.</p>
+            <div id="listaSalas"></div>
+        </section>
         <section class="caixa st-hist" id="caixaHist" hidden>
             <div class="st-cab"><h2>Sorteios guardados</h2><button type="button" class="tb" id="btnLimparHist">Excluir todos</button></div>
             <p class="st-dica">Os últimos 50 ficam neste navegador, com a lista e as opções.</p>
@@ -112,6 +137,23 @@
                 <h2>Roleta e lista passante</h2>
                 <p>Com até 24 itens, o sorteio aparece numa <strong>roleta</strong>. Acima disso as fatias ficam finas demais, e entra a <strong>lista passante</strong>: os nomes correm e param com um no ponteiro, dois antes e dois depois. Em <strong>Animação</strong> você pode fixar uma delas (a roleta vai até 60 itens) ou desligar.</p>
                 <p>Ao sortear vários, há um giro para cada um, até 24; os demais aparecem juntos no fim. Em equipes, duplas e pares, cada giro leva uma pessoa para o seu lugar. <strong>Pular animação</strong> mostra tudo na hora.</p>
+                <h3 id="forca">Barra de força</h3>
+                <p>Dê força ao giro no botão <strong>Sortear</strong> ou na própria roleta:</p>
+                <ul>
+                    <li><strong>Segure e solte:</strong> a barra enche em 2 segundos. Se continuar segurando, ela desce e sobe de novo. O giro começa quando você solta.</li>
+                    <li><strong>Clique rápido:</strong> cada clique enche mais um pouco. O giro começa quando você para de clicar.</li>
+                    <li><strong>Um clique só:</strong> gira com pouca força.</li>
+                    <li><strong>No teclado:</strong> com o botão selecionado, segure ou aperte várias vezes a barra de espaço ou Enter.</li>
+                </ul>
+                <p>Com mais força, a roleta dá mais voltas, gira mais rápido e demora mais para parar: de uns 3 segundos até 9. <strong>A força não muda quem ganha.</strong> Ela só mexe na animação; o resultado é escolhido por acaso, com a mesma chance para todos. Para usar o clique simples, desmarque <strong>Barra de força</strong>.</p>
+                <h3 id="sala">Sala com convidados</h3>
+                <p>Em <strong>Abrir sala para convidados</strong>, a página mostra um QR Code, um código de 5 caracteres e um link. Quem entra assiste ao sorteio no próprio aparelho, sem cadastro:</p>
+                <ul>
+                    <li>Vê a lista, a barra enchendo, a mesma roleta girando e o mesmo ganhador. Só o organizador sorteia.</li>
+                    <li>Quem chega depois vê os sorteios já feitos naquela sala.</li>
+                    <li>Em <strong>Minhas salas</strong> você revê o que saiu e abre a sala de novo, com o mesmo código.</li>
+                </ul>
+                <p>O sorteio acontece no aparelho do organizador, que transmite para os outros. Por isso a página dele precisa ficar aberta, e a roleta pode parar com uma pequena diferença de tempo entre os aparelhos, conforme a internet.</p>
                 <h3>Preparar a lista</h3>
                 <ul>
                     <li><strong>Importar:</strong> abre um arquivo .txt ou .csv. Também dá para arrastar o arquivo para dentro do campo.</li>
@@ -122,13 +164,16 @@
             <article class="article">
                 <h2>O sorteio é justo?</h2>
                 <p>Sim. O sorteio usa o gerador de números aleatórios de segurança do navegador (o mesmo usado em criptografia), e a conta elimina a pequena vantagem que os primeiros itens teriam numa divisão simples. Todos os resultados têm a mesma chance.</p>
-                <p>A animação é só visual: o resultado já está sorteado e guardado quando a roleta começa a girar.</p>
+                <p>A animação é só visual: o resultado já está sorteado e guardado quando a roleta começa a girar. A <a href="#forca">barra de força</a> também: a medida dela só chega à animação, nunca ao sorteio.</p>
             </article>
             <article class="article">
                 <h2>Perguntas frequentes</h2>
                 <p><strong>Um nome repetido na lista tem mais chance?</strong><br>Sim. Cada item é uma chance. Escreva o nome duas vezes para dobrar a chance de uma pessoa.</p>
+                <p><strong>Dá para treinar a força e escolher quem ganha?</strong><br>Não. Soltar a barra no mesmo ponto dá resultados diferentes a cada vez, porque a roleta é levada até o nome que já foi sorteado, com mais ou menos voltas.</p>
                 <p><strong>O que acontece se a conta das equipes não fechar?</strong><br>Quem sobra é distribuído entre as equipes. Com 11 pessoas em equipes de 3, saem duas equipes com 4 e uma com 3.</p>
-                <p><strong>Os nomes são enviados para algum servidor?</strong><br>Não. A lista e os últimos 50 sorteios ficam guardados só no seu navegador, até você excluir ou limpar os dados dele. Abra um sorteio guardado para copiar o resultado ou usar a mesma lista de novo.</p>
+                <p><strong>Os nomes são enviados para algum servidor?</strong><br>Não. Sem sala, nada sai do seu aparelho. Com uma <a href="#sala">sala</a> aberta, a lista e os resultados vão do seu aparelho para os dos convidados; um serviço externo (PeerJS) só ajuda os aparelhos a se encontrarem. A lista, as salas e os últimos 50 sorteios ficam guardados só no seu navegador, até você excluir ou limpar os dados dele. Abra um sorteio guardado para copiar o resultado ou usar a mesma lista de novo.</p>
+                <p><strong>Quantas pessoas podem assistir?</strong><br>A sala aceita até 200 aparelhos. Acima de umas 50 pessoas, use um computador como organizador. Com listas de milhares de nomes, os convidados recebem só o resultado, sem a animação.</p>
+                <p><strong>Um convidado não consegue entrar. O que fazer?</strong><br>Algumas redes de empresas e escolas bloqueiam conexões diretas. Tente pela rede do celular.</p>
                 <p><strong>Serve para promoções oficiais?</strong><br>Sorteios comerciais com prêmio têm regras próprias e podem exigir autorização. A ferramenta é indicada para aulas, equipes, rifas entre amigos e brincadeiras.</p>
             </article>
         </div>
@@ -148,6 +193,8 @@
     </footer>
     <script src="/js/ferramenta.js"></script>
     <script src="maquina.js"></script>
+    <script src="sala.js"></script>
+    <script src="forca.js"></script>
     <script src="sorteador.js"></script>
     <script src="/js/ads.js"></script>
     <script src="/js/cookies.js"></script>

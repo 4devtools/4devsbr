@@ -2,7 +2,7 @@
  * Animações do sorteador: roleta e lista passante. Só desenham: quem ganha já vem decidido.
  *
  * conj = { n, get(i) }: os itens que ainda participam, na ordem da lista.
- * SorteioMaquina(el) -> { parado(conj, tipo), girar(conj, i, tipo, ms) -> Promise, pular(), limpar() }
+ * SorteioMaquina(el) -> { parado(conj, tipo), girar(conj, i, tipo, ms, sobra, impulso) -> Promise, pular(), limpar() }
  * tipo: "roleta" | "lista"
  */
 (function (root) {
@@ -73,10 +73,11 @@
             montar(conj, tipo)(tipo === "roleta" ? -Math.PI / conj.n : Math.min(2, Math.floor((conj.n - 1) / 2)), false);
         }
         // Gira até o item i parar no ponteiro. sobra (0 a 1): em que ponto da fatia o ponteiro para.
-        function girar(conj, i, tipo, ms, sobra) {
+        // impulso: 1 é o giro normal; acima disso, mais voltas no mesmo tempo.
+        function girar(conj, i, tipo, ms, sobra, impulso) {
             var des = montar(conj, tipo), de, ate, ini = performance.now();
-            if (tipo === "roleta") { ate = -(i + 0.12 + 0.76 * sobra) * VOLTA / conj.n; de = ate - VOLTA * Math.max(2, Math.round(ms / 800)); }
-            else { ate = i; de = i - Math.max(10, Math.round(ms / 85)); }
+            if (tipo === "roleta") { ate = -(i + 0.12 + 0.76 * sobra) * VOLTA / conj.n; de = ate - VOLTA * Math.max(2, Math.round(ms / 800 * impulso)); }
+            else { ate = i; de = i - Math.max(10, Math.round(ms / 85 * impulso)); }
             atual = null;
             return new Promise(function (ok) {
                 fim = function () { cancelAnimationFrame(quadro); fim = null; des(ate, true); el.classList.add("parou"); ok(); };

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-5035319374320902">
+    <title>Quiz ao Vivo Grátis e sem Cadastro, com Sala e QR Code – 4DevsBR</title>
+    <meta name="description" content="Crie um quiz ao vivo sem cadastro: escreva as perguntas, abra a sala, divulgue o código ou o QR Code e veja o placar. Várias alternativas, mais de uma certa ou sim e não. Grátis, em português.">
+    <meta name="keywords" content="quiz online, criar quiz, quiz ao vivo, quiz sem cadastro, quiz grátis, gerador de quiz, quiz para sala de aula, quiz com qr code, jogo de perguntas, perguntas e respostas">
+    <link rel="canonical" href="https://4devsbr.com.br/ferramentas/quiz/">
+    <meta property="og:title" content="Quiz ao Vivo Grátis e sem Cadastro, com Sala e QR Code – 4DevsBR">
+    <meta property="og:description" content="Escreva as perguntas, mostre o QR Code e veja quem acerta mais e mais rápido. Sem cadastro.">
+    <meta property="og:url" content="https://4devsbr.com.br/ferramentas/quiz/">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="/ferramentas/jsonformatter/jsonformatter/img/favicon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/ferramenta.css">
+    <link rel="stylesheet" href="quiz.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5035319374320902" crossorigin="anonymous"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap">
+            <a class="brand" href="/">4Devs<span>BR</span></a>
+            <nav>
+                <a href="/ferramentas/">Ferramentas</a>
+                <a href="/musica/">Música e Áudio</a>
+                <a href="/jogos/">Jogos</a>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="fx">
+        <h1>Quiz ao vivo</h1>
+        <p class="sub">Escreva as perguntas, mostre o código e veja o placar. Ninguém precisa de cadastro.</p>
+
+        <div id="telaInicio">
+            <div class="qz-ini">
+                <form class="caixa" id="formEntrar">
+                    <h2>Participar</h2>
+                    <label class="campo" for="codigo">Código da sala</label>
+                    <input type="text" id="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC23">
+                    <button class="tb pri grande">Entrar</button>
+                </form>
+                <div class="caixa">
+                    <h2>Criar</h2>
+                    <p class="qz-dica">Escreva o quiz, abra a sala e controle o tempo daqui.</p>
+                    <div class="barra"><button type="button" class="tb pri grande" id="btnNovo">Criar quiz</button><button type="button" class="tb" id="btnImportar">Abrir arquivo</button><input type="file" id="arquivo" accept=".json,application/json" hidden></div>
+                </div>
+            </div>
+            <section class="caixa qz-salas" id="meusQuizzes" hidden><h2>Meus quizzes</h2><ul id="listaQuizzes"></ul></section>
+            <section class="caixa qz-salas" id="minhasSalas" hidden><h2>Minhas salas</h2><ul id="listaSalas"></ul></section>
+        </div>
+
+        <div id="telaEditor" hidden>
+            <div class="qz-topo"><button type="button" class="tb" id="btnInicio">← Voltar</button><input type="text" id="qTitulo" maxlength="100" placeholder="Título do quiz" aria-label="Título do quiz"></div>
+            <div class="caixa qz-regras">
+                <label class="chk"><input type="radio" name="ritmo" value="junto"> Todos juntos, uma pergunta por vez</label>
+                <label class="chk"><input type="radio" name="ritmo" value="livre"> Cada um no seu ritmo, pode ir e voltar</label>
+                <label class="chk"><input type="checkbox" id="qTrocar"> Pode trocar a resposta</label>
+                <label class="chk" id="cRapidez"><input type="checkbox" id="qRapidez"> Rapidez vale pontos</label>
+                <label class="campo" id="cTotal">Tempo total<select id="qTotal"><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="0">Sem limite</option></select></label>
+            </div>
+            <ol id="perguntas"></ol>
+            <div class="barra" id="incluir"><button type="button" class="tb" data-novo="uma">+ Uma certa</button><button type="button" class="tb" data-novo="varias">+ Mais de uma certa</button><button type="button" class="tb" data-novo="sn">+ Sim ou não</button></div>
+            <div class="aviso erro" id="faltas" role="alert"></div>
+            <div class="barra qz-pe"><button type="button" class="tb pri grande" id="btnSala">Abrir sala</button><button type="button" class="tb" id="btnBaixar">Baixar arquivo</button><span class="fim" id="qConta"></span></div>
+        </div>
+
+        <div id="telaSala" hidden>
+            <div class="qz-stopo"><div><h2 id="salaTitulo"></h2><small id="salaOnde"></small></div><div class="qz-tempo" id="tempo" role="timer"></div></div>
+            <div class="qz-barra" id="barraS" hidden><i></i></div>
+            <div class="qz-sala">
+                <div>
+                    <div id="palco"></div>
+                    <div class="barra qz-ctl"><button type="button" class="tb pri grande" id="btnAvancar"></button><button type="button" class="tb" id="btnMais" hidden></button><button type="button" class="tb" id="btnCsv" hidden>Baixar resultado</button><button type="button" class="tb" id="btnTela">Tela cheia</button><button type="button" class="tb" id="btnFechar">Fechar sala</button><span class="fim" id="nums" role="status"></span></div>
+                </div>
+                <aside>
+                    <div class="caixa qz-convite"><div id="qr" aria-label="QR Code da sala"></div><div>Entre com o código</div><strong id="codSala"></strong><a id="linkSala" target="_blank" rel="noopener"></a><button type="button" class="tb" id="btnLink">Copiar link</button><div class="aviso alerta" id="salaStatus" role="status"></div></div>
+                    <div class="caixa"><h2 id="tGente"></h2><ul id="placar"></ul></div>
+                </aside>
+            </div>
+        </div>
+
+        <div id="telaConvidado" hidden>
+            <div class="caixa">
+                <div class="qz-pt"><span>Sala <b id="codEntrou"></b> <span id="euG"></span></span><b id="tempoG" role="timer"></b></div>
+                <div class="qz-barra" id="barraG" hidden><i></i></div>
+                <div class="aviso" id="msgG" role="status"></div>
+                <form id="formEu">
+                    <label class="campo">Seu nome ou apelido<input type="text" id="meuNome" maxlength="20" autocomplete="nickname"></label>
+                    <fieldset class="qz-caras"><legend>Escolha uma carinha</legend><div id="caras"></div></fieldset>
+                    <button class="tb pri grande">Entrar no quiz</button>
+                </form>
+                <div id="jogo" hidden></div>
+            </div>
+            <p><button type="button" class="tb" id="btnSair">Sair da sala</button></p>
+        </div>
+        <div class="ad-box">
+            <small>Publicidade</small>
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5035319374320902" data-slot-name="meio" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>
+
+        <div class="fx-texto">
+            <article class="article">
+                <h2>Como funciona</h2>
+                <ol>
+                    <li><strong>Crie o quiz.</strong> Cada pergunta pode ter de 2 a 6 alternativas, com uma ou mais certas, ou ser de sim ou não. Ele fica guardado no seu navegador.</li>
+                    <li><strong>Abra a sala</strong> e divulgue o QR Code, o código de 5 caracteres ou o link. Cada convidado escreve o nome e escolhe uma carinha.</li>
+                    <li><strong>Comece.</strong> Você controla o tempo: pode dar mais, encerrar antes e passar para a próxima.</li>
+                    <li>No fim, todos veem a classificação e as respostas certas. Você pode <strong>baixar o resultado</strong> em CSV, com o que cada um respondeu.</li>
+                </ol>
+            </article>
+            <article class="article">
+                <h2>Os dois ritmos</h2>
+                <ul>
+                    <li><strong>Todos juntos:</strong> a mesma pergunta para todos, com tempo próprio. Depois de cada uma aparecem a resposta certa e o placar. Não dá para voltar a uma pergunta que já fechou.</li>
+                    <li><strong>Cada um no seu ritmo:</strong> todas as perguntas ficam abertas, com um tempo total. A pessoa vai e volta como quiser e entrega quando terminar. Serve para prova e exercício.</li>
+                </ul>
+                <p>Nos dois, você decide se a resposta pode ser trocada antes de o tempo acabar.</p>
+            </article>
+            <article class="article">
+                <h2>Como são contados os pontos</h2>
+                <ul>
+                    <li>Você define quanto vale cada pergunta. Errar não tira pontos.</li>
+                    <li>Com <strong>Rapidez vale pontos</strong>, quem acerta na hora leva o valor inteiro, e quem acerta no último segundo leva a metade. Se a pessoa trocar a resposta, vale o tempo da última.</li>
+                    <li>Quando há mais de uma certa, os pontos são proporcionais: marcar uma de duas vale a metade. Cada errada marcada anula uma certa.</li>
+                    <li>No empate, ganha quem tem mais acertos e, depois, quem foi mais rápido.</li>
+                </ul>
+            </article>
+            <article class="article">
+                <h2>Perguntas frequentes</h2>
+                <p><strong>Precisa de cadastro ou aplicativo?</strong><br>Não, nem para criar nem para participar.</p>
+                <p><strong>Onde ficam os dados?</strong><br>No navegador de quem criou o quiz. As respostas vão direto de um aparelho para o outro; um serviço externo (PeerJS) só ajuda os aparelhos a se encontrarem. Por isso <strong>o anfitrião precisa deixar a página aberta</strong> durante o quiz. Se ela for recarregada, a sala volta de onde parou.</p>
+                <p><strong>Como uso o quiz em outro computador?</strong><br>Clique em <strong>Baixar arquivo</strong> no editor e, no outro computador, em <strong>Abrir arquivo</strong>.</p>
+                <p><strong>Caiu a conexão de um convidado. E agora?</strong><br>A página tenta voltar sozinha, e os pontos continuam lá.</p>
+                <p><strong>Alguém não consegue entrar. O que fazer?</strong><br>Algumas redes de empresas e escolas bloqueiam conexões diretas. Tente pela rede do celular.</p>
+                <p><strong>Quantas pessoas cabem?</strong><br>A sala aceita até 200 aparelhos. Acima de umas 50 pessoas, use um computador como anfitrião.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div>&copy; 2026 4DevsBR. Ferramentas, música e jogos no navegador.</div>
+            <div>
+                <a href="/contact.html#sobre">Sobre</a>
+                <a href="/contact.html">Contato</a>
+                <a href="/policy.html">Política de Privacidade</a>
+                <a href="/cookies.html">Cookies</a>
+                <a href="/termos.html">Termos de Uso</a>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/ferramenta.js"></script>
+    <script src="/js/lib/qrcode.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="regras.js"></script>
+    <script src="sala.js"></script>
+    <script src="quiz.js"></script>
+    <script src="/js/ads.js"></script>
+    <script src="/js/cookies.js"></script>
+</body>
+</html>

@@ -2,7 +2,8 @@
  * Barra de força do sorteio. Só mede o gesto: devolve um número de 0 a 1, usado na duração e nas voltas da animação.
  * O resultado do sorteio não recebe esse número (sorteador.js).
  *
- * SorteioForca({ botoes, barras, vale() -> bool, comecar() -> bool, soltar(forca) }) -> { zerar() }
+ * SorteioForca({ botoes, barras, vale() -> bool, comecar() -> bool, soltar(forca), mudou(forca) }) -> { zerar(), mostrar(forca) }
+ * mudou: a cada quadro, para a sala; mostrar: só desenha a barra (tela do convidado).
  * - Segurar (mouse, toque, Espaço ou Enter): enche em 2 s, depois desce e sobe. Dispara ao soltar.
  * - Cliques rápidos: cada um soma; a barra escorre devagar. Dispara 0,9 s depois do último.
  */
@@ -21,8 +22,14 @@
         }
         function zerar() {
             cancelAnimationFrame(quadro); quadro = 0; f = 0; sobe = true; apertado = null;
-            document.body.classList.remove("st-carrega"); pinta("Segure ou clique rápido para dar força");
+            document.body.classList.remove("st-carrega"); pinta(o.parada());
         }
+        // tela do convidado: a força vem do organizador
+        function mostrar(v) {
+            if (!(v > 0)) { zerar(); return; }
+            f = Math.min(1, v); document.body.classList.add("st-carrega"); document.body.style.setProperty("--forca", f.toFixed(2)); pinta();
+        }
+        function desiste() { zerar(); o.mudou(0); }
         function passo(t) {
             var d = Math.min(100, t - antes); antes = t;
             if (apertado !== null) {
@@ -31,7 +38,7 @@
                 if (t - solto > ESPERA) { dispara(); return; }
                 f = Math.max(0.05, f - d * 0.00009);
             }
-            document.body.style.setProperty("--forca", f.toFixed(2)); pinta();
+            document.body.style.setProperty("--forca", f.toFixed(2)); pinta(); o.mudou(f);
             quadro = requestAnimationFrame(passo);
         }
         function dispara() {
@@ -70,10 +77,10 @@
         });
         root.addEventListener("pointerup", function (e) { ultimoGesto = performance.now(); larga("p" + e.pointerId); });
         // rolagem com o dedo, troca de janela: desiste sem sortear
-        root.addEventListener("pointercancel", function (e) { if (apertado === "p" + e.pointerId) zerar(); });
-        root.addEventListener("blur", function () { if (apertado !== null) zerar(); });
-        document.addEventListener("visibilitychange", function () { if (document.hidden && quadro) zerar(); });
+        root.addEventListener("pointercancel", function (e) { if (apertado === "p" + e.pointerId) desiste(); });
+        root.addEventListener("blur", function () { if (apertado !== null) desiste(); });
+        document.addEventListener("visibilitychange", function () { if (document.hidden && quadro) desiste(); });
         zerar();
-        return { zerar: zerar };
+        return { zerar: zerar, mostrar: mostrar };
     };
 })(window);

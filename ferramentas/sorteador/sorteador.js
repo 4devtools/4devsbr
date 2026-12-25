@@ -64,8 +64,8 @@
     var api = { sortear: sortear, embaralhar: embaralhar, nomes: nomes, numeros: numeros, pares: pares, duplas: duplas, equipes: equipes };
     if (typeof document === "undefined") { module.exports = api; return; }
 
-    var F = root.Fer, $ = F.$, ultimo = null, modo = "nomes", rodando = false, pulou = false, M = root.SorteioMaquina($("maquina"));
-    var MAX_RODA = 60, AUTO_RODA = 24, MAX_GIROS = 24, MAX_HIST = 50;
+    var F = root.Fer, $ = F.$, ultimo = null, modo = "nomes", rodando = false, pulou = false, convidado = false, sala = null, noPalco = null, M = root.SorteioMaquina($("maquina"));
+    var MAX_RODA = 60, AUTO_RODA = 24, MAX_GIROS = 24, MAX_HIST = 50, MAX_SALAS = 50, GUARDA = "sorteador-sala-";
     var CAMPOS = ["txtNomes", "qtdNomes", "repNomes", "tirar", "numMin", "numMax", "numQtd", "numRep", "numOrd", "txtA", "txtB", "txtDuplas", "sobra", "txtEquipes", "eqPor", "eqNum", "txtCabecas", "sep", "sepOutro", "anima", "nomeSorteio", "comForca"];
     var DO_MODO = { nomes: ["txtNomes", "qtdNomes", "repNomes", "tirar"], numeros: ["numMin", "numMax", "numQtd", "numRep", "numOrd"], pares: ["txtA", "txtB"], duplas: ["txtDuplas", "sobra"], equipes: ["txtEquipes", "eqPor", "eqNum", "txtCabecas"] };
     var est = F.ler("sorteador-estado", {}) || {}, hist = F.ler("sorteador-historico", []) || [];
@@ -155,12 +155,13 @@
         var h = "";
         if (r.itens) h = '<ol class="st-itens' + (r.num ? " num" : "") + (r.itens.length === 1 ? " um" : "") + '">' + r.itens.map(function (x) { return "<li>" + F.esc(x) + "</li>"; }).join("") + "</ol>";
         if (r.pares) h = '<ul class="st-pares">' + r.pares.map(function (p) { return "<li><span>" + F.esc(p[0]) + '</span><i aria-hidden="true">↔</i><span>' + F.esc(p[1]) + "</span></li>"; }).join("") + "</ul>";
-        if (r.grupos) h = '<div class="st-grupos">' + r.grupos.map(function (g, i) { return "<section><h3>" + r.nome + " " + (i + 1) + "</h3><ul>" + g.map(function (x) { return "<li>" + F.esc(x) + "</li>"; }).join("") + "</ul></section>"; }).join("") + "</div>";
+        if (r.grupos) h = '<div class="st-grupos">' + r.grupos.map(function (g, i) { return "<section><h3>" + F.esc(r.nome) + " " + (i + 1) + "</h3><ul>" + g.map(function (x) { return "<li>" + F.esc(x) + "</li>"; }).join("") + "</ul></section>"; }).join("") + "</div>";
+        if (r.x) h = '<pre class="st-x">' + F.esc(r.x) + "</pre>"; // resultado enorme, na tela do convidado
         if (r.sobra && r.sobra.length) h += '<p class="aviso alerta">Ficou de fora: ' + r.sobra.map(F.esc).join(", ") + "</p>";
         return h;
     }
     function texto(r) {
-        var t = "";
+        var t = r.x || "";
         if (r.itens) t = r.itens.join(r.num ? ", " : "\n");
         if (r.pares) t = r.pares.map(function (p) { return p.join(" ↔ "); }).join("\n");
         if (r.grupos) t = r.grupos.map(function (g, i) { return r.nome + " " + (i + 1) + ":\n" + g.map(function (x) { return "- " + x; }).join("\n"); }).join("\n\n");
@@ -169,8 +170,8 @@
     }
 
     // ------------------------------------------------------------ guardar os sorteios
-    function guardar(r, antes) {
-        var n = { q: Date.now(), t: r.titulo, x: texto(r).slice(0, 100000), nome: $("nomeSorteio").value.trim(), modo: modo };
+    function guardar(r, antes, q) {
+        var n = { q: q, t: r.titulo, x: texto(r).slice(0, 100000), nome: $("nomeSorteio").value.trim(), modo: modo };
         if (JSON.stringify(antes).length < 60000) n.est = antes; // com lista muito grande, guarda só o resultado
         hist.unshift(n);
         gravarHist();
@@ -218,18 +219,25 @@
         if (a === "auto" && matchMedia("(prefers-reduced-motion:reduce)").matches) return "";
         return a === "lista" || n > (a === "roleta" ? MAX_RODA : AUTO_RODA) ? "lista" : "roleta";
     }
+    // quem participa agora: { l: [itens] }, { f: [de, até] } ou null
+    function participam() {
+        if (modo === "numeros") { var a = inteiro("numMin"), b = inteiro("numMax"); return isNaN(a) || isNaN(b) ? null : { f: [Math.min(a, b), Math.max(a, b)] }; }
+        return { l: lista({ nomes: "txtNomes", pares: "txtB", duplas: "txtDuplas", equipes: "txtEquipes" }[modo]) };
+    }
+    function conjDe(p) { return !p ? null : p.f ? conjFaixa(p.f[0], p.f[1], []) : conjLista(p.l); }
     // o que aparece antes de sortear
     function previa() {
-        if (rodando) return;
-        var c = null, a = inteiro("numMin"), b = inteiro("numMax");
-        if (modo === "numeros") { if (!isNaN(a) && !isNaN(b)) c = conjFaixa(Math.min(a, b), Math.max(a, b), []); }
-        else c = conjLista(lista({ nomes: "txtNomes", pares: "txtB", duplas: "txtDuplas", equipes: "txtEquipes" }[modo]));
-        var t = c && c.n ? tipoPara(c.n) : "";
+        if (rodando || convidado) return;
+        mostrarPrevia(conjDe(participam()));
+        noPalco = null; avisarSala();
+    }
+    function mostrarPrevia(c, tipo) {
+        var t = c && c.n ? tipo === undefined ? tipoPara(c.n) : tipo : "";
         ultimo = null; $("palco").classList.remove("varios");
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
         if (t) M.parado(c, t); else M.limpar();
         $("vez").textContent = "";
-        $("resultado").innerHTML = t ? "" : '<p class="st-vazio">' + (c && c.n ? "O resultado aparece aqui." : modo === "pares" ? "Preencha as duas listas para montar a roleta." : "Digite ou importe a lista para montar a roleta.") + "</p>";
+        $("resultado").innerHTML = t ? "" : '<p class="st-vazio">' + (convidado ? "O sorteio aparece aqui." : c && c.n ? "O resultado aparece aqui." : modo === "pares" ? "Preencha as duas listas para montar a roleta." : "Digite ou importe a lista para montar a roleta.") + "</p>";
     }
     // Um giro por sorteado: { rot, conj, i, parcial }
     function giros(r) {
@@ -258,27 +266,28 @@
     }
     function esperar(ms) { return new Promise(function (ok) { var t = setTimeout(ok, ms); solta = function () { clearTimeout(t); ok(); }; }); }
     var solta = null;
+    function pular() { pulou = true; M.pular(); if (solta) solta(); }
 
     // forca (0 a 1, ou null): muda só a duração e as voltas. O resultado, r, já está decidido.
-    async function animar(r, tipo, forca) {
+    async function animar(r, tipo, forca, sobras) {
         var g = giros(r), n = g.length, ms = n === 1 ? 5000 : Math.max(900, Math.min(3500, 24000 / n)), impulso = 1;
         if (forca !== null) { impulso = 0.7 + 0.6 * forca; ms = n === 1 ? 2500 + 6500 * forca : ms * (0.7 + 0.5 * forca); }
         $("palco").classList.toggle("varios", n > 1);
         for (var k = 0; k < n && !pulou; k++) {
             $("vez").textContent = g[k].rot;
-            await M.girar(g[k].conj, g[k].i, tipo, ms, sortear(1000) / 1000, impulso);
+            await M.girar(g[k].conj, g[k].i, tipo, ms, sobras[k], impulso);
             if (n > 1) $("resultado").innerHTML = html(g[k].parcial);
             if (!pulou) await esperar(n === 1 ? 500 : Math.min(900, ms * 0.35));
         }
     }
 
-    function mostrar(r) {
+    function mostrar(r, nome, q) {
         ultimo = r;
         var soUm = r.itens && r.itens.length === 1;
         // com um sorteado a roleta fica parada nele; com vários, o resultado ocupa o espaço
         if (!soUm) M.limpar();
         $("vez").textContent = "";
-        $("resultado").innerHTML = "<h2>" + F.esc($("nomeSorteio").value.trim() || r.titulo) + "</h2>" + html(r) + '<p class="st-quando">Sorteado em ' + new Date().toLocaleString("pt-BR") + "</p>";
+        $("resultado").innerHTML = "<h2>" + F.esc(nome || r.titulo) + "</h2>" + html(r) + '<p class="st-quando">Sorteado em ' + new Date(q).toLocaleString("pt-BR") + "</p>";
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = false; });
         if (!document.fullscreenElement && $("acoes").getBoundingClientRect().bottom > innerHeight) $("acoes").scrollIntoView({ block: "end" });
     }
@@ -289,13 +298,13 @@
     }
     // mostra o erro da lista ou das opções; devolve false se não dá para sortear
     function conferir() {
-        if (rodando) return false;
+        if (rodando || convidado) return false;
         try { fazer(); $("erro").textContent = ""; return true; }
         catch (e) { if (typeof e !== "string") throw e; if (document.fullscreenElement) document.exitFullscreen(); $("erro").textContent = e; $("erro").scrollIntoView({ block: "nearest" }); return false; }
     }
     function temForca() {
         var a = inteiro("numMin"), b = inteiro("numMax");
-        return !rodando && $("comForca").checked && !!tipoPara(modo === "numeros" ? Math.abs(b - a) + 1 : 2);
+        return !rodando && !convidado && $("comForca").checked && !!tipoPara(modo === "numeros" ? Math.abs(b - a) + 1 : 2);
     }
     async function sortearAgora(forca) {
         if (rodando) return;
@@ -306,16 +315,21 @@
         salvar();
         DO_MODO[modo].concat("sep", "sepOutro").forEach(function (c) { var e = $(c); antes[c] = e.type === "checkbox" ? e.checked : e.value; });
         // guarda já: se a página for fechada no meio do giro, o resultado não se perde
-        guardar(r, antes);
+        var q = Date.now(), nome = $("nomeSorteio").value.trim(), sobras = [];
+        for (var k = 0; k < MAX_GIROS; k++) sobras.push(sortear(1000) / 1000);
+        guardar(r, antes, q);
         var tipo = tipoPara(r.faixa ? r.faixa[1] - r.faixa[0] + 1 : r.base.length);
+        noPalco = pacote(r, tipo, forca, sobras, q, nome);
         document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
         $("resultado").innerHTML = ""; pulou = false;
         travar(true);
+        if (sala) { registrar(q, nome, r); sala.enviar(Object.assign({ t: "giro" }, noPalco)); }
         var c = $("palco").getBoundingClientRect();
         if (c.bottom > innerHeight + 80 || c.top < 0) $("palco").scrollIntoView({ block: c.height > innerHeight ? "start" : "center" });
-        try { if (tipo) await animar(r, tipo, forca); else M.limpar(); }
+        try { if (tipo) await animar(r, tipo, forca, sobras); else M.limpar(); }
         finally { travar(false); barra.zerar(); }
-        mostrar(r);
+        mostrar(r, nome, q);
+        if (sala) sala.enviar(estadoSala());
         if (modo === "nomes" && $("tirar").checked) {
             // tira uma ocorrência de cada sorteado, para o próximo sorteio
             var l = lista("txtNomes");
@@ -347,10 +361,11 @@
     }); });
 
     var mudarAba = F.abas($("modos"), function (n) { modo = n; $("erro").textContent = ""; $("caixaSep").hidden = n === "numeros"; salvar(); previa(); });
-    var barra = root.SorteioForca({ botoes: ["btnSortear", "btnGirar", "maquina"].map($), barras: Array.from(document.querySelectorAll(".st-forca")), vale: temForca, comecar: conferir, soltar: sortearAgora });
+    var barra = root.SorteioForca({ botoes: ["btnSortear", "btnGirar", "maquina"].map($), barras: Array.from(document.querySelectorAll(".st-forca")), vale: temForca, comecar: conferir, soltar: sortearAgora, mudou: mandarForca,
+        parada: function () { return convidado ? "Força do giro" : "Segure ou clique rápido para dar força"; } });
     function mostrarBarra() { document.querySelectorAll(".st-forca").forEach(function (b) { b.hidden = !$("comForca").checked || !tipoPara(2); }); }
     $("comForca").addEventListener("input", mostrarBarra); $("anima").addEventListener("input", mostrarBarra); mostrarBarra();
-    $("btnPular").addEventListener("click", function () { pulou = true; M.pular(); if (solta) solta(); });
+    $("btnPular").addEventListener("click", function () { pular(); if (sala) sala.enviar({ t: "pula" }); });
     $("btnCopiar").addEventListener("click", function () { F.copiar(texto(ultimo)); });
     $("btnBaixar").addEventListener("click", function () { F.baixar("\ufeff" + texto(ultimo).replace(/\n/g, "\r\n"), "sorteio.txt"); });
     $("btnTela").addEventListener("click", function () { var p = $("palco"); if (document.fullscreenElement) document.exitFullscreen(); else if (p.requestFullscreen) p.requestFullscreen(); });
@@ -358,5 +373,155 @@
     CAMPOS.forEach(function (c) { $(c).addEventListener("input", function () { $("sepOutro").hidden = $("sep").value !== "outro"; contar(); salvar(); if (c !== "nomeSorteio") previa(); }); });
     document.querySelectorAll("[data-limpar]").forEach(function (b) { b.addEventListener("click", function () { b.dataset.limpar.split(" ").forEach(function (i) { $(i).value = ""; }); contar(); salvar(); previa(); }); });
     mudarAba(["nomes", "numeros", "pares", "duplas", "equipes"].indexOf(est.modo) >= 0 ? est.modo : "nomes");
-    contar(); desenharHist();
+    contar(); desenharHist(); desenharSalas();
+
+    // ------------------------------------------------------------ sala: organizador
+    // Os convidados recebem o sorteio pronto (quem ganhou, força, ponto de parada) e repetem a mesma animação.
+    var S = null, tLista = 0, tForca = 0;
+    function guardarSala() {
+        F.gravar(GUARDA + S.cod, S);
+        salas().slice(MAX_SALAS).forEach(function (s) { if (s.cod !== S.cod) localStorage.removeItem(GUARDA + s.cod); });
+    }
+    function registrar(q, nome, r) {
+        S.sorteios.unshift({ q: q, nome: nome, t: r.titulo, x: texto(r).slice(0, 4000) });
+        S.sorteios = S.sorteios.slice(0, MAX_HIST); S.quando = q; guardarSala(); desenharSalas();
+    }
+    // Lista grande demais vai sem a animação; resultado grande demais vai só como texto.
+    function pacote(r, tipo, forca, sobras, q, nome) {
+        var c = r;
+        if (r.base && JSON.stringify(r.base).length > 60000) { c = Object.assign({}, r, { base: null }); tipo = ""; }
+        if (JSON.stringify(c).length > 150000) { c = { titulo: r.titulo, x: texto(r).slice(0, 60000) }; tipo = ""; }
+        return { q: q, nome: nome, r: c, tipo: tipo, forca: forca, sobras: sobras };
+    }
+    function estadoSala() {
+        var p = participam(), c = conjDe(p), n = c ? c.n : 0;
+        if (p && p.l && JSON.stringify(p.l).length > 60000) p = null;
+        return { t: "estado", nome: S.nome, n: n, lista: p, tipo: n ? tipoPara(n) : "", girando: rodando, palco: rodando ? null : noPalco,
+            sorteios: S.sorteios.slice(rodando ? 1 : 0) }; // quem chega no meio do giro não vê o resultado antes
+    }
+    function avisarSala() { if (!sala) return; clearTimeout(tLista); tLista = setTimeout(function () { if (sala && !rodando) sala.enviar(estadoSala()); }, 400); }
+    function mandarForca(f) { var t = Date.now(); if (!sala || (f && t - tForca < 90)) return; tForca = t; sala.enviar({ t: "forca", f: f }); }
+    function linkSala() { return location.origin + location.pathname + "?sala=" + S.cod; }
+    function desenharSala() {
+        var q = root.qrcode(0, "M"); q.addData(linkSala()); q.make();
+        $("salaQr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+        $("salaCod").textContent = $("telaCod").textContent = S.cod; $("salaLink").href = linkSala(); $("salaLink").textContent = linkSala().replace(/^https?:\/\//, "");
+        history.replaceState(null, "", "?dono=" + S.cod); // recarregar volta para esta sala
+    }
+    function gente(n) { $("salaGente").textContent = $("telaGente").textContent = n + (n === 1 ? " pessoa assistindo" : " pessoas assistindo"); }
+    async function abrirSala(s) {
+        if (sala || convidado || $("btnSala").disabled) return;
+        $("btnSala").disabled = true;
+        try { await root.SorteioSala.carregar(); } catch (e) { F.toast(String(e)); return; } finally { $("btnSala").disabled = false; }
+        var nova = !s;
+        S = s || { cod: root.SorteioSala.codigo(), nome: "", quando: Date.now(), sorteios: [] };
+        $("salaNome").value = S.nome; $("caixaSala").hidden = $("telaSala").hidden = false; $("salaIr").hidden = true;
+        guardarSala(); desenharSala(); desenharSalas(); gente(0);
+        sala = root.SorteioSala.abrir(S.cod, nova, {
+            estado: estadoSala, gente: gente, status: function (t) { $("salaStatus").textContent = t; },
+            trocar: function () { localStorage.removeItem(GUARDA + S.cod); S.cod = root.SorteioSala.codigo(); guardarSala(); desenharSala(); desenharSalas(); return S.cod; }
+        });
+        $("caixaSala").scrollIntoView({ block: "nearest" });
+    }
+    $("btnSala").addEventListener("click", function () { abrirSala(null); });
+    $("salaNome").addEventListener("input", function () { S.nome = this.value.trim(); guardarSala(); desenharSalas(); avisarSala(); });
+    $("btnSalaLink").addEventListener("click", function () { F.copiar(linkSala(), "Link copiado"); });
+    $("btnSalaFechar").addEventListener("click", function () {
+        if (rodando || !confirm("Fechar a sala para os convidados? Ela continua guardada em “Minhas salas”.")) return;
+        sala.fechar(); sala = null; S = null; history.replaceState(null, "", location.pathname);
+        $("caixaSala").hidden = $("telaSala").hidden = true; $("salaIr").hidden = false; desenharSalas();
+    });
+
+    // ------------------------------------------------------------ minhas salas
+    function salas() {
+        var l = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(GUARDA) === 0) { var s = F.ler(k, null); if (s && s.cod && Array.isArray(s.sorteios)) l.push(s); } }
+        return l.sort(function (a, b) { return b.quando - a.quando; });
+    }
+    function sorteiosHtml(l) { return l.map(function (h) { return "<li><b>" + F.esc(h.nome || h.t) + "</b> <small>" + new Date(h.q).toLocaleString("pt-BR") + "</small><pre>" + F.esc(h.x) + "</pre></li>"; }).join(""); }
+    function desenharSalas() {
+        var l = salas(), aberta = {};
+        document.querySelectorAll("#listaSalas details[open]").forEach(function (d) { aberta[d.dataset.cod] = 1; });
+        $("caixaSalas").hidden = !l.length;
+        $("listaSalas").innerHTML = l.map(function (s) {
+            var n = s.sorteios.length, eu = S && S.cod === s.cod;
+            return '<details data-cod="' + F.esc(s.cod) + '"' + (aberta[s.cod] ? " open" : "") + "><summary>" + F.esc(s.nome || "Sala " + s.cod) + " <small>" + F.esc(s.cod) + " · " + n + (n === 1 ? " sorteio" : " sorteios") + " · " + new Date(s.quando).toLocaleDateString("pt-BR") + (eu ? " · aberta agora" : "") + '</small></summary><ul class="st-saiu">' + (sorteiosHtml(s.sorteios) || "<li>Nenhum sorteio ainda.</li>") + "</ul>" +
+                (eu ? "" : '<div class="barra"><button type="button" class="tb" data-reabre="' + F.esc(s.cod) + '">Abrir de novo</button><button type="button" class="tb" data-exclui="' + F.esc(s.cod) + '">Excluir</button></div>') + "</details>";
+        }).join("");
+    }
+    $("listaSalas").addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.reabre) { if (sala) F.toast("Feche a sala atual antes de abrir outra."); else abrirSala(F.ler(GUARDA + b.dataset.reabre, null)); }
+        else if (confirm("Excluir a sala " + b.dataset.exclui + " e os sorteios dela? Não dá para desfazer.")) { localStorage.removeItem(GUARDA + b.dataset.exclui); desenharSalas(); }
+    });
+
+    // ------------------------------------------------------------ sala: convidado
+    // O que chega vem de outro aparelho: confere os tipos, e tudo o que é texto passa por F.esc.
+    var pend = null, vista = 0, fila = Promise.resolve(), ligacao = null;
+    function txt(v, n) { return typeof v === "string" ? v.slice(0, n || 200) : ""; }
+    function vetor(v) { return Array.isArray(v) ? v.slice(0, 20000).map(function (x) { return typeof x === "number" ? x : String(x).slice(0, 500); }) : null; }
+    function faixa(v) { return Array.isArray(v) && Number.isSafeInteger(v[0]) && Number.isSafeInteger(v[1]) && v[1] >= v[0] ? [v[0], v[1]] : null; }
+    function conferido(d) {
+        var r = d && d.r; if (!r || typeof r !== "object" || !Number.isSafeInteger(d.q)) return null;
+        var o = { titulo: txt(r.titulo), nome: txt(r.nome), x: txt(r.x, 60000), itens: vetor(r.itens), ordem: vetor(r.ordem), base: vetor(r.base), sobra: vetor(r.sobra), num: !!r.num, repete: !!r.repete, faixa: faixa(r.faixa),
+            pares: Array.isArray(r.pares) ? r.pares.slice(0, 20000).map(function (p) { return (vetor(p) || []).concat("", "").slice(0, 2); }) : null, grupos: Array.isArray(r.grupos) ? r.grupos.slice(0, 20000).map(function (g) { return vetor(g) || []; }) : null };
+        if (!o.itens && !o.pares && !o.grupos && !o.x) return null;
+        var n = o.num ? o.faixa ? o.faixa[1] - o.faixa[0] + 1 : 0 : o.base ? o.base.length : 0, s = [];
+        for (var i = 0; i < MAX_GIROS; i++) s.push(Math.max(0, Math.min(1, +(Array.isArray(d.sobras) && d.sobras[i]) || 0)));
+        return { q: d.q, nome: txt(d.nome), r: o, sobras: s, forca: typeof d.forca === "number" ? Math.max(0, Math.min(1, d.forca)) : null, tipo: !n ? "" : tipoG(d.tipo, n) };
+    }
+    function tipoG(t, n) { return t === "roleta" && n <= MAX_RODA ? "roleta" : t === "roleta" || t === "lista" ? "lista" : ""; }
+    function receber(d) {
+        if (d.t === "forca") { if (!rodando) barra.mostrar(+d.f || 0); }
+        else if (d.t === "pula") { if (rodando) pular(); }
+        else if (d.t === "giro") { var g = conferido(d); if (!g) return; pend = null; if (rodando) pular(); fila = fila.then(function () { return assistir(g); }); }
+        else if (d.t === "estado") { if (rodando) pend = d; else fila = fila.then(function () { if (rodando) pend = d; else aplicar(d); }); }
+    }
+    async function assistir(g) {
+        barra.zerar(); vista = 0;
+        document.querySelectorAll(".com-res").forEach(function (e) { e.hidden = true; });
+        // sem animação neste aparelho, ou lista grande demais: o resultado vem quando o giro do organizador acabar
+        if (!g.tipo || matchMedia("(prefers-reduced-motion:reduce)").matches) { M.limpar(); $("vez").textContent = ""; $("resultado").innerHTML = '<p class="st-vazio">Sorteando…</p>'; return; }
+        $("resultado").innerHTML = ""; pulou = false; travar(true);
+        try { await animar(g.r, g.tipo, g.forca, g.sobras); } catch (e) { M.limpar(); } finally { travar(false); }
+        mostrar(g.r, g.nome, g.q); vista = g.q;
+        if (pend) { var d = pend; pend = null; aplicar(d); }
+    }
+    function aplicar(d) {
+        barra.zerar();
+        $("gNome").textContent = txt(d.nome, 80); $("gNome").hidden = !d.nome;
+        var l = (Array.isArray(d.sorteios) ? d.sorteios : []).slice(0, MAX_HIST).filter(function (h) { return h && Number.isSafeInteger(h.q); }).map(function (h) { return { q: h.q, nome: txt(h.nome), t: txt(h.t), x: txt(h.x, 4000) }; });
+        $("gSaiu").innerHTML = sorteiosHtml(l); $("gCaixaSaiu").hidden = !l.length;
+        var g = conferido(d.palco);
+        if (g) {
+            if (g.q === vista) return;
+            vista = g.q; M.limpar();
+            if (g.tipo && g.r.itens && g.r.itens.length === 1) { var c = giros(g.r)[0]; $("palco").classList.remove("varios"); M.girar(c.conj, c.i, g.tipo, 1, g.sobras[0], 1); M.pular(); }
+            mostrar(g.r, g.nome, g.q); return;
+        }
+        vista = 0;
+        var p = d.lista, f = p && faixa(p.f), v = p && vetor(p.l), cj = f ? conjFaixa(f[0], f[1], []) : v ? conjLista(v) : null, n = Number.isSafeInteger(d.n) ? d.n : 0;
+        mostrarPrevia(cj, cj && cj.n ? tipoG(d.tipo, cj.n) : "");
+        $("vez").textContent = d.girando ? "Sorteio em andamento. O resultado já aparece aqui." : n ? n.toLocaleString("pt-BR") + (n === 1 ? " participante" : " participantes") + ". Espere o organizador sortear." : "Espere o organizador montar a lista.";
+    }
+    async function entrarSala(cod) {
+        convidado = true; document.body.classList.add("convidado"); $("gCaixa").hidden = false; $("gCod").textContent = cod; $("maquina").title = "";
+        document.querySelectorAll(".st-forca").forEach(function (b) { b.hidden = false; });
+        mostrarPrevia(null); barra.zerar();
+        function st(t, erro) { $("gStatus").textContent = t; $("gStatus").className = "aviso" + (erro ? " alerta" : ""); if (!t) document.body.classList.add("dentro"); }
+        st("Entrando na sala…");
+        try { await root.SorteioSala.carregar(); } catch (e) { st(String(e), true); return; }
+        ligacao = root.SorteioSala.entrar(cod, { recebeu: receber, status: st });
+    }
+    $("formSala").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var c = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (c.length !== 5) { F.toast("O código tem 5 letras ou números."); return; }
+        history.replaceState(null, "", "?sala=" + c); entrarSala(c);
+    });
+    $("btnSair").addEventListener("click", function () { if (ligacao) ligacao.sair(); location.href = location.pathname; });
+
+    var url = new URLSearchParams(location.search), dono = (url.get("dono") || "").toUpperCase(), cod = (url.get("sala") || dono).toUpperCase(), minha = /^[A-Z0-9]{5}$/.test(dono) && F.ler(GUARDA + dono, null);
+    if (minha && Array.isArray(minha.sorteios)) abrirSala(minha);
+    else if (/^[A-Z0-9]{5}$/.test(cod)) { if (dono) history.replaceState(null, "", "?sala=" + cod); entrarSala(cod); } // inclui quem recebeu o endereço do organizador
 })(typeof window === "undefined" ? globalThis : window);

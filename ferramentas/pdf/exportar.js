@@ -35,10 +35,16 @@
     }
 
     // leva (x, h - y) da tela para as coordenadas do PDF. Quem chama fecha com popGraphicsState.
-    function matriz(page, pg) {
+    function matriz(page, pg) { page.pushOperators.apply(page, opsMatriz(pg)); }
+    function opsMatriz(pg) {
         var v = pg.vt, det = v[0] * v[3] - v[1] * v[2], i = [v[3] / det, -v[1] / det, -v[2] / det, v[0] / det], dx = -v[4], dy = pg.h - v[5];
         var m = [i[0], i[1], -i[2], -i[3], i[0] * dx + i[2] * dy, i[1] * dx + i[3] * dy];
-        page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix.apply(null, m));
+        return [L.pushGraphicsState(), L.concatTransformationMatrix.apply(null, m)];
+    }
+    // põe os operadores antes de todo o conteúdo da página, ou seja, atrás de tudo
+    function porAtras(doc, page, ops) {
+        var c = doc.context, N = L.PDFName.of("Contents"), ct = page.node.Contents(), refs = ct instanceof L.PDFArray ? ct.asArray().slice() : ct ? [page.node.get(N)] : [];
+        page.node.set(N, c.obj([c.register(c.flateStream(ops.join("\n") + "\n"))].concat(refs)));
     }
     async function desenhar(doc, page, pg, cache) {
         if (!pg.objs.length) return;
@@ -139,14 +145,15 @@
     }
     function vaza(a, b) { return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.3 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.3; }
     // Camada de texto: o que o OCR leu, invisível, e um █ de verdade em cada tarja pintada.
+    // O LibreOffice Draw ignora o modo invisível (3 Tr) e a transparência: por isso o texto lido também é branco e fica atrás de tudo.
     // palavras: [{ t, x, y, w, h (caixa), p0, p1 (linha de base), alt }]; ja: letras que o PDF já tem ali
     async function camada(doc, page, p, palavras, ja, giro, cache) {
-        var tj = p.objs.filter(function (o) { return o.t === "tarja" && !o.n; }), todas = p.objs.filter(function (o) { return o.t === "tarja"; }), feitas = new Set(), ops = [], H = p.h;
+        var tj = p.objs.filter(function (o) { return o.t === "tarja" && !o.n; }), todas = p.objs.filter(function (o) { return o.t === "tarja"; }), feitas = new Set(), ops = [], fundo = [], H = p.h;
         if (!tj.length && !palavras.length) return;
         var S = L.StandardFonts.Helvetica, f = cache[S] || (cache[S] = await doc.embedFont(S)), tem = cache.letras || (cache.letras = new Set(f.getCharacterSet()));
         page.node.setFontDictionary(L.PDFName.of("F4Txt"), f.ref); page.node.setFontDictionary(L.PDFName.of("F4Blc"), root.PdfRemover.fonteBloco(doc));
         function linha(fonte, tam, larg, x, y, dx, dy, hex, modo) { // (dx, dy): direção da leitura na tela
-            ops.push(L.PDFOperator.of("BT"), L.setFontAndSize(fonte, tam), L.setTextRenderingMode(modo), L.PDFOperator.of("Tz", [L.PDFNumber.of(larg)]), L.PDFOperator.of("Tm", [dx, -dy, dy, dx, x, H - y].map(function (v) { return L.PDFNumber.of(v); })), L.showText(hex), L.PDFOperator.of("ET"));
+            (modo === 3 ? fundo : ops).push(L.PDFOperator.of("BT"), L.setFontAndSize(fonte, tam), L.setTextRenderingMode(modo), L.PDFOperator.of("Tz", [L.PDFNumber.of(larg)]), L.PDFOperator.of("Tm", [dx, -dy, dy, dx, x, H - y].map(function (v) { return L.PDFNumber.of(v); })), L.showText(hex), L.PDFOperator.of("ET"));
         }
         function blocos(o) {
             if (feitas.has(o)) return; feitas.add(o);
@@ -162,7 +169,8 @@
             if (t && c > 0.5) linha("F4Txt", tam, 100 * c / nat, w.p0[0], w.p0[1], dx / c, dy / c, f.encodeText(t + " "), 3);
         });
         tj.forEach(blocos);
-        matriz(page, p); page.pushOperators.apply(page, ops); page.pushOperators(L.popGraphicsState());
+        if (ops.length) { matriz(page, p); page.pushOperators.apply(page, ops); page.pushOperators(L.popGraphicsState()); }
+        if (fundo.length) porAtras(doc, page, opsMatriz(p).concat(L.setFillingColor(L.rgb(1, 1, 1)), fundo, L.popGraphicsState()));
     }
     function zonas(p) {
         var z = [];

@@ -19,7 +19,7 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - **Desenhos:** cada contorno coberto sai do caminho (`coberto()`, em `remover.js`). Contorno de até 45 pontos é tratado como letra; fundo e linha de tabela ficam. Desenho grande só em parte debaixo da tarja, recorte em forma de letra e pintura com padrão ou máscara dão erro `desenho`.
 - **Imagens:** a imagem é decodificada pelo pdf.js, pintada e regravada no formato mais próximo; as máscaras de transparência também são pintadas. Imagem embutida no conteúdo (`BI`) e formatos com cor transparente dão erro `imagem`.
 - **Página só vira imagem quando um desses erros acontece**, com camada oculta, com tarja sobre objeto do editor ou se a pessoa pedir ("todas as páginas como imagem").
-- Página lida por OCR ganha texto invisível (Helvetica, modo 3), sem as palavras que encostam em alguma tarja e sem repetir texto que o PDF já tem.
+- Página lida por OCR ganha texto invisível (Helvetica, modo 3, **branco e atrás de todo o conteúdo**: o LibreOffice Draw ignora o modo 3 e a transparência e mostraria o texto por cima da página), sem as palavras que encostam em alguma tarja e sem repetir texto que o PDF já tem.
 - O resultado é reaberto: letra debaixo de tarja reprova a página, que é refeita como imagem; se ainda assim sobrar, o arquivo não é baixado.
 - `tipoTexto()` (editor.js) diz por que uma página não pode ser lida: letras em curvas, digitalizada ou fonte sem ToUnicode.
 - Imagens são avisadas ao abrir (faixa, moldura na página e ícone na miniatura). Imagens abaixo de 0,3% da página não contam.

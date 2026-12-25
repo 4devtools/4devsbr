@@ -4,7 +4,7 @@
  */
 (function () {
     "use strict";
-    var F = window.Fer, D = window.PdfDesenho, B = window.PdfBusca, X = window.PdfExportar, $ = F.$;
+    var F = window.Fer, D = window.PdfDesenho, B = window.PdfBusca, O = window.PdfOcr, X = window.PdfExportar, $ = F.$;
     var pdfjs = null, docs = {}, pags = [], seq = 0, nomeArq = "documento", zoom = 1, ajustar = true;
     var fer = "sel", sel = null, desfaz = [], refaz = [], mudou = false, ocupado = false, atualP = 0;
     var est = { cor: "#d02020", corTexto: "#000000", corMarca: "#ffe600", tam: 14, esp: 2, fonte: "sans" };
@@ -80,15 +80,6 @@
     function marcar(f) { desfaz.push(f || foto()); if (desfaz.length > 80) desfaz.shift(); refaz = []; mudou = true; botoes(); }
     function troca(de, para) { if (!de.length) return; fecharTexto(); para.push(foto()); pags = de.pop(); sel = null; montar(); contarBusca(); }
     function botoes() { $("btnDesfazer").disabled = !desfaz.length; $("btnRefazer").disabled = !refaz.length; var t = temTarja(); $("qualidade").hidden = !(t && algumaImagem()); $("btnBaixar").textContent = t ? "Baixar anonimizado" : "Baixar PDF"; }
-    // Por que a busca não lê a página ("" = lê): "curvas" (letras viraram desenho), "imagem" (digitalizada) ou "codigo" (fonte sem tabela de caracteres)
-    function tipoTexto(r, ix, area) {
-        var letra = r.curvas.filter(function (c) { return c.h > 2 && c.h < 45 && c.w < 45; }).length, foto = r.imgs.reduce(function (s, m) { return Math.max(s, m.w * m.h); }, 0) / area;
-        if (ix.semTexto) return foto > 0.5 ? "imagem" : r.curvas.length ? "curvas" : ix.grandes.length ? "imagem" : "";
-        if (letra > 60 && letra > r.letras.length) return "curvas";
-        // sem tabela, os códigos caem em áreas sem letra: controle, uso privado, desconhecido
-        var v = r.todas.filter(function (g) { return g.u !== " "; }), ruim = v.filter(function (g) { return !g.u || /^[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff\ufffd]/.test(g.u); }).length;
-        return v.length > 10 && ruim > v.length * 0.15 ? "codigo" : "";
-    }
     function ixDe(p) { return p.src ? prontos.get(p.src + ":" + p.idx) : null; }
     // páginas com tarja que vão virar imagem (para mostrar a escolha de qualidade)
     function algumaImagem() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }) && (!p.src || (ixDe(p) && X.motivoImagem(p, ixDe(p)))); }); }
@@ -178,18 +169,20 @@
             if (vez !== ocupadoImg) return;
             if (pags[i] && ixDe(pags[i]) && ixDe(pags[i]).grandes.length) objetos(pags[i]);
         }
-        var com = [], por = { curvas: [], imagem: [], codigo: [] };
+        var com = [], ja = [], por = { curvas: [], imagem: [], codigo: [] };
         pags.forEach(function (p, i) {
             var ix = ixDe(p), t = !p.src ? (imagensDe(p).length ? "imagem" : "") : ix ? ix.tipo : "";
-            if (t) por[t].push(i); else if (imagensDe(p).length) com.push(i);
+            if (lidaDe(p)) ja.push(i); else if (t) por[t].push(i); else if (imagensDe(p).length) com.push(i);
             var m = $("minis").children[i]; if (m) m.querySelector("span").textContent = i + 1 + (t ? " ⚠" : imagensDe(p).length ? " 🖼" : "");
         });
         function links(l) { return (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 20).map(function (i) { return '<button type="button" data-ir="' + i + '">' + (i + 1) + "</button>"; }).join(" ") + (l.length > 20 ? " …" : ""); }
-        var a = [], mao = " Cubra os dados à mão com a <b>Tarja preta</b>.";
+        var a = [], mao = " Use o OCR ou cubra os dados à mão com a <b>Tarja preta</b>.";
         if (por.curvas.length) a.push("<b>⚠ As letras deste PDF são desenhos, não texto.</b> " + links(por.curvas) + ": o programa que gerou o arquivo converteu cada letra em contorno, por isso não dá para buscar nem copiar palavras." + mao);
         if (por.imagem.length) a.push("<b>⚠ Página digitalizada.</b> " + links(por.imagem) + ": é só imagem, e a busca não lê o que está escrito." + mao);
         if (por.codigo.length) a.push("<b>⚠ O texto deste PDF não informa quais são as letras.</b> " + links(por.codigo) + ": a fonte veio sem a tabela de caracteres, e a busca pode não reconhecer as palavras." + mao);
-        if (com.length) a.push("<b>⚠ Este PDF tem imagens que não podem ser anonimizadas pela lista.</b> " + links(com) + ": o que está escrito dentro de uma imagem não é encontrado. Confira as áreas marcadas e cubra os dados à mão com a <b>Tarja preta</b>.");
+        if (com.length) a.push("<b>⚠ Este PDF tem imagens que não podem ser anonimizadas pela lista.</b> " + links(com) + ": o que está escrito dentro de uma imagem não é encontrado." + mao);
+        if (a.length) a.push('<button type="button" class="tb" data-ocr>🔎 Ler com OCR</button> Lê as letras das imagens aqui mesmo, sem enviar o arquivo. Baixa cerca de 3 MB na primeira vez.');
+        if (ja.length) a.push("<b>🔎 Lido por OCR.</b> " + links(ja) + ": a busca agora procura também nas imagens. A leitura pode errar ou pular palavras, então confira cada página.");
         $("avisoImg").innerHTML = a.map(function (x) { return "<div>" + x + "</div>"; }).join("");
         $("avisoImg").hidden = !a.length;
         botoes();
@@ -301,7 +294,7 @@
                     else { o.w = Math.max(3, z.w + dx); o.h = Math.max(3, z.h + dy); }
                 } else if (o.t === "tinta") o.pts = z.pts.map(function (q) { return [q[0] + dx, q[1] + dy]; });
                 else { o.x = z.x + dx; o.y = z.y + dy; }
-                if (o.auto) { delete o.auto; delete o.n; }
+                if (o.auto) { delete o.auto; delete o.n; } // "ocr" fica: a página continua virando imagem
                 objetos(p);
             }, function () { if (moveu) { marcar(antes); minis(); painel(); } });
             return;
@@ -362,8 +355,8 @@
         if (!indices.has(k)) indices.set(k, (async function () { var pg = await docs[p.src].pdf.getPage(p.idx + 1), r = await B.letras(pg, pdfjs.OPS), ix = B.indice(r.letras), area = p.w * p.h;
             ix.imgs = r.imgs; ix.curvas = r.curvas; ix.oculto = r.todas.some(function (g) { return g.inv; });
             ix.grandes = r.imgs.filter(function (m) { return m.w * m.h > 0.003 * area; }); // ícones e fios não contam
-            ix.semTexto = !r.letras.some(function (g) { return g.u.trim(); });
-            ix.tipo = tipoTexto(r, ix, area);
+            ix.semTexto = B.semTexto(r);
+            ix.tipo = B.tipoTexto(r, area);
             prontos.set(k, ix); return ix;
         })());
         return indices.get(k);
@@ -454,13 +447,68 @@
     // ------------------------------------------------------------ anonimizar
     function valores() { var v = new Set(); return $("valores").value.split(/\n/).map(function (s) { return s.trim(); }).filter(function (s) { var k = s.toLowerCase(); if (!s || v.has(k)) return false; v.add(k); return true; }); }
     function tipos() { return Array.prototype.filter.call(document.querySelectorAll("[data-pad]"), function (c) { return c.checked; }).map(function (c) { return c.dataset.pad; }); }
+    // ------------------------------------------------------------ OCR
+    var lidas = new Map(); // página -> { ix, giro, area } do que foi lido nas imagens
+    function chaveOcr(p) { return (p.src ? p.src + ":" + p.idx : "i" + p.id); }
+    function lidaDe(p) { return lidas.get(chaveOcr(p)); }
+    function precisaOcr(p) { var ix = ixDe(p); return !lidaDe(p) && (imagensDe(p).length > 0 || !!(ix && ix.tipo)); }
+    async function lerPagina(w, p) {
+        var ix = ixDe(p), ims = imagensDe(p), area = { x: 0, y: 0, w: p.w, h: p.h };
+        if (ix && !ix.tipo) { // página de texto com imagens: lê só o pedaço em que elas estão
+            var x0 = Math.min.apply(null, ims.map(function (r) { return r.x; })), y0 = Math.min.apply(null, ims.map(function (r) { return r.y; }));
+            area = { x: Math.max(0, x0 - 4), y: Math.max(0, y0 - 4) };
+            area.w = Math.min(p.w, Math.max.apply(null, ims.map(function (r) { return r.x + r.w; })) + 4) - area.x; area.h = Math.min(p.h, Math.max.apply(null, ims.map(function (r) { return r.y + r.h; })) + 4) - area.y;
+        }
+        var e = Math.min(220 / 72, 3600 / Math.max(p.w, p.h)), c = await completa(Object.assign({}, p, { objs: p.objs.filter(function (o) { return o.fundo; }) }), e), d = c;
+        if (area.w < p.w || area.h < p.h) {
+            d = document.createElement("canvas"); d.width = Math.ceil(area.w * e); d.height = Math.ceil(area.h * e);
+            d.getContext("2d").drawImage(c, -area.x * e, -area.y * e); c.width = 0;
+        }
+        var r = await O.ler(w, d, e, p.rot); r.area = area; d.width = 0;
+        lidas.set(chaveOcr(p), r);
+    }
+    // retângulo do que foi lido -> coordenadas da página, com folga
+    function daLeitura(r, q) {
+        var pg = { rot: r.giro, w: r.area.w, h: r.area.h }, a = desvirar(pg, q.x - 1, q.y - 1), b = desvirar(pg, q.x + q.w + 1, q.y + q.h + 1);
+        return { x: Math.min(a[0], b[0]) + r.area.x, y: Math.min(a[1], b[1]) + r.area.y, w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
+    }
+    async function lerImagens() {
+        if (ocupado) return;
+        fecharTexto();
+        var fila = pags.filter(precisaOcr), tot = fila.length, feitas = 0, parou = false, falhas = 0, ws = [], solta, nuc = navigator.hardwareConcurrency || 2;
+        if (!tot) { F.toast("Não há imagens para ler."); return; }
+        espera("Preparando o leitor… Na primeira vez ele baixa cerca de 3 MB."); $("btnParar").hidden = false;
+        var cancelado = new Promise(function (ok) { solta = ok; });
+        $("btnParar").onclick = function () { parou = true; solta(); };
+        async function trabalhar() {
+            var w = await O.leitor(); ws.push(w);
+            if (parou) { w.terminate(); return; }
+            for (var p; !parou && (p = fila.shift());) {
+                espera("Lendo as imagens… " + feitas + " de " + tot + (tot === 1 ? " página" : " páginas"));
+                try { await lerPagina(w, p); } catch (e) { if (parou) return; console.warn(e); falhas++; }
+                feitas++;
+            }
+        }
+        try {
+            var n = Math.min(tot, nuc >= 8 ? 3 : nuc >= 4 ? 2 : 1), t = []; while (n--) t.push(trabalhar());
+            await Promise.race([Promise.all(t), cancelado]);
+        } catch (e) { console.error(e); parou = true; F.toast("OCR: " + (e.message || e)); }
+        ws.forEach(function (w) { w.terminate(); });
+        $("btnParar").hidden = true; espera("");
+        verImagens();
+        if (falhas) F.toast(falhas + (falhas === 1 ? " página não pôde ser lida." : " páginas não puderam ser lidas."));
+        if (valores().length || tipos().length) await aplicarTarjas();
+        else if (!parou) { F.toast("Leitura pronta. Informe os valores e clique em Aplicar tarjas."); $("valores").focus({ preventScroll: true }); }
+    }
+    document.addEventListener("click", function (e) { if (e.target.closest("[data-ocr]")) lerImagens(); });
+
     async function aplicarTarjas() {
         var vs = valores(), tp = tipos(), inteira = $("inteira").checked;
         if (!vs.length && !tp.length) { $("resBusca").innerHTML = '<p class="aviso erro">Digite os valores, um por linha, ou marque um tipo de dado.</p>'; return; }
         if (ocupado) return;
         fecharTexto();
-        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); } }; }).concat(tp.map(function (t) { return { r: "Todo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); } }; }));
-        linhas.forEach(function (l) { l.n = 0; l.pg = []; });
+        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); }, o: function (ix, l) { var a = O.achar(ix, v, inteira); l.ap += a.aprox; return a.l; } }; }).concat(tp.map(function (t) { return { r: "Todo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); }, o: function (ix) { return O.acharPadrao(ix, t); } }; }));
+        linhas.forEach(function (l) { l.n = 0; l.ap = 0; l.pg = []; });
         var falhou = [];
         for (var i = 0; i < pags.length; i++) {
             var p = pags[i];
@@ -468,20 +516,32 @@
             p.objs = p.objs.filter(function (o) { return !o.auto; });
             var ix = null;
             try { ix = await indiceDe(p); } catch (e) { console.warn(e); falhou.push(i + 1); continue; }
-            if (!ix || ix.semTexto) continue;
-            linhas.forEach(function (l) {
+            var lido = lidaDe(p);
+            if (ix && !ix.semTexto) linhas.forEach(function (l) {
                 l.f(ix).forEach(function (hit) {
                     l.n++; if (l.pg.indexOf(i) < 0) l.pg.push(i);
                     B.caixas(ix, hit).forEach(function (r) { if (l.y === undefined) l.y = r.y; if (!p.objs.some(function (o) { return o.auto && r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h; })) p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1, n: r.n, v: r.v }); });
                 });
             });
+            if (lido) linhas.forEach(function (l) {
+                l.o(lido.ix, l).forEach(function (hit) {
+                    var novas = B.caixas(lido.ix, hit).map(function (q) { return daLeitura(lido, q); }).filter(function (r) {
+                        return !p.objs.some(function (o) { var w = Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x), h = Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y); return o.auto && w > 0 && h > 0 && w * h > (o.ocr ? 0.98 : 0.6) * r.w * r.h; });
+                    });
+                    // já coberto por outro valor: aparece na lista, mas não soma no total
+                    if (!novas.length) { if (!l.n) { l.n = l.rep = 1; l.pg.push(i); l.y = daLeitura(lido, B.caixas(lido.ix, hit)[0]).y; } return; }
+                    l.n++; if (l.pg.indexOf(i) < 0) l.pg.push(i);
+                    // sem "n": a tarja é pintada, e a página vira imagem com a parte coberta já em preto
+                    novas.forEach(function (r) { if (l.y === undefined) l.y = r.y; p.objs.push({ t: "tarja", x: r.x, y: r.y, w: r.w, h: r.h, auto: 1, ocr: 1 }); });
+                });
+            });
         }
         espera("");
         marcar(antes); sel = null; montar();
-        var tot = linhas.reduce(function (s, l) { return s + l.n; }, 0);
-        $("resBusca").innerHTML = '<p class="aviso ' + (tot ? "ok" : "alerta") + '">' + (tot ? tot + (tot === 1 ? " trecho será trocado por █." : " trechos serão trocados por █.") + " Confira as páginas antes de baixar." : "Nada foi encontrado.") + '</p><ul class="pd-res">' + linhas.map(function (l, k) {
-            return '<li class="' + (l.n ? "" : "zero") + '"><span>' + F.esc(l.r) + "</span>" + (l.n ? '<button type="button" data-ir="' + l.pg[0] + '" data-y="' + (l.y || 0) + '">' + l.n + "×, pág. " + l.pg.slice(0, 4).map(function (x) { return x + 1; }).join(", ") + (l.pg.length > 4 ? "…" : "") + "</button>" : "<b>não encontrado</b>") + "</li>";
-        }).join("") + "</ul>" + avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. O que está escrito dentro delas não foi trocado: confira e cubra à mão.", "alerta") + avisoPag(pags.map(function (p, i) { var x = ixDe(p); return x && (x.tipo === "curvas" || x.tipo === "codigo") ? i + 1 : 0; }).filter(Boolean), "com letras que a busca não consegue ler (veja o aviso acima). Cubra os dados à mão.", "erro") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
+        var tot = linhas.reduce(function (s, l) { return s + l.n - (l.rep || 0); }, 0);
+        $("resBusca").innerHTML = '<p class="aviso ' + (tot ? "ok" : "alerta") + '">' + (tot ? tot + (tot === 1 ? " trecho coberto." : " trechos cobertos.") + " Confira as páginas antes de baixar." : "Nada foi encontrado.") + '</p><ul class="pd-res">' + linhas.map(function (l, k) {
+            return '<li class="' + (l.n ? "" : "zero") + '"><span>' + F.esc(l.r) + "</span>" + (l.n ? '<button type="button" data-ir="' + l.pg[0] + '" data-y="' + (l.y || 0) + '">' + l.n + "×, pág. " + l.pg.slice(0, 4).map(function (x) { return x + 1; }).join(", ") + (l.pg.length > 4 ? "…" : "") + "</button>" : "<b>não encontrado</b>") + (l.ap ? "<small>" + l.ap + (l.ap === 1 ? " leitura aproximada" : " leituras aproximadas") + " do OCR</small>" : "") + "</li>";
+        }).join("") + "</ul>" + avisoPag(pags.map(function (p, i) { return precisaOcr(p) ? i + 1 : 0; }).filter(Boolean), "com imagens ou letras que a busca não lê. Use o OCR ou cubra à mão.", "alerta") + (pags.some(precisaOcr) ? '<p><button type="button" class="tb" data-ocr>🔎 Ler com OCR e procurar de novo</button></p>' : "") + avisoPag(pags.map(function (p, i) { return lidaDe(p) ? i + 1 : 0; }).filter(Boolean), "com leitura por OCR, que pode errar ou pular palavras. Confira uma a uma.", "alerta") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
     }
     function avisoPag(l, t, c) { return l.length ? '<p class="aviso ' + c + '">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + ": " + (l.length === 1 ? "página " : "páginas ") + t + "</p>" : ""; }
     function contarBusca() { $("resBusca").innerHTML = ""; }
@@ -570,7 +630,7 @@
     $("btnBranca").addEventListener("click", function () { var p = pags[atualP]; marcar(); pags.splice(atualP + 1, 0, novaBranca(p.w, p.h)); montar(); irPara(atualP + 1); });
     $("btnFecharPdf").addEventListener("click", function () {
         if (mudou && !confirm("Fechar o PDF sem baixar as mudanças?")) return;
-        fecharTexto(); sel = null; pags = []; montar(); Object.keys(docs).forEach(function (k) { docs[k].pdf.destroy(); }); docs = {}; indices.clear(); prontos.clear(); desfaz = []; refaz = []; mudou = false; atualP = 0; $("resBusca").innerHTML = ""; $("valores").value = "";
+        fecharTexto(); sel = null; pags = []; montar(); Object.keys(docs).forEach(function (k) { docs[k].pdf.destroy(); }); docs = {}; indices.clear(); prontos.clear(); lidas.clear(); desfaz = []; refaz = []; mudou = false; atualP = 0; $("resBusca").innerHTML = ""; $("valores").value = "";
         $("editor").hidden = true; $("inicio").hidden = false; document.body.classList.remove("editando"); usar("sel");
     });
     $("btnDesfazer").addEventListener("click", function () { troca(desfaz, refaz); }); $("btnRefazer").addEventListener("click", function () { troca(refaz, desfaz); });

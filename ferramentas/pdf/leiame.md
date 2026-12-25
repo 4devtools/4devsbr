@@ -4,10 +4,12 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 
 - `busca.js`: posição exata de cada letra (percorre as operações de desenho do pdf.js) e a busca de valores e de CPF, CNPJ, e-mail, telefone e cartão.
 - `desenho.js`: objetos sobre a página, em SVG (tela) e canvas (miniaturas e PDF em imagem).
+- `ocr.js`: leitura das imagens com o Tesseract e a busca que tolera erros de leitura.
 - `exportar.js`: gera o PDF final com a pdf-lib.
 - `remover.js`: apaga letras do conteúdo do PDF e escreve █ no lugar.
 - `editor.js`: interface.
 - `lib/`: pdf.js 4.10.38 (legacy, Apache 2.0) e @cantoo/pdf-lib 2.11.1 (MIT), hospedados aqui para nenhum código de terceiros em outro servidor tocar os documentos.
+- `lib/ocr/`: tesseract.js 7.0.0, núcleo simd-lstm e modelo `por` 4.0.0_best_int (Apache 2.0), cerca de 5,5 MB (2,9 MB na rede), baixados só no uso.
 
 ## Regras
 
@@ -20,7 +22,9 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - Sem tarja, o PDF é editado com a pdf-lib. Se há um só arquivo com todas as páginas na ordem, o próprio documento é alterado (favoritos e formulário continuam). Senão é montado um novo; links internos são tirados para não arrastar páginas excluídas.
 - "Editar texto" e "Apagar" cobrem, não removem. O texto do site avisa isso.
 - A busca corre o texto na ordem do arquivo e na ordem das linhas na tela, ignora espaços, maiúsculas e acentos, e ignora a pontuação em valores com 5 ou mais letras/números.
-- Não há OCR: imagens são avisadas para cobrir à mão.
+- OCR só quando a pessoa clica. O modelo em português não tem o `@`; por isso `acharPadrao` de `ocr.js` cobre qualquer coisa que termine em domínio. A tolerância cresce com o tamanho do valor (`limite()`); valores curtos exigem leitura exata.
+- A tarja do OCR cobre a palavra inteira: a posição de cada letra dada pelo Tesseract é aproximada, e a última escapava.
+- Tarja do OCR tem `ocr: 1` e não tem `n`. Ela sempre transforma a página em imagem, menos na página com fonte sem tabela, em que o texto é removido de verdade.
 - Coordenadas dos objetos: página na escala 1, com a rotação original e sem a feita no editor (`rot`). Textos e imagens têm `g` para entrarem em pé numa página girada.
 - Letras fora do WinAnsi (emoji, grego, cirílico) vão como imagem no PDF editado.
 

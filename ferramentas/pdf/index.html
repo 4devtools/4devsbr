@@ -94,7 +94,7 @@
                 </aside>
             </div>
         </div>
-        <div class="pd-espera" id="espera" hidden><div id="esperaTxt" role="status"></div></div>
+        <div class="pd-espera" id="espera" hidden><div><span id="esperaTxt" role="status"></span><button type="button" class="tb" id="btnParar" hidden>Parar</button></div></div>
         <dialog id="dlgAss" aria-label="Assinatura"><h2>Desenhe a sua assinatura</h2><canvas id="quadroAss" width="1000" height="400"></canvas>
             <div class="barra"><label class="chk">Cor <select id="corAss"><option value="#12239e">Azul</option><option value="#000000">Preta</option></select></label><button type="button" class="tb" id="limparAss">Limpar</button><span class="fim"><button type="button" class="tb" id="cancelarAss">Cancelar</button> <button type="button" class="tb pri" id="usarAss">Colocar na página</button></span></div></dialog>
         <div class="ad-box">
@@ -136,8 +136,8 @@
                 <h2>Perguntas frequentes</h2>
                 <p><strong>O PDF é enviado para algum servidor?</strong><br>Não. O arquivo é aberto e gravado no seu navegador, e some da memória quando você fecha a página.</p>
                 <p><strong>Se eu trocar um texto ou usar “Apagar”, o original some?</strong><br>Só visualmente. Na edição comum o texto antigo continua embaixo, dentro do arquivo. Para esconder uma informação, use a tarja preta.</p>
-                <p><strong>Por que a busca não acha um nome que estou vendo na página?</strong><br>Porque nem todo PDF guarda o texto como texto. Há três casos: a página é uma <strong>imagem</strong> (digitalizada); as letras viraram <strong>desenhos</strong>, comum em arquivos de impressão e de programas gráficos; ou a fonte veio <strong>sem a tabela</strong> que diz qual letra é cada código. A ferramenta identifica o caso ao abrir o arquivo e avisa em quais páginas. Um teste rápido: se você não consegue copiar a palavra no leitor de PDF, a busca também não a encontra.</p>
-                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. A busca de valores e a edição de texto precisam de um PDF com texto, porque a ferramenta não faz reconhecimento de letras (OCR).</p>
+                <p><strong>Por que a busca não acha um nome que estou vendo na página?</strong><br>Porque nem todo PDF guarda o texto como texto. Há três casos: a página é uma <strong>imagem</strong> (digitalizada); as letras viraram <strong>desenhos</strong>, comum em arquivos de impressão e de programas gráficos; ou a fonte veio <strong>sem a tabela</strong> que diz qual letra é cada código. A ferramenta identifica o caso ao abrir o arquivo, avisa em quais páginas e oferece a leitura por <strong>OCR</strong>, que lê a página como ela aparece na tela. Um teste rápido: se você não consegue copiar a palavra no leitor de PDF, a busca também não a encontra.</p>
+                <p><strong>Funciona com documento digitalizado?</strong><br>Sim, para anotar, assinar, organizar páginas e colocar tarjas à mão. Para a busca achar os valores, clique em <strong>Ler com OCR</strong>: o reconhecimento de letras roda no seu aparelho, e o documento não é enviado. Na primeira vez são baixados cerca de 3 MB. A leitura leva alguns segundos por página e pode errar, principalmente em digitalização ruim ou letra de mão, então confira página por página. Ao baixar, a página com tarja vira imagem, já com a parte coberta em preto. A edição do texto original continua exigindo um PDF com texto.</p>
                 <p><strong>A assinatura tem validade de assinatura digital?</strong><br>Não é uma assinatura com certificado digital: é um desenho da sua assinatura. E se o PDF original já tinha uma assinatura digital, qualquer alteração a invalida.</p>
                 <p><strong>Abre PDF com senha?</strong><br>Sim, desde que você saiba a senha. O arquivo baixado fica sem ela.</p>
                 <p>Precisa do PDF em texto para uma API? Use o <a href="/ferramentas/base64/">Base64</a>.</p>
@@ -159,6 +159,7 @@
     </footer>
     <script src="/js/ferramenta.js"></script>
     <script src="busca.js"></script>
+    <script src="ocr.js"></script>
     <script src="desenho.js"></script>
     <script src="remover.js"></script>
     <script src="exportar.js"></script>

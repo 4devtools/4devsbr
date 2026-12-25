@@ -107,6 +107,17 @@
         return { letras: out, todas: todas, ops: porOp, imgs: imgs, curvas: curvas };
     }
 
+    // Por que a busca não lê a página ("" = lê): "curvas" (letras viraram desenho), "imagem" (digitalizada) ou "codigo" (fonte sem tabela de caracteres)
+    function semTexto(r) { return !r.letras.some(function (g) { return g.u.trim(); }); }
+    function tipoTexto(r, area) {
+        var letra = r.curvas.filter(function (c) { return c.h > 2 && c.h < 45 && c.w < 45; }).length, foto = r.imgs.reduce(function (s, m) { return Math.max(s, m.w * m.h); }, 0) / area;
+        if (semTexto(r)) return foto > 0.5 ? "imagem" : r.curvas.length ? "curvas" : r.imgs.some(function (m) { return m.w * m.h > 0.003 * area; }) ? "imagem" : "";
+        if (letra > 60 && letra > r.letras.length) return "curvas";
+        // sem tabela, os códigos caem em áreas sem letra: controle, uso privado, desconhecido
+        var v = r.todas.filter(function (g) { return g.u !== " "; }), ruim = v.filter(function (g) { return !g.u || /^[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff\ufffd]/.test(g.u); }).length;
+        return v.length > 10 && ruim > v.length * 0.15 ? "codigo" : "";
+    }
+
     // posição ao longo da linha (a), fim (b) e linha de base (l), conforme a direção do texto
     function eixo(g) {
         switch (g.ang) {
@@ -175,6 +186,14 @@
         var d = passo < 0 ? vao(v, g) : vao(g, v);
         return d < 0.15 && d > -1.5;
     }
+
+    // Da posição a até b na ordem, esticando até completar as palavras das pontas
+    function palavras(ix, ord, a, b) {
+        while (a > 0 && grudada(ix, ord, ord.o[a], -1)) a--;
+        while (b < ord.o.length - 1 && grudada(ix, ord, ord.o[b], 1)) b++;
+        return ord.o.slice(a, b + 1);
+    }
+    function limpo(v) { return simples(v).replace(BRANCO, "").replace(NAOALNUM, ""); }
 
     // Devolve [[índices das letras]] para um valor. Cada ocorrência aparece uma vez.
     function achar(ix, valor, inteira) {
@@ -292,6 +311,6 @@
         return null;
     }
 
-    var api = { letras: letras, marcarZonas: marcarZonas, indice: indice, achar: achar, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, cpf: cpf, cnpj: cnpj };
+    var api = { letras: letras, semTexto: semTexto, tipoTexto: tipoTexto, marcarZonas: marcarZonas, indice: indice, achar: achar, palavras: palavras, limpo: limpo, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, cpf: cpf, cnpj: cnpj };
     if (typeof module === "object" && module.exports) module.exports = api; else root.PdfBusca = api;
 })(typeof window === "undefined" ? globalThis : window);

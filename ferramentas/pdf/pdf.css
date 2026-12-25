@@ -55,3 +55,7 @@ dialog h2{margin:0 0 8px;font-size:1.1rem}
 .pd-mesa{height:66vh}.pd-lado{border-left:0;border-top:1px solid var(--border)}
 .pd-barra .fim{margin-left:0}}
 @media (max-width:600px){.pd-mesa{padding:10px 8px}.pd-barra .sep{display:none}}
+.pd-espera .tb{display:block;margin:14px auto 0}
+.pd-espera .tb[hidden]{display:none}
+#avisoImg .tb{margin:4px 6px 0 0}
+.pd-res small{color:#8a5300;flex-basis:100%;order:3}.pd-res li{flex-wrap:wrap}

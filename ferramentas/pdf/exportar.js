@@ -114,7 +114,7 @@
     }
 
     function toca(a, b) { return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1; }
-    // Por que a página não pode continuar em texto ("" = pode). ix: { imgs, curvas, oculto } da página.
+    // Por que a página não pode continuar em texto ("" = pode). ix: { imgs, curvas, oculto, tipo } da página.
     function motivoImagem(p, ix) {
         var m = "";
         p.objs.forEach(function (o) {
@@ -122,6 +122,8 @@
             // letras invisíveis sobre imagem = documento digitalizado com OCR: o dado também está na imagem
             if ((!o.n || ix.oculto) && ix.imgs.some(function (r) { return toca(o, r); })) m = "imagem";
             else if (o.t === "tarja" && !o.n && ix.curvas.some(function (r) { return toca(o, r); })) m = "desenho";
+            // página de letras em desenho: as feitas só de retas (L, T, 1) não entram em "curvas". Achado do OCR nunca é texto, salvo em fonte sem tabela.
+            else if (o.t === "tarja" && (ix.tipo === "curvas" || (o.ocr && ix.tipo !== "codigo"))) m = "desenho";
             else if (o.t === "tarja" && p.objs.some(function (u) { return /^(texto|img|tinta)$/.test(u.t) && toca(o, D.caixa(u)); })) m = "objeto";
         });
         return m;
@@ -170,7 +172,7 @@
         // 2. tira as letras
         for (k = 0; k < paginas.length; k++) {
             if (!img.has(k)) try {
-                var pp = await pj.getPage(k + 1), R = await B.letras(pp, ctx.pdfjs.OPS), m = motivoImagem(paginas[k], { imgs: R.imgs, curvas: R.curvas, oculto: R.todas.some(function (g) { return g.inv; }) });
+                var pp = await pj.getPage(k + 1), R = await B.letras(pp, ctx.pdfjs.OPS), m = motivoImagem(paginas[k], { imgs: R.imgs, curvas: R.curvas, tipo: B.tipoTexto(R, paginas[k].w * paginas[k].h), oculto: R.todas.some(function (g) { return g.inv; }) });
                 pp.cleanup();
                 if (m) img.set(k, m);
                 else { B.marcarZonas(R.todas, zonas(paginas[k])); Rm.limparPagina(limpo, limpo.getPage(k), R, !!paginas[k].src && orig[paginas[k].src].oculta); }

@@ -80,6 +80,15 @@
     function marcar(f) { desfaz.push(f || foto()); if (desfaz.length > 80) desfaz.shift(); refaz = []; mudou = true; botoes(); }
     function troca(de, para) { if (!de.length) return; fecharTexto(); para.push(foto()); pags = de.pop(); sel = null; montar(); contarBusca(); }
     function botoes() { $("btnDesfazer").disabled = !desfaz.length; $("btnRefazer").disabled = !refaz.length; var t = temTarja(); $("qualidade").hidden = !(t && algumaImagem()); $("btnBaixar").textContent = t ? "Baixar anonimizado" : "Baixar PDF"; }
+    // Por que a busca não lê a página ("" = lê): "curvas" (letras viraram desenho), "imagem" (digitalizada) ou "codigo" (fonte sem tabela de caracteres)
+    function tipoTexto(r, ix, area) {
+        var letra = r.curvas.filter(function (c) { return c.h > 2 && c.h < 45 && c.w < 45; }).length, foto = r.imgs.reduce(function (s, m) { return Math.max(s, m.w * m.h); }, 0) / area;
+        if (ix.semTexto) return foto > 0.5 ? "imagem" : r.curvas.length ? "curvas" : ix.grandes.length ? "imagem" : "";
+        if (letra > 60 && letra > r.letras.length) return "curvas";
+        // sem tabela, os códigos caem em áreas sem letra: controle, uso privado, desconhecido
+        var v = r.todas.filter(function (g) { return g.u !== " "; }), ruim = v.filter(function (g) { return !g.u || /^[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff\ufffd]/.test(g.u); }).length;
+        return v.length > 10 && ruim > v.length * 0.15 ? "codigo" : "";
+    }
     function ixDe(p) { return p.src ? prontos.get(p.src + ":" + p.idx) : null; }
     // páginas com tarja que vão virar imagem (para mostrar a escolha de qualidade)
     function algumaImagem() { return pags.some(function (p) { return p.objs.some(function (o) { return o.t === "tarja"; }) && (!p.src || (ixDe(p) && X.motivoImagem(p, ixDe(p)))); }); }
@@ -169,17 +178,20 @@
             if (vez !== ocupadoImg) return;
             if (pags[i] && ixDe(pags[i]) && ixDe(pags[i]).grandes.length) objetos(pags[i]);
         }
-        var com = [], sem = [];
+        var com = [], por = { curvas: [], imagem: [], codigo: [] };
         pags.forEach(function (p, i) {
-            var ix = ixDe(p);
-            if (imagensDe(p).length) com.push(i); else if (ix && ix.semTexto && ix.curvas.length) sem.push(i);
-            var m = $("minis").children[i]; if (m) m.querySelector("span").textContent = i + 1 + (imagensDe(p).length ? " 🖼" : "");
+            var ix = ixDe(p), t = !p.src ? (imagensDe(p).length ? "imagem" : "") : ix ? ix.tipo : "";
+            if (t) por[t].push(i); else if (imagensDe(p).length) com.push(i);
+            var m = $("minis").children[i]; if (m) m.querySelector("span").textContent = i + 1 + (t ? " ⚠" : imagensDe(p).length ? " 🖼" : "");
         });
-        function links(l) { return l.slice(0, 20).map(function (i) { return '<button type="button" data-ir="' + i + '">' + (i + 1) + "</button>"; }).join(" ") + (l.length > 20 ? " …" : ""); }
-        var so = com.filter(function (i) { return !pags[i].src || ixDe(pags[i]).semTexto; });
-        $("avisoImg").innerHTML = (com.length ? "<b>⚠ Este PDF tem imagens que não podem ser anonimizadas pela lista.</b> " + (com.length === 1 ? "Página" : "Páginas") + " " + links(com) + ". O que está escrito dentro de uma imagem não é encontrado" + (so.length ? (so.length === com.length ? ", e " + (so.length === 1 ? "ela é só imagem" : "elas são só imagem") + " (documento digitalizado)" : ", e " + (so.length === 1 ? "a página " : "as páginas ") + links(so) + (so.length === 1 ? " é só imagem" : " são só imagem") + " (digitalizada)") : "") + ". Confira as áreas marcadas e cubra os dados à mão com a <b>Tarja preta</b>." : "") +
-            (sem.length ? " <b>⚠ Sem texto:</b> " + (sem.length === 1 ? "página " : "páginas ") + links(sem) + " com letras em forma de desenho, que a busca não lê." : "");
-        $("avisoImg").hidden = !com.length && !sem.length;
+        function links(l) { return (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 20).map(function (i) { return '<button type="button" data-ir="' + i + '">' + (i + 1) + "</button>"; }).join(" ") + (l.length > 20 ? " …" : ""); }
+        var a = [], mao = " Cubra os dados à mão com a <b>Tarja preta</b>.";
+        if (por.curvas.length) a.push("<b>⚠ As letras deste PDF são desenhos, não texto.</b> " + links(por.curvas) + ": o programa que gerou o arquivo converteu cada letra em contorno, por isso não dá para buscar nem copiar palavras." + mao);
+        if (por.imagem.length) a.push("<b>⚠ Página digitalizada.</b> " + links(por.imagem) + ": é só imagem, e a busca não lê o que está escrito." + mao);
+        if (por.codigo.length) a.push("<b>⚠ O texto deste PDF não informa quais são as letras.</b> " + links(por.codigo) + ": a fonte veio sem a tabela de caracteres, e a busca pode não reconhecer as palavras." + mao);
+        if (com.length) a.push("<b>⚠ Este PDF tem imagens que não podem ser anonimizadas pela lista.</b> " + links(com) + ": o que está escrito dentro de uma imagem não é encontrado. Confira as áreas marcadas e cubra os dados à mão com a <b>Tarja preta</b>.");
+        $("avisoImg").innerHTML = a.map(function (x) { return "<div>" + x + "</div>"; }).join("");
+        $("avisoImg").hidden = !a.length;
         botoes();
     }
     $("avisoImg").addEventListener("click", function (e) { var b = e.target.closest("[data-ir]"); if (b) irPara(+b.dataset.ir); });
@@ -195,7 +207,7 @@
                 e.innerHTML = '<button type="button" class="mini-v" data-a="ir"><canvas></canvas><span></span></button><div class="mini-b"><button type="button" data-a="sobe" title="Mover para antes" aria-label="Mover para antes">↑</button><button type="button" data-a="desce" title="Mover para depois" aria-label="Mover para depois">↓</button><button type="button" data-a="gira" title="Girar" aria-label="Girar a página">↻</button><button type="button" data-a="copia" title="Duplicar" aria-label="Duplicar a página">⧉</button><button type="button" data-a="tira" title="Excluir" aria-label="Excluir a página">✕</button></div>';
                 olhoMini.observe(e);
             } else delete ant[p.id];
-            e.querySelector("span").textContent = i + 1 + (imagensDe(p).length ? " 🖼" : "");
+            e.querySelector("span").textContent = i + 1 + (ixDe(p) && ixDe(p).tipo ? " ⚠" : imagensDe(p).length ? " 🖼" : "");
             if (cx.children[i] !== e) cx.insertBefore(e, cx.children[i] || null);
             var ass = p.rot + "|" + JSON.stringify(p.objs.map(function (o) { return o.src ? Object.assign({}, o, { src: o.src.length }) : o; }));
             if (e.ass !== undefined && e.ass !== ass) { clearTimeout(tMini[p.id]); tMini[p.id] = setTimeout(desenharMini, 500, e); }
@@ -351,6 +363,7 @@
             ix.imgs = r.imgs; ix.curvas = r.curvas; ix.oculto = r.todas.some(function (g) { return g.inv; });
             ix.grandes = r.imgs.filter(function (m) { return m.w * m.h > 0.003 * area; }); // ícones e fios não contam
             ix.semTexto = !r.letras.some(function (g) { return g.u.trim(); });
+            ix.tipo = tipoTexto(r, ix, area);
             prontos.set(k, ix); return ix;
         })());
         return indices.get(k);
@@ -468,7 +481,7 @@
         var tot = linhas.reduce(function (s, l) { return s + l.n; }, 0);
         $("resBusca").innerHTML = '<p class="aviso ' + (tot ? "ok" : "alerta") + '">' + (tot ? tot + (tot === 1 ? " trecho será trocado por █." : " trechos serão trocados por █.") + " Confira as páginas antes de baixar." : "Nada foi encontrado.") + '</p><ul class="pd-res">' + linhas.map(function (l, k) {
             return '<li class="' + (l.n ? "" : "zero") + '"><span>' + F.esc(l.r) + "</span>" + (l.n ? '<button type="button" data-ir="' + l.pg[0] + '" data-y="' + (l.y || 0) + '">' + l.n + "×, pág. " + l.pg.slice(0, 4).map(function (x) { return x + 1; }).join(", ") + (l.pg.length > 4 ? "…" : "") + "</button>" : "<b>não encontrado</b>") + "</li>";
-        }).join("") + "</ul>" + avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. O que está escrito dentro delas não foi trocado: confira e cubra à mão.", "alerta") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
+        }).join("") + "</ul>" + avisoPag(pags.map(function (p, i) { return imagensDe(p).length ? i + 1 : 0; }).filter(Boolean), "com imagens. O que está escrito dentro delas não foi trocado: confira e cubra à mão.", "alerta") + avisoPag(pags.map(function (p, i) { var x = ixDe(p); return x && (x.tipo === "curvas" || x.tipo === "codigo") ? i + 1 : 0; }).filter(Boolean), "com letras que a busca não consegue ler (veja o aviso acima). Cubra os dados à mão.", "erro") + avisoPag(falhou, "que não pôde ser lida. Confira à mão.", "erro");
     }
     function avisoPag(l, t, c) { return l.length ? '<p class="aviso ' + c + '">' + (l.length === 1 ? "Página " : "Páginas ") + l.slice(0, 15).join(", ") + (l.length > 15 ? "…" : "") + ": " + (l.length === 1 ? "página " : "páginas ") + t + "</p>" : ""; }
     function contarBusca() { $("resBusca").innerHTML = ""; }

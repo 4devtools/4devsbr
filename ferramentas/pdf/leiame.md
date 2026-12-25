@@ -15,6 +15,7 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - `remover.js` relê o conteúdo e casa cada byte com as letras que o pdf.js encontrou (`ops`, em `busca.js`). Se as duas leituras não baterem, **não tente adivinhar**: lance erro, e a página vira imagem.
 - Também viram imagem só as páginas em que a tarja cobre imagem, desenho com curvas ou objeto do editor, as que têm OCR invisível sobre a imagem e as que usam camada oculta.
 - O resultado é reaberto: letra debaixo de tarja reprova a página, que é refeita como imagem; se ainda assim sobrar, o arquivo não é baixado.
+- `tipoTexto()` (editor.js) diz por que uma página não pode ser lida: letras em curvas, digitalizada ou fonte sem ToUnicode.
 - Imagens são avisadas ao abrir (faixa, moldura na página e ícone na miniatura). Imagens abaixo de 0,3% da página não contam.
 - Sem tarja, o PDF é editado com a pdf-lib. Se há um só arquivo com todas as páginas na ordem, o próprio documento é alterado (favoritos e formulário continuam). Senão é montado um novo; links internos são tirados para não arrastar páginas excluídas.
 - "Editar texto" e "Apagar" cobrem, não removem. O texto do site avisa isso.

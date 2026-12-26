@@ -249,7 +249,9 @@
         cpf: { nome: "CPF", re: /(?<![\dA-Za-z])\d{3}\s?\.?\s?\d{3}\s?\.?\s?\d{3}\s?-?\s?\d{2}(?![\dA-Za-z])/g, ok: function (s) { return /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(s.replace(/\s/g, "")) || cpf(s); } },
         cnpj: { nome: "CNPJ", re: /(?<![\dA-Za-z])[\dA-Z]{2}\s?\.?\s?[\dA-Z]{3}\s?\.?\s?[\dA-Z]{3}\s?\/?\s?[\dA-Z]{4}\s?-?\s?\d{2}(?![\dA-Za-z])/g, ok: function (s) { return /^[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}$/.test(s.replace(/\s/g, "")) || cnpj(s); } },
         email: { nome: "E-mail", re: /[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g },
-        telefone: { nome: "Telefone", re: /(?<![\d.,\/\-])(?:\+?55\s?)?(?:\(\s?0?\d{2}\s?\)\s?|\b\d{2}\s)?9?\s?\d{4}\s?[-. ]\s?\d{4}(?![\d.,\/\-]*\d)/g, ok: function (s) { var n = s.replace(/\D/g, "").length; return (n >= 10 && n <= 13) || /^9?\d{4}-\d{4}$/.test(s.trim()); } },
+        // com o DDD entre parênteses ou +55, o hífen é dispensável: (11) 987654321
+        telefone: { nome: "Telefone", re: /(?<![\d.,\/\-])(?:(?:\+?55\s?)?(?:\(\s?0?\d{2}\s?\)\s?|\b\d{2}\s)?9?\s?\d{4}\s?[-. ]\s?\d{4}|(?:(?:\+?55\s?)?\(\s?0?\d{2}\s?\)|\+55\s?\d{2})\s?9?\d{8})(?![\d.,\/\-]*\d)/g, ok: function (s) { var n = s.replace(/\D/g, "").length; return (n >= 10 && n <= 13) || /^9?\d{4}-\d{4}$/.test(s.trim()); },
+            rot: [[/\b(?:whats\s?app|whats|zap|tel(?:efones?)?|fones?|cel(?:ular)?|fax|contato)\b/gi, VAO]], val: "(?:\\+?55\\s?)?(?:\\(?\\s?0?\\d{2}\\s?\\)?\\s?)?9?\\s?\\d{4}\\s?[-. ]?\\s?\\d{4}" },
         cartao: { nome: "Cartão", re: /(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}(?!\d)/g, ok: luhn },
         cep: { nome: "CEP", re: /(?<![\dA-Za-z.,\/\-])\d{2}\.?\d{3}\s?-\s?\d{3}(?![\dA-Za-z\-\/]|[.,]\d)/g, rot: [[/\bCEP\b/gi, VAO]], val: "\\d{2}\\.?\\d{3}\\s?-?\\s?\\d{3}" },
         // sem rótulo, "ABC 1234" (com espaço) não conta: é comum em outros textos

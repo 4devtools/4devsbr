@@ -160,6 +160,10 @@
         processo: { re: INI + A + "{7}" + S + A + "{2}" + S + A + "{4}" + S + A + S + A + "{2}" + S + A + "{4}" + FIM, n: 17 },
         pix: { re: INI + ["{8}", "{4}", "{4}", "{4}", "{12}"].map(function (n) { return "[\\da-fA-FOoQDIl|SB]" + n; }).join("\\s?[\\-–—_~]\\s?") + FIM, n: 8 }
     };
+    // DDD entre parênteses e o resto como saiu: letras muito juntas fazem o OCR perder o hífen, trocar ou partir os algarismos
+    var FONE = /[(\[{]\s?[\dOoIl|]{2}\s?[)\]}]\s?[^\s]+(?:\s?[^\s]*\d[^\s]*){0,3}/gu;
+    // nome do campo e um número mal lido: "WhatsApp: (11) 97Z2-4l", "Tel Fixo: 4111711"
+    var ROTFONE = /(?:wh\p{L}{2,4}\s?app|\b(?:whats|zap|tel(?:efone)?|fone|cel(?:ular)?|fax))(?!\p{L})(?:\s?(?:fixo|celular|m[óo]vel|comercial|residencial))?[\s:.;]{0,3}([(\[{]\s?[\dOoIl|]{2}\s?[)\]}][^\n]{0,14}|[\d(][\d\s().\-–—]{5,16}\d)/giu;
     function acharPadraoLido(ix, nome) {
         var res = B.acharPadrao(ix, nome), f = B.legivel(ix, ix.ordens[1].o), ja = new Set([].concat.apply([], res)), x, P = FOLGA[nome];
         function junta(a, b) {
@@ -173,6 +177,16 @@
                 if (/\n/.test(x[0]) || x[0].replace(/\D/g, "").length < P.n || !/[\s.,:;'’\-–—_~)\]}\/]/.test(x[0])) { re.lastIndex = x.index + 1; continue; }
                 junta(x.index, x.index + x[0].length);
             }
+        }
+        if (nome === "telefone") {
+            FONE.lastIndex = ROTFONE.lastIndex = 0;
+            while ((x = FONE.exec(f.t))) {
+                // só o que tem de 7 a 10 algarismos depois do DDD: "(11) 10.000,00" e "(10) dias" ficam
+                var resto = x[0].replace(/^[^)\]}]*[)\]}]/, "").trim(), qt = resto.replace(/\D/g, "").length;
+                if (/^\D*$|,\d{2}$|\d\/\d|^R\$/.test(resto) || qt < 7 || qt > 10) { FONE.lastIndex = x.index + 1; continue; }
+                junta(x.index, x.index + x[0].length);
+            }
+            while ((x = ROTFONE.exec(f.t))) junta(x.index + x[0].length - x[1].length, x.index + x[0].length);
         } else if (nome === "email") {
             // o modelo em português não conhece o "@": qualquer coisa que termine em domínio é coberta, com a palavra anterior quando o OCR separou as duas partes
             DOMINIO.lastIndex = 0;

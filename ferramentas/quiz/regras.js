@@ -31,6 +31,47 @@
             })
         };
     }
+    // Arquivo de texto (o modelo está em index.html) -> quiz. Lança Error com a linha do problema.
+    function deTexto(txt) {
+        var q = { titulo: "", perguntas: [] }, p = null;
+        function erro(n, m) { throw new Error("Linha " + n + ": " + m); }
+        function fechar() { if (p && !p.alts.length) erro(p.linha, "esta pergunta não tem alternativas. Comece cada uma com ( ) ou (x)."); }
+        String(txt).split(/\r\n|\r|\n/).forEach(function (bruta, k) {
+            var n = k + 1, l = linha(bruta, 2000), m;
+            if (!l || l.charAt(0) === "#") return;
+            if (!p && (m = /^t[ií]tulo\s*:\s*(.*)$/i.exec(l))) { q.titulo = m[1]; return; }
+            if ((m = /^[-*•]?\s*([(\[])\s*([xX✓✔]?)\s*[)\]]\s*(.*)$/.exec(l))) {
+                if (!p) erro(n, "escreva a pergunta antes das alternativas.");
+                if (!m[3]) erro(n, "alternativa em branco.");
+                if (m[3].length > 120) erro(n, "a alternativa passa de 120 letras.");
+                if (p.alts.length >= MAX_ALT) erro(n, "use no máximo " + MAX_ALT + " alternativas por pergunta.");
+                if (m[2]) p.certas.push(p.alts.length);
+                if (m[1] === "[") p.tipo = "varias";
+                p.alts.push(m[3]); return;
+            }
+            if (p && (m = /^pontos\s*:\s*(\d+)$/i.exec(l))) { if (+m[1] > MAX_PONTOS) erro(n, "o máximo é " + MAX_PONTOS + " pontos."); p.pontos = +m[1]; return; }
+            if (p && (m = /^tempo\s*:\s*(?:(\d+)\s*(s|seg|segundos?|min|minutos?)?|sem limite)$/i.exec(l))) {
+                p.tempo = m[1] ? m[1] * (/^m/i.test(m[2] || "") ? 60 : 1) : 0;
+                if (p.tempo > 600) erro(n, "o máximo é 10 minutos por pergunta."); return;
+            }
+            if (p && !p.alts.length) p.texto += " " + l; // pergunta em mais de uma linha
+            else {
+                fechar();
+                if (q.perguntas.length >= MAX_PERG) erro(n, "o limite é de " + MAX_PERG + " perguntas.");
+                p = novaPergunta("uma"); p.alts = []; p.linha = n; p.texto = l.replace(/^\d+\s*[.)]\s+/, ""); q.perguntas.push(p);
+            }
+            if (p.texto.length > 300) erro(n, "a pergunta passa de 300 letras.");
+        });
+        fechar();
+        if (!p) throw new Error("O arquivo não tem perguntas.");
+        q.perguntas.forEach(function (x) {
+            if (x.alts.length < MIN_ALT) erro(x.linha, "use pelo menos " + MIN_ALT + " alternativas.");
+            if (x.certas.length > 1) x.tipo = "varias";
+            var par = PARES.filter(function (y) { return x.tipo === "uma" && y.join("|").toLowerCase() === x.alts.join("|").toLowerCase(); })[0];
+            if (par) { x.tipo = "sn"; x.alts = par.slice(); }
+        });
+        return conferir(q);
+    }
     // O que falta para poder abrir a sala: [{ i (pergunta, ou -1), m }]
     function faltas(q) {
         var r = [];
@@ -83,6 +124,6 @@
         l.forEach(function (x, i) { x.pos = i && !cmp(l[i - 1], x) ? l[i - 1].pos : i + 1; });
         return l;
     }
-    var R = { MIN_ALT: MIN_ALT, MAX_ALT: MAX_ALT, MAX_PERG: MAX_PERG, PARES: PARES, linha: linha, entre: entre, novaPergunta: novaPergunta, conferir: conferir, faltas: faltas, respostaValida: respostaValida, acerto: acerto, pontuar: pontuar, contadas: contadas, classificar: classificar };
+    var R = { MIN_ALT: MIN_ALT, MAX_ALT: MAX_ALT, MAX_PERG: MAX_PERG, PARES: PARES, linha: linha, entre: entre, novaPergunta: novaPergunta, conferir: conferir, deTexto: deTexto, faltas: faltas, respostaValida: respostaValida, acerto: acerto, pontuar: pontuar, contadas: contadas, classificar: classificar };
     if (typeof module === "object" && module.exports) module.exports = R; else root.QuizRegras = R;
 })(this);

@@ -47,7 +47,9 @@
                 <div class="caixa">
                     <h2>Criar</h2>
                     <p class="qz-dica">Escreva o quiz, abra a sala e controle o tempo daqui.</p>
-                    <div class="barra"><button type="button" class="tb pri grande" id="btnNovo">Criar quiz</button><button type="button" class="tb" id="btnImportar">Abrir arquivo</button><input type="file" id="arquivo" accept=".json,application/json" hidden></div>
+                    <div class="barra"><button type="button" class="tb pri grande" id="btnNovo">Criar quiz</button><button type="button" class="tb" id="btnImportar">Abrir arquivo</button><input type="file" id="arquivo" accept=".txt,.json,text/plain,application/json" hidden></div>
+                    <div class="aviso erro" id="erroArq" role="alert"></div>
+                    <p class="qz-dica">Prefere escrever num arquivo de texto? <a href="#arquivo-de-texto">Veja o modelo</a>.</p>
                 </div>
             </div>
             <section class="caixa qz-salas" id="meusQuizzes" hidden><h2>Meus quizzes</h2><ul id="listaQuizzes"></ul></section>
@@ -112,6 +114,43 @@
                     <li><strong>Comece.</strong> Você controla o tempo: pode dar mais, encerrar antes e passar para a próxima.</li>
                     <li>No fim, todos veem a classificação e as respostas certas. Você pode <strong>baixar o resultado</strong> em CSV, com o que cada um respondeu.</li>
                 </ol>
+            </article>
+            <article class="article" id="arquivo-de-texto">
+                <h2>Criar o quiz num arquivo de texto</h2>
+                <ol>
+                    <li>Baixe ou copie o modelo e abra no Bloco de Notas ou em outro editor de texto.</li>
+                    <li>Troque as perguntas pelas suas e salve como <code>.txt</code>.</li>
+                    <li>Na tela inicial do quiz, clique em <strong>Abrir arquivo</strong>. As perguntas aparecem no editor para você conferir.</li>
+                </ol>
+<pre id="modelo">Título: Conhecimentos gerais
+
+1. Qual é a capital da Austrália?
+( ) Sydney
+(x) Camberra
+( ) Melbourne
+( ) Perth
+Tempo: 20
+Pontos: 100
+
+2. Quais destes números são primos?
+[x] 2
+[ ] 9
+[x] 7
+Tempo: 30
+Pontos: 200
+
+3. A Lua gira em torno da Terra?
+(x) Sim
+( ) Não</pre>
+                <p><button type="button" class="tb pri" id="btnModelo">Baixar modelo</button> <button type="button" class="tb" id="btnCopiaModelo">Copiar modelo</button></p>
+                <ul>
+                    <li><strong>Alternativas:</strong> de 2 a 6, uma por linha. Comece com <code>( )</code> e marque a certa com <code>(x)</code>.</li>
+                    <li><strong>Mais de uma certa:</strong> use colchetes, <code>[ ]</code> e <code>[x]</code>.</li>
+                    <li><strong>Sim ou não:</strong> escreva as alternativas Sim e Não, Verdadeiro e Falso ou Certo e Errado, nessa ordem.</li>
+                    <li><strong>Tempo e Pontos</strong> são opcionais. Sem eles, valem 20 segundos e 100 pontos. O tempo também aceita <code>2 min</code> e <code>sem limite</code>.</li>
+                    <li>O número antes da pergunta é opcional, e linhas que começam com <code>#</code> são ignoradas.</li>
+                </ul>
+                <p>O ritmo, a troca de resposta e a rapidez você escolhe no editor. Se houver algo errado no arquivo, a página mostra em qual linha.</p>
             </article>
             <article class="article">
                 <h2>Os dois ritmos</h2>

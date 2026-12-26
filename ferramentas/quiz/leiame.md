@@ -3,6 +3,7 @@
 Página: https://4devsbr.com.br/ferramentas/quiz/ (convite: `?sala=CODIGO`)
 
 - `regras.js`: confere o quiz, pontua e classifica. Sem tela nem rede; no Node, `require` devolve as funções.
+- Arquivos: "Abrir arquivo" aceita o `.json` baixado do editor (quiz completo) e um `.txt` escrito à mão (`deTexto()`; só título, perguntas, tempo e pontos). O modelo é o `<pre id="modelo">` do `index.html`, usado também para baixar e copiar.
 - `sala.js`: conexão (PeerJS). Só transporta mensagens.
 - `quiz.js`: editor, tela do anfitrião e tela do convidado.
 

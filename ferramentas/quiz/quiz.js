@@ -38,7 +38,7 @@
 
     // ------------------------------------------------------------ início
     function inicio() {
-        url(); mostrar("telaInicio");
+        url(); mostrar("telaInicio"); $("erroArq").textContent = "";
         var qs = guardados(GQ), ss = guardados(GS).filter(function (s) { return s.cod && s.part && s.quiz; });
         ss.splice(MAX_SALAS).forEach(function (s) { esquecer(GS + s.cod); });
         $("meusQuizzes").hidden = !qs.length; $("minhasSalas").hidden = !ss.length;
@@ -66,9 +66,19 @@
     $("btnImportar").addEventListener("click", function () { $("arquivo").click(); });
     $("arquivo").addEventListener("change", function () {
         var a = this.files[0]; this.value = ""; if (!a) return;
-        F.lerTexto(a).then(function (t) { var q = R.conferir(JSON.parse(t.texto)); if (!q || !q.perguntas.length) throw 0; editar(q); F.toast("Quiz aberto"); })
-            .catch(function () { F.toast("Este arquivo não é um quiz baixado daqui."); });
+        $("erroArq").textContent = "";
+        F.lerTexto(a).then(function (t) {
+            var q;
+            if (/^\s*[{[]\s*"/.test(t.texto)) { // baixado do editor
+                try { q = R.conferir(JSON.parse(t.texto)); } catch (e) { q = null; }
+                if (!q || !q.perguntas.length) throw new Error("Este arquivo não é um quiz baixado daqui.");
+            } else q = R.deTexto(t.texto);
+            editar(q); F.toast(plural(q.perguntas.length, "pergunta aberta", "perguntas abertas"));
+        }).catch(function (e) { $("erroArq").textContent = e.message; });
     });
+
+    $("btnModelo").addEventListener("click", function () { F.baixar("\ufeff" + $("modelo").textContent.trim().replace(/\n/g, "\r\n") + "\r\n", "modelo-quiz.txt"); });
+    $("btnCopiaModelo").addEventListener("click", function () { F.copiar($("modelo").textContent.trim(), "Modelo copiado"); });
 
     // ------------------------------------------------------------ editor
     var Q = null, avisou = false;

@@ -228,13 +228,46 @@
     function cpf(s) { var d = s.replace(/\D/g, ""); return d.length === 11 && !/^(\d)\1+$/.test(d) && dv(d, [10, 9, 8, 7, 6, 5, 4, 3, 2]) === +d[9] && dv(d, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) === +d[10]; }
     function cnpj(s) { var d = s.toUpperCase().replace(/[^A-Z0-9]/g, ""), p = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; return d.length === 14 && !/^(\d)\1+$/.test(d) && dv(d, p.slice(1)) === +d[12] && dv(d, p) === +d[13]; }
     function luhn(s) { var d = s.replace(/\D/g, ""), t = 0; for (var i = 0; i < d.length; i++) { var n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } t += n; } return d.length >= 13 && !/^(\d)\1+$/.test(d) && t % 10 === 0; }
+    function cns(s) { var d = s.replace(/\D/g, ""), t = 0; for (var i = 0; i < d.length; i++) t += d[i] * (15 - i); return d.length === 15 && t % 11 === 0; }
+    // número único do CNJ: NNNNNNN-DD.AAAA.J.TR.OOOO. Sem a pontuação, vale pelo dígito verificador (módulo 97)
+    function cnj(s) {
+        if (/^\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}$/.test(s.replace(/\s/g, ""))) return true;
+        var d = s.replace(/\D/g, ""), n = d.slice(0, 7) + d.slice(9) + d.slice(7, 9), r = 0;
+        for (var i = 0; i < n.length; i++) r = (r * 10 + +n[i]) % 97;
+        return r === 1;
+    }
+    function misto(s) { return s.replace(/\D/g, "").length >= 5 && s.replace(/[^A-Za-z]/g, "").length >= 2; }
+    // Entre o rótulo e o valor: até 30 caracteres da mesma linha, sem número, sem tarja (█) e sem o rótulo de outro campo
+    var VAO = "(?:(?!\\b(?:cpf|cnpj|cep|rg|cnh|tel|fone|cel|nasc|emiss|exped|admiss|valid|venc|placa|chassi|renavam|pis|pasep|cns|t[íi]tulo|passaporte|ag[êe]ncia|conta))[^\\d\\n█]){0,30}?";
+    var MES = "(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)";
+    var DATA = "(?:\\d{1,2}\\s?[\\/.\\-]\\s?\\d{1,2}\\s?[\\/.\\-]\\s?(?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}o?[\\s\\/.\\-]{1,3}(?:de\\s+)?" + MES + "[a-zç]{0,6}[\\s\\/.\\-]{1,3}(?:de\\s+)?\\d{4}|\\d{8})";
+    var NAOPLACA = "(?!(?:NBR|ISO|IEC)|(?:JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\\s?-?\\s?(?:19|20)\\d{2})"; // normas e meses
+    // re (conferido por ok): formato que dispensa rótulo. rot + val (conferido por okRot): o valor vale por estar ao lado
+    // ou abaixo do rótulo [[rótulo, o que pode haver no meio, valor, se for diferente de val]]
     // com pontuação completa, cobre mesmo com dígito verificador errado (pode ser erro de digitação)
     var PADROES = {
         cpf: { nome: "CPF", re: /(?<![\dA-Za-z])\d{3}\s?\.?\s?\d{3}\s?\.?\s?\d{3}\s?-?\s?\d{2}(?![\dA-Za-z])/g, ok: function (s) { return /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(s.replace(/\s/g, "")) || cpf(s); } },
         cnpj: { nome: "CNPJ", re: /(?<![\dA-Za-z])[\dA-Z]{2}\s?\.?\s?[\dA-Z]{3}\s?\.?\s?[\dA-Z]{3}\s?\/?\s?[\dA-Z]{4}\s?-?\s?\d{2}(?![\dA-Za-z])/g, ok: function (s) { return /^[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}$/.test(s.replace(/\s/g, "")) || cnpj(s); } },
         email: { nome: "E-mail", re: /[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g },
         telefone: { nome: "Telefone", re: /(?<![\d.,\/\-])(?:\+?55\s?)?(?:\(\s?0?\d{2}\s?\)\s?|\b\d{2}\s)?9?\s?\d{4}\s?[-. ]\s?\d{4}(?![\d.,\/\-]*\d)/g, ok: function (s) { var n = s.replace(/\D/g, "").length; return (n >= 10 && n <= 13) || /^9?\d{4}-\d{4}$/.test(s.trim()); } },
-        cartao: { nome: "Cartão", re: /(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}(?!\d)/g, ok: luhn }
+        cartao: { nome: "Cartão", re: /(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}(?!\d)/g, ok: luhn },
+        cep: { nome: "CEP", re: /(?<![\dA-Za-z.,\/\-])\d{2}\.?\d{3}\s?-\s?\d{3}(?![\dA-Za-z\-\/]|[.,]\d)/g, rot: [[/\bCEP\b/gi, VAO]], val: "\\d{2}\\.?\\d{3}\\s?-?\\s?\\d{3}" },
+        // sem rótulo, "ABC 1234" (com espaço) não conta: é comum em outros textos
+        placa: { nome: "Placa", re: new RegExp("(?<![\\dA-Za-z\\-])" + NAOPLACA + "[A-Z]{3}(?:\\s?-\\s?\\d[A-Z\\d]\\d{2}|\\d[A-Z\\d]\\d{2}|\\s\\d[A-Z]\\d{2})(?![\\dA-Za-z\\-])", "g"), rot: [[/\bplacas?\b/gi, VAO]], val: "[A-Z]{3}\\s?-?\\s?\\d[A-Z\\d]\\d{2}" },
+        chassi: { nome: "Chassi", re: /(?<![\dA-Za-z])[A-Z\d]{17}(?![\dA-Za-z])/g, ok: misto, okRot: misto, rot: [[/\bchassis?\b/gi, VAO]], val: "(?:[A-Z\\d]{15,18}|(?:[A-Z\\d][ .\\-]?){16}[A-Z\\d])" },
+        nascimento: { nome: "Data de nascimento", rot: [[/\bnasc(?:imento\b|to\b|\b)|\bD\.?N\b/gi, VAO], [/\bnascid[oa]s?\b/gi, VAO.replace("\\n", "").replace("30", "80")]], val: DATA },
+        rg: { nome: "RG", re: /(?<![\dA-Za-z.,\/\-])\d{1,2}\.\d{3}\.\d{3}\s?-\s?[\dXx](?![\dA-Za-z])/g, rot: [[/\bR\.?G\b|\bregistro geral\b|\bidentidade\b/gi, VAO]], val: "(?:(?!no)[A-Z]{1,2}\\s?-?\\s?)?(?:\\d{1,3}(?:[. ]\\d{3}){1,3}|\\d{5,13})(?:\\s?-\\s?[\\dX]{1,2}|X)?" },
+        cnh: { nome: "CNH", rot: [[/\bCNH\b|\bhabilita[çc][ãa]o\b|\bregistro\b/gi, VAO]], val: "\\d{11}" },
+        titulo: { nome: "Título de eleitor", rot: [[/\bt[íi]tulo\s+(?:de\s+)?eleitor(?:al)?\b|\binscri[çc][ãa]o\s+eleitoral\b/gi, VAO]], val: "\\d{4}[\\s.]?\\d{4}[\\s.]?\\d{4}" },
+        pis: { nome: "PIS/PASEP/NIS", re: /(?<![\dA-Za-z.,\/\-])\d{3}\.\d{5}\.\d{2}\s?-\s?\d(?![\dA-Za-z])/g, rot: [[/\b(?:PIS|PASEP|NIS|NIT)\b/gi, VAO]], val: "\\d{3}\\.?\\d{5}\\.?\\d{2}\\s?-?\\s?\\d" },
+        cns: { nome: "Cartão do SUS", re: /(?<![\dA-Za-z.,\/\-])[12789]\d{2}\s?\d{4}\s?\d{4}\s?\d{4}(?![\dA-Za-z])/g, ok: cns, rot: [[/\bCNS\b|\bSUS\b|\bcart[ãa]o\s+(?:nacional\s+)?de\s+sa[úu]de\b/gi, VAO]], val: "\\d{3}[\\s.]?\\d{4}[\\s.]?\\d{4}[\\s.]?\\d{4}" },
+        passaporte: { nome: "Passaporte", rot: [[/\bpassaporte\b|\bpassport\b/gi, VAO]], val: "[A-Z]{1,2}\\s?\\d{6,8}" },
+        renavam: { nome: "Renavam", rot: [[/\brenavam\b/gi, VAO]], val: "\\d{8,10}\\s?-?\\s?\\d" },
+        conta: { nome: "Agência e conta", rot: [
+            [/\bag[êe]ncia\b|\bag\b/gi, VAO.replace("30", "12"), "\\d{3,5}(?:\\s?-\\s?[\\dX])?"],
+            [/\bconta(?:[\s\-]+(?:corrente|poupan[çc]a|sal[áa]rio))?\b|\bpoupan[çc]a\b|\bc\/[cp]\b|\bcc\b/gi, VAO.replace("30", "12"), "(?:\\d{3,5}(?:-[\\dX])?\\s?[\\/|]\\s?)?(?:(?:\\d{1,3}(?:\\.\\d{3})+|\\d{1,12})\\s?-\\s?[\\dX]{1,2}|\\d{5,13})(?![.,]\\d)"]] },
+        pix: { nome: "Chave Pix aleatória", re: /(?<![\dA-Za-z])[\dA-F]{8}\s?-\s?[\dA-F]{4}\s?-\s?[\dA-F]{4}\s?-\s?[\dA-F]{4}\s?-\s?[\dA-F]{12}(?![\dA-Za-z])/gi },
+        processo: { nome: "Processo judicial", re: /(?<![\dA-Za-z.])\d{7}\s?-?\s?\d{2}\s?\.?\s?\d{4}\s?\.?\s?\d\s?\.?\s?\d{2}\s?\.?\s?\d{4}(?![\dA-Za-z])/g, ok: cnj }
     };
     // Texto de uma ordem com espaços nos vãos, para as expressões acima
     function legivel(ix, ordem) {
@@ -249,10 +282,57 @@
         });
         return { t: t, m: m };
     }
+    // Pedaços de linha separados por vãos largos (células), com a posição na linha
+    function celulas(ix) {
+        if (ix.cel) return ix.cel;
+        ix.cel = [];
+        ix.linhas.forEach(function (l) {
+            var f = legivel(ix, l), ini = 0;
+            for (var k = 0; k <= f.t.length; k++) if (k === f.t.length || f.t[k] === "\n") { if (k > ini) ix.cel.push({ t: f.t.slice(ini, k), m: f.m.slice(ini, k), g: ix.gs[f.m[ini]], l: eixo(ix.gs[f.m[ini]]).l }); ini = k + 1; }
+        });
+        ix.cel.sort(function (a, b) { return a.l - b.l; });
+        return ix.cel;
+    }
+    function semVazio(m) { return Array.from(new Set(m.filter(function (i) { return i >= 0; }))); }
+    function faixa(ix, l) { var e = l.map(function (i) { return eixo(ix.gs[i]); }); return [Math.min.apply(null, e.map(function (x) { return x.a; })), Math.max.apply(null, e.map(function (x) { return x.b; }))]; }
+    // Valores na coluna do rótulo, logo abaixo dele, enquanto houver um em cada linha (formulário ou tabela)
+    function abaixo(ix, rot, P, val) {
+        var g = ix.gs[rot[0]], fx = faixa(ix, rot), l = eixo(g).l, re = new RegExp("(?<![\\dA-Za-z])(?:" + val + ")(?![\\dA-Za-z])", "gi"), res = [], cel = celulas(ix), k = 0, linha, achou;
+        function cruza(m) { var f = faixa(ix, m); return Math.min(f[1], fx[1]) > Math.max(f[0], fx[0]); }
+        for (;;) {
+            while (k < cel.length && (cel[k].g.ang !== g.ang || cel[k].l - l < 0.5 * g.tam || !cruza(semVazio(cel[k].m)))) k++;
+            if (k === cel.length || cel[k].l - l > 3.5 * Math.max(g.tam, cel[k].g.tam)) return res;
+            linha = cel[k].l; achou = false;
+            for (; k < cel.length && cel[k].l - linha < 0.35 * g.tam; k++) {
+                if (cel[k].g.ang !== g.ang) continue;
+                var x; re.lastIndex = 0;
+                while ((x = re.exec(cel[k].t))) {
+                    var v = semVazio(cel[k].m.slice(x.index, x.index + x[0].length));
+                    if ((!P.okRot || P.okRot(x[0])) && cruza(v)) { res.push(v); achou = true; }
+                }
+            }
+            if (!achou) return res;
+            l = linha;
+        }
+    }
+    // há tarja entre as duas letras, na ordem da tela? Então o valor do rótulo já foi coberto
+    function tarjado(ix, a, b) { var g = ix.ordens[1]; return g.o.slice(g.pos[a], g.pos[b]).some(function (i) { return ix.gs[i].u[0] === "\u2588"; }); }
+    function porRotulo(ix, f, P, junta) {
+        P.rot.forEach(function (r) {
+            var val = r[2] || P.val, re = new RegExp(r[0].source, "gi"), ao = new RegExp(r[1] + "\\n?[\\s:.\\-]*(?<![\\dA-Za-z])(" + val + ")(?![\\dA-Za-z])", "iy"), x, y;
+            while ((x = re.exec(f.t))) {
+                ao.lastIndex = re.lastIndex; y = ao.exec(f.t);
+                if (y && (!P.okRot || P.okRot(y[1]))) { var v = semVazio(f.m.slice(ao.lastIndex - y[1].length, ao.lastIndex)); if (!tarjado(ix, f.m[x.index], v[0])) junta(v); }
+                else if (!/^[^\n█]{0,30}\n?[\s:]*█/.test(f.t.slice(re.lastIndex, re.lastIndex + 60))) abaixo(ix, semVazio(f.m.slice(x.index, re.lastIndex)), P, val).forEach(junta);
+            }
+        });
+    }
     function acharPadrao(ix, nome) {
         var P = PADROES[nome], res = [], vistos = new Set();
         ix.ordens.forEach(function (ord) {
             var f = legivel(ix, ord.o), x;
+            if (P.rot) porRotulo(ix, f, P, function (l) { novo(res, vistos, l); });
+            if (!P.re) return;
             P.re.lastIndex = 0;
             while ((x = P.re.exec(f.t))) {
                 if (/\n/.test(x[0]) || (P.ok && !P.ok(x[0]))) { P.re.lastIndex = x.index + 1; continue; }
@@ -311,6 +391,6 @@
         return null;
     }
 
-    var api = { letras: letras, semTexto: semTexto, tipoTexto: tipoTexto, marcarZonas: marcarZonas, indice: indice, achar: achar, palavras: palavras, limpo: limpo, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, cpf: cpf, cnpj: cnpj };
+    var api = { letras: letras, semTexto: semTexto, tipoTexto: tipoTexto, marcarZonas: marcarZonas, indice: indice, achar: achar, palavras: palavras, limpo: limpo, acharPadrao: acharPadrao, caixas: caixas, trecho: trecho, legivel: legivel, PADROES: PADROES, NAOPLACA: NAOPLACA, cpf: cpf, cnpj: cnpj };
     if (typeof module === "object" && module.exports) module.exports = api; else root.PdfBusca = api;
 })(typeof window === "undefined" ? globalThis : window);

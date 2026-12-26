@@ -446,6 +446,18 @@
 
     // ------------------------------------------------------------ anonimizar
     function valores() { var v = new Set(); return $("valores").value.split(/\n/).map(function (s) { return s.trim(); }).filter(function (s) { var k = s.toLowerCase(); if (!s || v.has(k)) return false; v.add(k); return true; }); }
+    // tipos menos comuns: ficam numa janela, e os marcados aparecem no painel como fichas
+    function menosComuns() { return Array.prototype.slice.call($("dlgTipos").querySelectorAll("[data-pad]")); }
+    function fichas() { $("fichas").innerHTML = menosComuns().filter(function (c) { return c.checked; }).map(function (c) { var n = B.PADROES[c.dataset.pad].nome; return '<button type="button" data-tira="' + c.dataset.pad + '" title="Tirar da busca" aria-label="Tirar ' + n + ' da busca">' + n + ' <span aria-hidden="true">✕</span></button>'; }).join(""); }
+    var antesTipos = null; // marcados ao abrir a janela; volta a eles se a pessoa cancelar (botão ou Esc)
+    $("btnTipos").addEventListener("click", function () { antesTipos = menosComuns().map(function (c) { return c.checked; }); $("dlgTipos").showModal(); });
+    $("usarTipos").addEventListener("click", function () { antesTipos = null; $("dlgTipos").close(); });
+    $("cancelarTipos").addEventListener("click", function () { $("dlgTipos").close(); });
+    $("dlgTipos").addEventListener("close", function () { if (antesTipos) menosComuns().forEach(function (c, i) { c.checked = antesTipos[i]; }); antesTipos = null; fichas(); });
+    $("todosTipos").addEventListener("click", function () { menosComuns().forEach(function (c) { c.checked = true; }); });
+    $("nenhumTipo").addEventListener("click", function () { menosComuns().forEach(function (c) { c.checked = false; }); });
+    $("fichas").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (!b) return; menosComuns().forEach(function (c) { if (c.dataset.pad === b.dataset.tira) c.checked = false; }); fichas(); $("btnTipos").focus(); });
+    fichas(); // o navegador pode devolver as marcas ao recarregar a página
     function tipos() { return Array.prototype.filter.call(document.querySelectorAll("[data-pad]"), function (c) { return c.checked; }).map(function (c) { return c.dataset.pad; }); }
     // ------------------------------------------------------------ OCR
     var lidas = new Map(); // página -> { ix, giro, area } do que foi lido nas imagens
@@ -515,7 +527,7 @@
         if (!vs.length && !tp.length) { $("resBusca").innerHTML = '<p class="aviso erro">Digite os valores, um por linha, ou marque um tipo de dado.</p>'; return; }
         if (ocupado) return;
         fecharTexto();
-        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); }, o: function (ix, l) { var a = O.achar(ix, v, inteira); l.ap += a.aprox; return a.l; } }; }).concat(tp.map(function (t) { return { r: "Todo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); }, o: function (ix) { return O.acharPadrao(ix, t); } }; }));
+        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); }, o: function (ix, l) { var a = O.achar(ix, v, inteira); l.ap += a.aprox; return a.l; } }; }).concat(tp.map(function (t) { return { r: "Tipo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); }, o: function (ix) { return O.acharPadrao(ix, t); } }; }));
         linhas.forEach(function (l) { l.n = 0; l.ap = 0; l.pg = []; });
         var falhou = [];
         for (var i = 0; i < pags.length; i++) {
@@ -583,7 +595,7 @@
                 // letras postas no editor sobre a área apagada não contam: são da camada nova
                 var zs = X.zonas({ objs: copia[i].objs.filter(function (o) { return o.t === "tarja"; }) });
                 if ((await pg.getAnnotations()).length || (img && $("tudoImg").checked && t.todas.length) || (B.marcarZonas(gs, zs), gs.some(function (g) { return g.rem; })) || (!img && sobrouDesenho(t.curvas, zs))) { if (forcar.has(i)) throw new Error("a conferência encontrou texto numa página que virou imagem"); forcar.add(i); ruins++; continue; }
-                if (!img && (vs.length || tp.length)) { var ix = B.indice(gs); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ix, x).length; })) faltam.push(i + 1); }
+                if (!img && (vs.length || tp.length)) { var ix = B.indice(gs), ixT = B.indice(t.letras.filter(function (g) { return g.u.trim(); })); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ixT, x).length; })) faltam.push(i + 1); }
                 pg.cleanup();
             }
             await d.destroy();
@@ -650,7 +662,7 @@
     $("zoomTxt").addEventListener("click", function () { ajustar = true; medirZoom(); darZoom(zoom); });
     var tr = 0; window.addEventListener("resize", function () { clearTimeout(tr); tr = setTimeout(function () { if (pags.length && ajustar && !editando) { var z = zoom; medirZoom(); if (z !== zoom) darZoom(zoom); } }, 200); });
     document.addEventListener("keydown", function (e) {
-        if (!pags.length || $("dlgAss").open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+        if (!pags.length || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
         var k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, o = objSel();
         if (c && k === "z") { e.preventDefault(); if (e.shiftKey) troca(refaz, desfaz); else troca(desfaz, refaz); }
         else if (c && k === "y") { e.preventDefault(); troca(refaz, desfaz); }

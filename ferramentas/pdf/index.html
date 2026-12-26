@@ -83,7 +83,7 @@
                     <button type="button" class="tb" id="btnLista">Carregar lista de um arquivo</button>
                     <p></p>
                     <span class="t">Cobrir também todos os dados destes tipos</span>
-                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label></div>
+                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label><label class="chk"><input type="checkbox" data-pad="cep"> CEP</label><label class="chk"><input type="checkbox" data-pad="placa"> Placa de veículo</label><label class="chk"><input type="checkbox" data-pad="chassi"> Chassi</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo"><input type="checkbox" data-pad="nascimento"> Data de nascimento</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo, ou em qualquer lugar no formato 12.345.678-9"><input type="checkbox" data-pad="rg"> RG</label></div>
                     <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
                     <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
                     <div id="resBusca" role="status"></div>
@@ -113,7 +113,7 @@
                 <h2>Como anonimizar com tarja preta</h2>
                 <ol>
                     <li>Escreva ou carregue a lista de valores: nomes, CPF, endereços, números de processo ou de conta.</li>
-                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, e-mail, telefone, cartão) para cobrir todos, mesmo os que não estão na lista.</li>
+                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, RG, e-mail, telefone, cartão, CEP, placa, chassi, data de nascimento) para cobrir todos, mesmo os que não estão na lista. O nascimento é encontrado pelo nome do campo, como “Nascimento” ou “nascido em”; as outras datas ficam. O RG também, a não ser no formato 12.345.678-9.</li>
                     <li>Clique em <strong>Aplicar tarjas</strong> e veja quantas vezes cada valor foi encontrado. Os que aparecem como “não encontrado” precisam de atenção: podem estar escritos de outro jeito.</li>
                     <li>Veja se há o aviso amarelo de <strong>imagens</strong>. O que está escrito dentro delas não entra na busca.</li>
                     <li>Percorra as páginas. Para cobrir uma foto, uma assinatura ou um documento digitalizado, use a ferramenta <strong>Tarja preta</strong> e arraste.</li>

@@ -515,7 +515,7 @@
         if (!vs.length && !tp.length) { $("resBusca").innerHTML = '<p class="aviso erro">Digite os valores, um por linha, ou marque um tipo de dado.</p>'; return; }
         if (ocupado) return;
         fecharTexto();
-        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); }, o: function (ix, l) { var a = O.achar(ix, v, inteira); l.ap += a.aprox; return a.l; } }; }).concat(tp.map(function (t) { return { r: "Todo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); }, o: function (ix) { return O.acharPadrao(ix, t); } }; }));
+        var antes = foto(), linhas = vs.map(function (v) { return { r: v, f: function (ix) { return B.achar(ix, v, inteira); }, o: function (ix, l) { var a = O.achar(ix, v, inteira); l.ap += a.aprox; return a.l; } }; }).concat(tp.map(function (t) { return { r: "Tipo " + B.PADROES[t].nome, f: function (ix) { return B.acharPadrao(ix, t); }, o: function (ix) { return O.acharPadrao(ix, t); } }; }));
         linhas.forEach(function (l) { l.n = 0; l.ap = 0; l.pg = []; });
         var falhou = [];
         for (var i = 0; i < pags.length; i++) {
@@ -583,7 +583,7 @@
                 // letras postas no editor sobre a área apagada não contam: são da camada nova
                 var zs = X.zonas({ objs: copia[i].objs.filter(function (o) { return o.t === "tarja"; }) });
                 if ((await pg.getAnnotations()).length || (img && $("tudoImg").checked && t.todas.length) || (B.marcarZonas(gs, zs), gs.some(function (g) { return g.rem; })) || (!img && sobrouDesenho(t.curvas, zs))) { if (forcar.has(i)) throw new Error("a conferência encontrou texto numa página que virou imagem"); forcar.add(i); ruins++; continue; }
-                if (!img && (vs.length || tp.length)) { var ix = B.indice(gs); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ix, x).length; })) faltam.push(i + 1); }
+                if (!img && (vs.length || tp.length)) { var ix = B.indice(gs), ixT = B.indice(t.letras.filter(function (g) { return g.u.trim(); })); if (vs.some(function (v) { return B.achar(ix, v, inteira).length; }) || tp.some(function (x) { return B.acharPadrao(ixT, x).length; })) faltam.push(i + 1); }
                 pg.cleanup();
             }
             await d.destroy();

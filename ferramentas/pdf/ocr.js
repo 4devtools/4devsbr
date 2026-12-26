@@ -152,7 +152,10 @@
         cpf: { re: INI + A + "{3}" + S + A + "{3}" + S + A + "{3}" + S + A + "{2}" + FIM, n: 9 },
         cnpj: { re: INI + A + "{2}" + S + A + "{3}" + S + A + "{3}[\\s.,/\\\\|1lI]{0,3}" + A + "{4}" + S + A + "{2}" + FIM, n: 12 },
         telefone: { re: INI + "(?:\\+?55" + S + ")?[(\\[{]?\\s?0?\\d{2}\\s?[)\\]}]?\\s?9?" + S + "\\d{4}[\\s.,:\\-–—_~]{1,3}\\d{4}" + FIM, n: 10 },
-        cartao: { re: INI + A + "{4}" + S + A + "{4}" + S + A + "{4}" + S + A + "{4}" + FIM, n: 14 }
+        cartao: { re: INI + A + "{4}" + S + A + "{4}" + S + A + "{4}" + S + A + "{4}" + FIM, n: 14 },
+        cep: { re: INI + A + "{2}[.,]?\\s?" + A + "{3}\\s?[\\-–—_~]\\s?" + A + "{3}" + FIM, n: 7 },
+        placa: { re: INI + B.NAOPLACA + "[A-Z]{3}\\s?[\\-–—_~]\\s?" + A + "[A-Z\\d]" + A + "{2}" + FIM, n: 2 },
+        rg: { re: INI + A + "{1,2}[.,]\\s?" + A + "{3}[.,]\\s?" + A + "{3}\\s?[\\-–—_~]\\s?[\\dXx]" + FIM, n: 7 }
     };
     function acharPadraoLido(ix, nome) {
         var res = B.acharPadrao(ix, nome), f = B.legivel(ix, ix.ordens[1].o), ja = new Set([].concat.apply([], res)), x, P = FOLGA[nome];

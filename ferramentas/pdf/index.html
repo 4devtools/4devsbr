@@ -83,7 +83,8 @@
                     <button type="button" class="tb" id="btnLista">Carregar lista de um arquivo</button>
                     <p></p>
                     <span class="t">Cobrir também todos os dados destes tipos</span>
-                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label><label class="chk"><input type="checkbox" data-pad="cep"> CEP</label><label class="chk"><input type="checkbox" data-pad="placa"> Placa de veículo</label><label class="chk"><input type="checkbox" data-pad="chassi"> Chassi</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo"><input type="checkbox" data-pad="nascimento"> Data de nascimento</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo, ou em qualquer lugar no formato 12.345.678-9"><input type="checkbox" data-pad="rg"> RG</label></div>
+                    <div class="pd-tipos"><label class="chk"><input type="checkbox" data-pad="cpf"> CPF</label><label class="chk"><input type="checkbox" data-pad="cnpj"> CNPJ</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo, ou em qualquer lugar no formato 12.345.678-9"><input type="checkbox" data-pad="rg"> RG</label><label class="chk" title="Coberto quando está ao lado ou logo abaixo do nome do campo"><input type="checkbox" data-pad="nascimento"> Nascimento</label><label class="chk"><input type="checkbox" data-pad="email"> E-mail</label><label class="chk"><input type="checkbox" data-pad="telefone"> Telefone</label><label class="chk"><input type="checkbox" data-pad="cep"> CEP</label><label class="chk"><input type="checkbox" data-pad="cartao"> Cartão</label></div>
+                    <div class="pd-mais"><button type="button" class="tb" id="btnTipos">Mais tipos de dado…</button><div class="pd-fichas" id="fichas" aria-label="Outros tipos selecionados"></div></div>
                     <label class="chk" title="Com esta opção, “Ana” não cobre parte de “Anabela”"><input type="checkbox" id="inteira" checked> Só palavras inteiras</label>
                     <div class="barra"><button type="button" class="tb pri" id="btnTarjar">Aplicar tarjas</button><button type="button" class="tb" id="btnTirarTarjas">Tirar todas</button></div>
                     <div id="resBusca" role="status"></div>
@@ -96,6 +97,29 @@
             </div>
         </div>
         <div class="pd-espera" id="espera" hidden><div><span id="esperaTxt" role="status"></span><button type="button" class="tb" id="btnParar" hidden>Parar</button></div></div>
+        <dialog id="dlgTipos" aria-labelledby="titTipos"><h2 id="titTipos">Mais tipos de dado</h2>
+            <p class="pd-nota">Marque o que deve ser coberto além da sua lista de valores. “Por perto” quer dizer ao lado do nome do campo ou logo abaixo dele.</p>
+            <div class="pd-lista">
+                <fieldset><legend>Documentos pessoais</legend>
+                <label class="chk"><input type="checkbox" data-pad="cnh"><span><b>CNH</b> <code>12345678901</code><small>Precisa do nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="titulo"><span><b>Título de eleitor</b> <code>1234 5678 9012</code><small>Precisa do nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="pis"><span><b>PIS/PASEP/NIS</b> <code>123.45678.90-1</code><small>Neste formato, achado em qualquer lugar; nos outros, com o nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="cns"><span><b>Cartão do SUS (CNS)</b> <code>700 0000 0000 0000</code><small>Achado em qualquer lugar se o dígito verificador estiver certo; senão, com o nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="passaporte"><span><b>Passaporte</b> <code>AB123456</code><small>Precisa do nome do campo por perto.</small></span></label>
+                </fieldset>
+                <fieldset><legend>Veículo</legend>
+                <label class="chk"><input type="checkbox" data-pad="placa"><span><b>Placa</b> <code>ABC-1234 ou ABC1D23</code><small>Neste formato, achado em qualquer lugar; nos outros, com o nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="chassi"><span><b>Chassi</b> <code>17 letras e números</code><small>Achado em qualquer lugar.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="renavam"><span><b>Renavam</b> <code>12345678901</code><small>Precisa do nome do campo por perto.</small></span></label>
+                </fieldset>
+                <fieldset><legend>Banco e justiça</legend>
+                <label class="chk"><input type="checkbox" data-pad="conta"><span><b>Agência e conta</b> <code>1234-5 / 12345-6</code><small>Precisa do nome do campo por perto.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="pix"><span><b>Chave Pix aleatória</b> <code>8-4-4-4-12 letras e números</code><small>Achado em qualquer lugar. As chaves que são CPF, e-mail ou telefone têm o próprio tipo.</small></span></label>
+                <label class="chk"><input type="checkbox" data-pad="processo"><span><b>Processo judicial</b> <code>1234567-89.2024.8.26.0100</code><small>Achado em qualquer lugar.</small></span></label>
+                </fieldset>
+            </div>
+            <div class="barra"><button type="button" class="tb" id="todosTipos">Marcar todos</button><button type="button" class="tb" id="nenhumTipo">Desmarcar todos</button><span class="fim"><button type="button" class="tb" id="cancelarTipos">Cancelar</button> <button type="button" class="tb pri" id="usarTipos">Usar os marcados</button></span></div>
+        </dialog>
         <dialog id="dlgAss" aria-label="Assinatura"><h2>Desenhe a sua assinatura</h2><canvas id="quadroAss" width="1000" height="400"></canvas>
             <div class="barra"><label class="chk">Cor <select id="corAss"><option value="#12239e">Azul</option><option value="#000000">Preta</option></select></label><button type="button" class="tb" id="limparAss">Limpar</button><span class="fim"><button type="button" class="tb" id="cancelarAss">Cancelar</button> <button type="button" class="tb pri" id="usarAss">Colocar na página</button></span></div></dialog>
 
@@ -113,7 +137,7 @@
                 <h2>Como anonimizar com tarja preta</h2>
                 <ol>
                     <li>Escreva ou carregue a lista de valores: nomes, CPF, endereços, números de processo ou de conta.</li>
-                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, RG, e-mail, telefone, cartão, CEP, placa, chassi, data de nascimento) para cobrir todos, mesmo os que não estão na lista. O nascimento é encontrado pelo nome do campo, como “Nascimento” ou “nascido em”; as outras datas ficam. O RG também, a não ser no formato 12.345.678-9.</li>
+                    <li>Se quiser, marque os tipos de dado (CPF, CNPJ, RG, nascimento, e-mail, telefone, CEP, cartão) para cobrir todos, mesmo os que não estão na lista. O nascimento é encontrado pelo nome do campo, como “Nascimento” ou “nascido em”; as outras datas ficam. O RG também, a não ser no formato 12.345.678-9. Em <strong>Mais tipos de dado…</strong> há CNH, título de eleitor, PIS, cartão do SUS, passaporte, placa, chassi, Renavam, conta bancária, chave Pix e processo judicial.</li>
                     <li>Clique em <strong>Aplicar tarjas</strong> e veja quantas vezes cada valor foi encontrado. Os que aparecem como “não encontrado” precisam de atenção: podem estar escritos de outro jeito.</li>
                     <li>Veja se há o aviso amarelo de <strong>imagens</strong>. O que está escrito dentro delas não entra na busca.</li>
                     <li>Percorra as páginas. Para cobrir uma foto, uma assinatura ou um documento digitalizado, use a ferramenta <strong>Tarja preta</strong> e arraste.</li>

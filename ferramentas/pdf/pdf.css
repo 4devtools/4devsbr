@@ -59,3 +59,17 @@ dialog h2{margin:0 0 8px;font-size:1.1rem}
 .pd-espera .tb[hidden]{display:none}
 #avisoImg .tb{margin:4px 6px 0 0}
 .pd-res small{color:#8a5300;flex-basis:100%;order:3}.pd-res li{flex-wrap:wrap}
+.pd-mais{margin:0 0 12px}
+.pd-fichas{display:flex;flex-wrap:wrap;gap:6px}
+.pd-fichas:not(:empty){margin-top:8px}
+.pd-fichas button{border:1px solid var(--border);border-radius:999px;background:none;color:inherit;font:inherit;font-size:.8rem;padding:4px 10px;cursor:pointer}
+.pd-fichas button:hover{border-color:currentColor}
+#dlgTipos{width:min(560px,94vw)}
+#dlgTipos[open]{display:flex;flex-direction:column;max-height:90vh}
+.pd-lista{overflow-y:auto;flex:1;min-height:0;margin-bottom:12px}
+.pd-lista fieldset{border:0;padding:0;margin:0 0 10px;min-width:0}
+.pd-lista legend{font-weight:700;font-size:.85rem;color:var(--muted);padding:0;margin-bottom:2px}
+.pd-lista .chk{display:flex;align-items:flex-start;gap:10px;padding:7px 4px;cursor:pointer}
+.pd-lista .chk input{margin-top:4px;flex:none}
+.pd-lista code{font-size:.78rem;overflow-wrap:anywhere}
+.pd-lista small{display:block;color:var(--muted);font-size:.8rem}

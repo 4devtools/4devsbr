@@ -155,7 +155,10 @@
         cartao: { re: INI + A + "{4}" + S + A + "{4}" + S + A + "{4}" + S + A + "{4}" + FIM, n: 14 },
         cep: { re: INI + A + "{2}[.,]?\\s?" + A + "{3}\\s?[\\-–—_~]\\s?" + A + "{3}" + FIM, n: 7 },
         placa: { re: INI + B.NAOPLACA + "[A-Z]{3}\\s?[\\-–—_~]\\s?" + A + "[A-Z\\d]" + A + "{2}" + FIM, n: 2 },
-        rg: { re: INI + A + "{1,2}[.,]\\s?" + A + "{3}[.,]\\s?" + A + "{3}\\s?[\\-–—_~]\\s?[\\dXx]" + FIM, n: 7 }
+        rg: { re: INI + A + "{1,2}[.,]\\s?" + A + "{3}[.,]\\s?" + A + "{3}\\s?[\\-–—_~]\\s?[\\dXx]" + FIM, n: 7 },
+        pis: { re: INI + A + "{3}[.,]\\s?" + A + "{5}[.,]\\s?" + A + "{2}\\s?[\\-–—_~]\\s?" + A + FIM, n: 9 },
+        processo: { re: INI + A + "{7}" + S + A + "{2}" + S + A + "{4}" + S + A + S + A + "{2}" + S + A + "{4}" + FIM, n: 17 },
+        pix: { re: INI + ["{8}", "{4}", "{4}", "{4}", "{12}"].map(function (n) { return "[\\da-fA-FOoQDIl|SB]" + n; }).join("\\s?[\\-–—_~]\\s?") + FIM, n: 8 }
     };
     function acharPadraoLido(ix, nome) {
         var res = B.acharPadrao(ix, nome), f = B.legivel(ix, ix.ordens[1].o), ja = new Set([].concat.apply([], res)), x, P = FOLGA[nome];

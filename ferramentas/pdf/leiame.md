@@ -2,7 +2,7 @@
 
 Página: https://4devsbr.com.br/ferramentas/pdf/
 
-- `busca.js`: posição exata de cada letra (percorre as operações de desenho do pdf.js) e a busca de valores e de CPF, CNPJ, RG, e-mail, telefone, cartão, CEP, placa, chassi e nascimento.
+- `busca.js`: posição exata de cada letra (percorre as operações de desenho do pdf.js) e a busca de valores e de CPF, CNPJ, RG, e-mail, telefone e outros tipos de dado (`PADROES`).
 - `desenho.js`: objetos sobre a página, em SVG (tela) e canvas (miniaturas e PDF em imagem).
 - `ocr.js`: leitura das imagens com o Tesseract e a busca que tolera erros de leitura.
 - `imagens.js`: pinta de preto os pontos cobertos dentro das imagens do PDF.
@@ -27,6 +27,7 @@ Página: https://4devsbr.com.br/ferramentas/pdf/
 - "Editar texto" e "Apagar" cobrem, não removem. O texto do site avisa isso.
 - A busca corre o texto na ordem do arquivo e na ordem das linhas na tela, ignora espaços, maiúsculas e acentos, e ignora a pontuação em valores com 5 ou mais letras/números.
 - Tipo de dado (`PADROES`, em `busca.js`): `re` acha pelo formato, em qualquer lugar; `rot` + `val` acham o valor ao lado do rótulo ou na coluna abaixo dele. Nascimento só vale com rótulo, para não cobrir todas as datas; RG sem rótulo, só no formato 12.345.678-9.
+- Tipo novo: entre em `PADROES` e ganhe um `data-pad` no `index.html`. Os comuns ficam no painel; os outros, na janela `dlgTipos`.
 - OCR só quando a pessoa clica. O modelo em português não tem o `@`; por isso `acharPadrao` de `ocr.js` cobre qualquer coisa que termine em domínio. A tolerância cresce com o tamanho do valor (`limite()`); valores curtos exigem leitura exata.
 - A tarja do OCR cobre a palavra inteira: a posição de cada letra dada pelo Tesseract é aproximada, e a última escapava.
 - Tarja pintada (à mão ou do OCR) não tem `n`; tarja da busca em texto tem `n` letras. `c` é o número de letras lidas pelo OCR, para os █.

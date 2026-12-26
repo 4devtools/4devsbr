@@ -130,14 +130,14 @@
         return { a: p, b: p + g.tam * 0.5, l: -g.ox * s + g.oy * c };
     }
 
-    // Linhas como aparecem na tela: [[índices em ordem]]
+    // Linhas como aparecem na tela: [[índices em ordem]]. Letra do OCR segue a posição da palavra (px) e a ordem da leitura
     function linhas(gs) {
         var porAng = new Map(), out = [];
-        gs.forEach(function (g, i) { if (!porAng.has(g.ang)) porAng.set(g.ang, []); porAng.get(g.ang).push({ i: i, e: eixo(g), t: g.tam }); });
+        gs.forEach(function (g, i) { if (!porAng.has(g.ang)) porAng.set(g.ang, []); porAng.get(g.ang).push({ i: i, e: eixo(g), t: g.tam, p: g.px }); });
         porAng.forEach(function (l) {
             l.sort(function (p, q) { return p.e.l - q.e.l; });
             var atual = [], base = null;
-            function fecha() { if (atual.length) { atual.sort(function (p, q) { return p.e.a - q.e.a || p.i - q.i; }); out.push(atual.map(function (x) { return x.i; })); } atual = []; }
+            function fecha() { if (atual.length) { atual.sort(function (p, q) { return (p.p === undefined ? p.e.a - q.e.a : p.p - q.p) || p.i - q.i; }); out.push(atual.map(function (x) { return x.i; })); } atual = []; }
             l.forEach(function (x) {
                 if (atual.length && Math.abs(x.e.l - base) > 0.35 * Math.min(x.t, atual[atual.length - 1].t)) fecha();
                 if (!atual.length) base = x.e.l;

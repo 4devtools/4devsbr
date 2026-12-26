@@ -51,12 +51,15 @@
                 if (!s.length) return;
                 np++;
                 s.forEach(function (x) { if (/\d/.test(x.text)) num++; else if (/\p{L}/u.test(x.text)) let_++; });
+                // letras muito juntas: as caixas se cruzam; a palavra é dividida por igual, para a ordem da leitura não se perder
+                var cruza = s.some(function (x, i) { return i && (x.bbox.x0 <= s[i - 1].bbox.x0 || x.bbox.x1 <= s[i - 1].bbox.x1); }), passo = (w.bbox.x1 - w.bbox.x0) / s.length;
                 s.forEach(function (x, i) {
                     var t = x.text;
                     // letra parecida com número no meio de números: CPF 529.9B2.247-25
                     if (num > let_) t = t.replace(/[OoQD]/g, "0").replace(/[Il|!]/g, "1").replace(/[Ss]/g, "5").replace(/B/g, "8").replace(/[Zz]/g, "2");
                     var a = i ? (s[i - 1].bbox.x1 + x.bbox.x0) / 2 : w.bbox.x0, c = i < s.length - 1 ? (x.bbox.x1 + s[i + 1].bbox.x0) / 2 : w.bbox.x1;
-                    gs.push({ u: t, x0: a / e, x1: Math.max(a, c) / e, y0: w.bbox.y0 / e, y1: w.bbox.y1 / e, ox: a / e, oy: base, ang: 0, tam: tam, pal: np });
+                    if (cruza) { a = w.bbox.x0 + i * passo; c = a + passo; }
+                    gs.push({ u: t, px: w.bbox.x0 / e, x0: a / e, x1: Math.max(a, c) / e, y0: w.bbox.y0 / e, y1: w.bbox.y1 / e, ox: a / e, oy: base, ang: 0, tam: tam, pal: np });
                 });
             });
         }); }); });
@@ -145,7 +148,9 @@
         }
         return { l: res.map(function (l) { return inteiras(ix, l); }), aprox: n };
     }
-    var DOMINIO = /[^\s]{2,}\.\s?(?:com|net|org|gov|edu|adv|ind|jus|mil|leg|eco|app|info|io|me|br|pt)(?:\.[a-z]{2,3})?(?![\p{L}\d])/giu;
+    // o OCR também perde o ponto em letras muito juntas: "exemplo.combr"
+    var DOMINIO = /(?:[^\s]{4,}(?:com|org|net|gov|edu|adv|jus)[.,\-]?br|[^\s]{2,}\.\s?(?:com|net|org|gov|edu|adv|ind|jus|mil|leg|eco|app|info|io|me|br|pt)(?:\.[a-z]{2,3})?)(?![\p{L}\d])/giu;
+    var ROTMAIL = /(?<!\p{L})e\s?-?\s?r?ma[il1]{1,2}l?\s?[:;]\s?([^\s]*[.@(&©®][^\s]*)/giu; // "E-mail: contato(Dempresa"
     // Formatos com folga: o OCR troca ponto por vírgula, põe espaço e lê um algarismo como letra (T81.836...)
     var A = "[\\dOoQDIl|TSBZ]", S = "[\\s.,:;'’\\-–—_~]{0,3}", INI = "(?<![\\p{L}\\d])", FIM = "(?![\\p{L}\\d])";
     var FOLGA = {
@@ -201,6 +206,8 @@
                 }
                 junta(a, x.index + x[0].length);
             }
+            ROTMAIL.lastIndex = 0;
+            while ((x = ROTMAIL.exec(f.t))) if (x[1].length > 5) junta(x.index + x[0].length - x[1].length, x.index + x[0].length);
         }
         return res.map(function (l) { return inteiras(ix, l); });
     }
